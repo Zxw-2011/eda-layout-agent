@@ -1,0 +1,12 @@
+# 运行时生成的演示报告（非源码）
+report.mock.json
+report.json
+
+# Node 依赖与日志
+node_modules/
+npm-debug.log*
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
