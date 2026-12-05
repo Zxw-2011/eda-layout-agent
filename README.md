@@ -156,7 +156,7 @@ eda-layout-agent/
 │   ├── locales/
 │   ├── dev/                    # harness / mock / 同步与校验脚本（不打包）
 │   └── README.md               # 安装与 CLI 验证方法
-├── eda-layout-agent-0.6.0.eext # 可直接导入编辑器的扩展包
+├── eda-layout-agent-0.7.0.eext # 可直接导入编辑器的扩展包
 ├── tools/ai-relay.mjs      # 可选：本机 AI 反代（CORS + Key 托管）
 └── docs/
     ├── 立项解析.md        # 完整立项解析
@@ -168,12 +168,12 @@ eda-layout-agent/
 
 ## 七、编辑器扩展（插件）
 
-除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.6.0.eext`，
+除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.7.0.eext`，
 把「板况 / 叠层阻抗 / 布局优化 / DRC 体检」做成一个可点的交互面板，挂到 PCB 环境顶部菜单。
 
 | 面板区块 | 作用 | 是否改数据 |
 | --- | --- | --- |
-| 当前板况 | 工程名、板框尺寸、可动/锁定件数、网络数与元件重叠对数 | 只读 |
+| 当前板况 | 工程名、板框尺寸、可动/锁定件数、网络数、**含丝印重叠对数**、当前摆放密度 | 只读 |
 | 一句话优化（AI 闭环） | 写一句目标 → 本地受约束优化 → 应用 → 自动布线 → DRC → 把变更清单与 DRC 摘要回灌模型微调 → 再复验；收敛才汇报，一键回滚 | 改坐标（可撤销） |
 | 叠层与阻抗 | 内置 21 个嘉立创官方层压结构（2/4/6 层，`JLC04161H-7628` 这一套代号），按逐层压合厚度与官方 dk 反解单端/差分线宽 | 只读 |
 | 本地求解 | 不调 AI 的纯算法路径，同样受位移上限与重叠硬约束 | 改坐标（可撤销） |
@@ -183,7 +183,11 @@ AI 定位是**优化而非重排**：单件位移 ≤120mil、重叠是硬约束
 既省 token（一次审核 ≈0.8k tokens，而非全量坐标），也不会把整板推翻。
 
 模型接入是通用的：11 个预设覆盖 `openai / anthropic / gemini / ollama` 四种协议，
-可自定义 base、模型名、Key、temperature、max_tokens、超时与任意请求头；某家 CORS 被拦时可切 `tools/ai-relay.mjs` 本机反代。
+可自定义 base、模型名、Key、超时与任意请求头；温度 / top_p / 最大长度交回厂商默认，不写死在界面里。
+某家 CORS 被拦时可切 `tools/ai-relay.mjs` 本机反代。
+
+布局约束里**丝印也占地方**：位号文字按四向包络并进元件占位，摆放密度分宽松 36mil / 标准 20mil /
+紧凑 10mil（丝印折半）/ 极密 4mil（只看焊盘）四档，可自定义间距或整体关掉丝印约束。
 
 层压库只有 `extension/data/stackups.json` 一个数据源，`node extension/dev/sync-stackups.js` 生成扩展内联副本并回写 md5，
 `--check` 模式可用于 CI 防漂移。

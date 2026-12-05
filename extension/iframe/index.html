@@ -143,7 +143,8 @@
       <div class="kv"><span class="k">PCB 文档</span><span class="v" id="pcbName">—</span></div>
       <div class="kv"><span class="k">板框尺寸</span><span class="v" id="boardSize">—</span></div>
       <div class="kv"><span class="k">可动 / 锁定</span><span class="v" id="compCount">—</span></div>
-      <div class="kv"><span class="k">网络 / 重叠对数</span><span class="v" id="netCount">—</span></div>
+      <div class="kv"><span class="k">网络 / 含丝印重叠</span><span class="v" id="netCount">—</span></div>
+      <div class="kv"><span class="k">摆放密度 / 丝印</span><span class="v" id="densityInfo">—</span></div>
     </div>
     <div class="note hidden" id="stateNote"></div>
   </section>
@@ -174,9 +175,22 @@
     </div>
 
     <div class="row">
-      <label class="field">temperature <input type="number" id="aiTemp" value="0.2" min="0" max="2" step="0.1" style="width:52px" /></label>
-      <label class="field">max_tokens <input type="number" id="aiMaxTokens" value="1200" min="128" max="8000" step="64" style="width:64px" /></label>
-      <label class="field">超时 <input type="number" id="aiTimeout" value="120" min="10" max="600" step="10" style="width:56px" /> s</label>
+      <label class="field">超时 <input type="number" id="aiTimeout" value="120" min="10" max="600" step="10" style="width:52px" /> s</label>
+      <span class="hint">温度 / top_p / 最大长度均用厂商默认</span>
+    </div>
+
+    <div class="row">
+      <label class="field">摆放密度
+        <select id="density">
+          <option value="loose">宽松</option>
+          <option value="normal" selected>标准</option>
+          <option value="dense">紧凑</option>
+          <option value="tight">极密</option>
+          <option value="custom">自定义</option>
+        </select>
+      </label>
+      <label class="field">最小间距 <input type="number" id="minGap" value="20" min="0" max="200" step="1" style="width:48px" /> mil</label>
+      <label class="field"><input type="checkbox" id="silkOn" checked /> 丝印占位</label>
     </div>
 
     <div class="row">
@@ -294,7 +308,18 @@
   var statusDot = $("statusDot"), statusText = $("statusText");
   var MM2MIL = 39.370078740157;
   var GRID = 5;
-  var MIN_GAP = 12;
+  // 当前生效的最小间距(mil)：由「摆放密度」档位改写，几何函数都读这里
+  var MIN_GAP = 20;
+  var DENSITY = { key: "normal", label: "标准", gap: 20, silk: 1 };
+  var DENSITY_PRESETS = {
+    loose: { label: "宽松", gap: 36, silk: 1 },
+    normal: { label: "标准", gap: 20, silk: 1 },
+    dense: { label: "紧凑", gap: 10, silk: 0.5 },
+    tight: { label: "极密", gap: 4, silk: 0 }
+  };
+  // 丝印本体参数：0.8mm 字高、字宽 ≈0.62 字高、行高 1.15 字高
+  var SILK_FONT = 32;
+  var SILK_MAX_EXT = 90;
 
   function setStatus(text, kind) {
     statusText.textContent = text;
@@ -352,16 +377,26 @@
   }
 
   // ---------------------------------------------------------------- 布局算法
+  /** 四向半宽：丝印只在一侧时不能对称撑大，否则另一侧会虚假冲突 */
+  function boxOf(c) {
+    var l = c.hwL == null ? c.hw : c.hwL;
+    var r = c.hwR == null ? c.hw : c.hwR;
+    var b = c.hhB == null ? c.hh : c.hhB;
+    var t = c.hhT == null ? c.hh : c.hhT;
+    return { x0: c.x - l, x1: c.x + r, y0: c.y - b, y1: c.y + t };
+  }
   function overlaps(a, b, gap) {
     var g = gap == null ? MIN_GAP : gap;
-    return Math.abs(a.x - b.x) < a.hw + b.hw + g && Math.abs(a.y - b.y) < a.hh + b.hh + g;
+    var A = boxOf(a), B = boxOf(b);
+    return A.x0 < B.x1 + g && B.x0 < A.x1 + g && A.y0 < B.y1 + g && B.y0 < A.y1 + g;
   }
   function overlapAreaOf(comps) {
     var area = 0;
     for (var i = 0; i < comps.length; i++) {
       for (var j = i + 1; j < comps.length; j++) {
-        var ox = comps[i].hw + comps[j].hw + MIN_GAP - Math.abs(comps[i].x - comps[j].x);
-        var oy = comps[i].hh + comps[j].hh + MIN_GAP - Math.abs(comps[i].y - comps[j].y);
+        var A = boxOf(comps[i]), B = boxOf(comps[j]);
+        var ox = Math.min(A.x1, B.x1) + MIN_GAP - Math.max(A.x0, B.x0);
+        var oy = Math.min(A.y1, B.y1) + MIN_GAP - Math.max(A.y0, B.y0);
         if (ox > 0 && oy > 0) area += ox * oy;
       }
     }
@@ -370,15 +405,13 @@
   function outOfBoardOf(comps, bbox) {
     if (!bbox) return 0;
     var m = bbox.margin == null ? 15 : bbox.margin, out = 0;
+    var l = bbox.x0 + m, r = bbox.x1 - m, d = bbox.y0 + m, u = bbox.y1 - m;
     for (var i = 0; i < comps.length; i++) {
-      var c = comps[i];
-      var left = bbox.x0 + m + c.hw, right = bbox.x1 - m - c.hw;
-      var bottom = bbox.y0 + m + c.hh, top = bbox.y1 - m - c.hh;
-      if (left > right) { out += Math.abs(c.x - (bbox.x0 + bbox.x1) / 2) - c.hw; continue; }
-      if (c.x < left) out += left - c.x;
-      if (c.x > right) out += c.x - right;
-      if (c.y < bottom) out += bottom - c.y;
-      if (c.y > top) out += c.y - top;
+      var b = boxOf(comps[i]);
+      if (b.x0 < l) out += l - b.x0;
+      if (b.x1 > r) out += b.x1 - r;
+      if (b.y0 < d) out += d - b.y0;
+      if (b.y1 > u) out += b.y1 - u;
     }
     return out;
   }
@@ -418,12 +451,14 @@
   function clampInto(comp, bbox) {
     if (!bbox) return;
     var m = bbox.margin == null ? 15 : bbox.margin;
-    var left = bbox.x0 + m + comp.hw, right = bbox.x1 - m - comp.hw;
-    var bottom = bbox.y0 + m + comp.hh, top = bbox.y1 - m - comp.hh;
-    if (left > right) comp.x = (bbox.x0 + bbox.x1) / 2;
-    else comp.x = Math.max(left, Math.min(right, comp.x));
-    if (bottom > top) comp.y = (bbox.y0 + bbox.y1) / 2;
-    else comp.y = Math.max(bottom, Math.min(top, comp.y));
+    var l = bbox.x0 + m, r = bbox.x1 - m, d = bbox.y0 + m, u = bbox.y1 - m;
+    var b = boxOf(comp);
+    if (b.x0 < l) comp.x += l - b.x0;
+    if (b.x1 > r) comp.x -= b.x1 - r;
+    if (b.y0 < d) comp.y += d - b.y0;
+    if (b.y1 > u) comp.y -= b.y1 - u;
+    if (b.x1 - b.x0 > r - l) comp.x = (bbox.x0 + bbox.x1) / 2;
+    if (b.y1 - b.y0 > u - d) comp.y = (bbox.y0 + bbox.y1) / 2;
     comp.x = Math.round(comp.x / GRID) * GRID;
     comp.y = Math.round(comp.y / GRID) * GRID;
   }
@@ -435,15 +470,17 @@
     return false;
   }
   function spiralFree(comp, placed, bbox) {
-    var stepX = Math.max(comp.hw + MIN_GAP, 20), stepY = Math.max(comp.hh + MIN_GAP, 20);
-    for (var ring = 1; ring <= 40; ring++) {
-      for (var a = 0; a < 12; a++) {
-        var ang = (a / 12) * Math.PI * 2;
+    // 用固定小步长由近到远找空位：步长取元件尺寸会跳过近处的空当
+    var step = 25;
+    for (var ring = 1; ring <= 80; ring++) {
+      for (var a = 0; a < 16; a++) {
+        var ang = (a / 16) * Math.PI * 2;
         var cand = {
           id: comp.id,
-          x: comp.x + Math.cos(ang) * stepX * ring,
-          y: comp.y + Math.sin(ang) * stepY * ring,
-          hw: comp.hw, hh: comp.hh
+          x: comp.x + Math.cos(ang) * step * ring,
+          y: comp.y + Math.sin(ang) * step * ring,
+          hw: comp.hw, hh: comp.hh,
+          hwL: comp.hwL, hwR: comp.hwR, hhB: comp.hhB, hhT: comp.hhT
         };
         clampInto(cand, bbox);
         if (!collides(cand, placed)) return cand;
@@ -451,10 +488,50 @@
     }
     return null;
   }
+
+  /** 沿分离轴推开：密集区环形搜索找不到空位时的兜底 */
+  function pushOut(comp, placed, bbox) {
+    for (var iter = 0; iter < 80; iter++) {
+      var hit = null, bestOv = 1e9;
+      var A = boxOf(comp);
+      for (var i = 0; i < placed.length; i++) {
+        var B = boxOf(placed[i]);
+        var ox = Math.min(A.x1, B.x1) + MIN_GAP - Math.max(A.x0, B.x0);
+        var oy = Math.min(A.y1, B.y1) + MIN_GAP - Math.max(A.y0, B.y0);
+        if (ox <= 0 || oy <= 0) continue;
+        var ov = Math.min(ox, oy);
+        if (ov < bestOv) { bestOv = ov; hit = { b: placed[i], ox: ox, oy: oy }; }
+      }
+      if (!hit) return comp;
+
+      var px = comp.x, py = comp.y, dir;
+      if (hit.ox <= hit.oy) {
+        dir = comp.x === hit.b.x ? 1 : comp.x < hit.b.x ? -1 : 1;
+        comp.x += dir * (hit.ox + 1);
+      } else {
+        dir = comp.y === hit.b.y ? 1 : comp.y < hit.b.y ? -1 : 1;
+        comp.y += dir * (hit.oy + 1);
+      }
+      clampInto(comp, bbox);
+
+      // 被板边夹住就反向再推，否则会在这里空转
+      if (Math.abs(comp.x - px) < 0.5 && Math.abs(comp.y - py) < 0.5) {
+        if (hit.ox <= hit.oy) comp.x -= dir * 2 * (hit.ox + 1);
+        else comp.y -= dir * 2 * (hit.oy + 1);
+        clampInto(comp, bbox);
+      }
+    }
+    return null;
+  }
   function legalize(positions, comps, bbox) {
     var byId = {}, i;
     for (i = 0; i < comps.length; i++) {
-      byId[comps[i].id] = { id: comps[i].id, x: comps[i].x, y: comps[i].y, hw: comps[i].hw, hh: comps[i].hh, locked: comps[i].locked };
+      byId[comps[i].id] = {
+        id: comps[i].id, x: comps[i].x, y: comps[i].y,
+        hw: comps[i].hw, hh: comps[i].hh,
+        hwL: comps[i].hwL, hwR: comps[i].hwR, hhB: comps[i].hhB, hhT: comps[i].hhT,
+        locked: comps[i].locked
+      };
     }
     var placed = [], unresolved = [];
     var given = {};
@@ -466,12 +543,19 @@
     for (i = 0; i < positions.length; i++) {
       var p = positions[i], c = byId[p.id];
       if (!c || c.locked) continue;
-      var cand = { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh };
+      var cand = {
+        id: c.id, x: p.x, y: p.y,
+        hw: c.hw, hh: c.hh,
+        hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT
+      };
       clampInto(cand, bbox);
       if (!collides(cand, placed)) placed.push(cand);
       else {
         var found = spiralFree(cand, placed, bbox);
-        if (found) placed.push(found); else unresolved.push(c.id);
+        if (!found) found = pushOut(cand, placed, bbox);
+        // 实在解不开也要占位，否则后面的元件会压到它身上
+        if (found) placed.push(found);
+        else { placed.push(cand); unresolved.push(c.id); }
       }
     }
     return { positions: placed.map(function (c) { return { id: c.id, x: c.x, y: c.y }; }), unresolved: unresolved };
@@ -494,6 +578,7 @@
     var comps = opts.comps.map(function (c) {
       return {
         id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh,
+        hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
         locked: !!c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR,
         ox: c.x, oy: c.y
       };
@@ -2250,6 +2335,172 @@
   function isConnector(des) {
     return /^(J|P|USB|DC|BT|CN|X)\d*/i.test(String(des || ""));
   }
+
+  // ---------------------------------------------------------------- 丝印占位
+  /** 读 PCB 丝印文字；getter 命名随版本不同，逐个试探 */
+  async function readSilkTexts() {
+    var out = [];
+    try {
+      if (!eda.pcb_PrimitiveText || !eda.pcb_PrimitiveText.getAll) return out;
+      var list = (await eda.pcb_PrimitiveText.getAll()) || [];
+      var textGetters = ["getState_Text", "getState_Content", "getState_String", "getState_TextString"];
+      var fontGetters = ["getState_FontSize", "getState_TextSize", "getState_TextHeight", "getState_Height"];
+
+      for (var i = 0; i < list.length; i++) {
+        var t = list[i];
+        if (!t) continue;
+
+        var txt = "";
+        for (var n = 0; n < textGetters.length; n++) {
+          try {
+            if (typeof t[textGetters[n]] === "function") {
+              var v = t[textGetters[n]]();
+              if (v != null && String(v) !== "") { txt = String(v); break; }
+            }
+          } catch (e1) {}
+        }
+        if (!txt) continue;
+
+        var layer = null;
+        try { layer = t.getState_Layer ? Number(t.getState_Layer()) : null; } catch (e2) {}
+        if (layer != null && layer !== 1 && layer !== 2) continue;
+
+        var x = 0, y = 0, fs = 0, rot = 0;
+        try { x = Number(t.getState_X()) || 0; } catch (e3) {}
+        try { y = Number(t.getState_Y()) || 0; } catch (e4) {}
+        for (var f = 0; f < fontGetters.length; f++) {
+          try {
+            if (typeof t[fontGetters[f]] === "function") {
+              var fv = Number(t[fontGetters[f]]());
+              if (fv > 0) { fs = fv; break; }
+            }
+          } catch (e5) {}
+        }
+        if (!(fs > 0)) fs = SILK_FONT;
+        try { rot = Number(t.getState_Rotation ? t.getState_Rotation() : 0) || 0; } catch (e6) {}
+
+        var w = txt.length * fs * 0.62, h = fs * 1.15;
+        var rad = (rot * Math.PI) / 180;
+        out.push({
+          text: txt, layer: layer, x: x, y: y,
+          hw: (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) / 2,
+          hh: (Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad))) / 2
+        });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  /**
+   * 丝印归属到元件（位号内容优先，其次 120mil 内最近），记录含丝印的四向占地。
+   * 四向而不是对称：位号只放在元件下方时，上方不该被凭空占用。
+   */
+  function markSilk(comps, marks) {
+    var i, k;
+    var info = { marks: (marks || []).length, owned: 0, estimated: 0 };
+
+    for (i = 0; i < comps.length; i++) {
+      var c0 = comps[i];
+      if (c0.padL == null) {
+        c0.padL = c0.hwL == null ? c0.hw : c0.hwL;
+        c0.padR = c0.hwR == null ? c0.hw : c0.hwR;
+        c0.padB = c0.hhB == null ? c0.hh : c0.hhB;
+        c0.padT = c0.hhT == null ? c0.hh : c0.hhT;
+      }
+      c0.silkL = 0; c0.silkR = 0; c0.silkB = 0; c0.silkT = 0;
+      c0.silkText = null;
+    }
+
+    for (k = 0; k < (marks || []).length; k++) {
+      var m = marks[k];
+      if (!m) continue;
+      var owner = null;
+      for (i = 0; i < comps.length; i++) {
+        if (String(comps[i].designator).toUpperCase() === String(m.text).trim().toUpperCase()) { owner = comps[i]; break; }
+      }
+      if (!owner) {
+        var best = 1e9;
+        for (i = 0; i < comps.length; i++) {
+          var dx0 = m.x - comps[i].x, dy0 = m.y - comps[i].y;
+          var d = Math.sqrt(dx0 * dx0 + dy0 * dy0);
+          if (d < best && d < 120) { best = d; owner = comps[i]; }
+        }
+      }
+      if (!owner) continue;
+
+      // 文字外框相对元件原点的四向距离；负值说明在另一侧，忽略该侧
+      var sL = owner.x - (m.x - m.hw);
+      var sR = (m.x + m.hw) - owner.x;
+      var sB = owner.y - (m.y - m.hh);
+      var sT = (m.y + m.hh) - owner.y;
+      sL = Math.min(Math.max(sL, 0), owner.padL + SILK_MAX_EXT);
+      sR = Math.min(Math.max(sR, 0), owner.padR + SILK_MAX_EXT);
+      sB = Math.min(Math.max(sB, 0), owner.padB + SILK_MAX_EXT);
+      sT = Math.min(Math.max(sT, 0), owner.padT + SILK_MAX_EXT);
+      if (sL > owner.silkL) owner.silkL = sL;
+      if (sR > owner.silkR) owner.silkR = sR;
+      if (sB > owner.silkB) owner.silkB = sB;
+      if (sT > owner.silkT) owner.silkT = sT;
+      if (!owner.silkText) owner.silkText = m.text;
+      info.owned++;
+    }
+
+    for (i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.silkL > 0 || c.silkR > 0) continue;
+      // 没读到真实文字：按位号长度估一个最小书写空间（字宽 ≈0.62 字高）
+      var est = (String(c.designator).length * SILK_FONT * 0.62) / 2;
+      var w = Math.min(est, c.padL + 40);
+      c.silkL = Math.max(w, c.padL);
+      c.silkR = Math.max(w, c.padR);
+      c.silkB = Math.max(SILK_FONT * 0.6, c.padB);
+      c.silkT = Math.max(SILK_FONT * 0.6, c.padT);
+      info.estimated++;
+    }
+    return info;
+  }
+
+  /** 占位 = 焊盘 + (含丝印 - 焊盘) × factor，四向分别折算 */
+  function applySilkFactor(comps, f) {
+    if (f == null) f = DENSITY.silk;
+    f = Math.max(0, Math.min(1, f));
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.padL == null) {
+        c.padL = c.hwL == null ? c.hw : c.hwL;
+        c.padR = c.hwR == null ? c.hw : c.hwR;
+        c.padB = c.hhB == null ? c.hh : c.hhB;
+        c.padT = c.hhT == null ? c.hh : c.hhT;
+      }
+      if (c.silkL == null) { c.silkL = c.padL; c.silkR = c.padR; c.silkB = c.padB; c.silkT = c.padT; }
+      c.hwL = c.padL + Math.max(0, c.silkL - c.padL) * f;
+      c.hwR = c.padR + Math.max(0, c.silkR - c.padR) * f;
+      c.hhB = c.padB + Math.max(0, c.silkB - c.padB) * f;
+      c.hhT = c.padT + Math.max(0, c.silkT - c.padT) * f;
+      c.hw = (c.hwL + c.hwR) / 2;
+      c.hh = (c.hhB + c.hhT) / 2;
+    }
+    return f;
+  }
+
+  /** 切换密度档位：改写 MIN_GAP 与丝印折算，并对当前元件生效 */
+  function applyDensity(key, customGap, silkOn, comps) {
+    var p = DENSITY_PRESETS[key] || DENSITY_PRESETS.normal;
+    var label = DENSITY_PRESETS[key] ? p.label : key === "custom" ? "自定义" : p.label;
+    var gap = Number(customGap);
+    if (!isFinite(gap) || gap < 0) gap = p.gap;
+    DENSITY = { key: key || "normal", label: label, gap: gap, silk: silkOn === false ? 0 : p.silk };
+    MIN_GAP = DENSITY.gap;
+    if (comps && comps.length) applySilkFactor(comps, DENSITY.silk);
+    return DENSITY;
+  }
+
+  function updateDensityText(estimated) {
+    var el = $("densityInfo");
+    if (!el) return;
+    el.textContent = DENSITY.label + " · " + DENSITY.gap + "mil · 丝印 " +
+      Math.round(DENSITY.silk * 100) + "%" + (estimated ? "（估算）" : "");
+  }
   async function readComponents() {
     var comps = await eda.pcb_PrimitiveComponent.getAll();
     var list = [], netMap = {};
@@ -2288,17 +2539,37 @@
       }
 
       var cx = c.getState_X(), cy = c.getState_Y();
+      // 焊盘四向半宽：丝印只在一侧时机身不能对称撑大
+      var padL = 25, padR = 25, padB = 25, padT = 25;
+      if (isFinite(minX)) {
+        padL = Math.max(cx - minX, 12);
+        padR = Math.max(maxX - cx, 12);
+        padB = Math.max(cy - minY, 12);
+        padT = Math.max(maxY - cy, 12);
+      }
       list.push({
         id: id, designator: des, x: cx, y: cy,
-        hw: isFinite(minX) ? Math.max((maxX - minX) / 2, 12) : 25,
-        hh: isFinite(minY) ? Math.max((maxY - minY) / 2, 12) : 25,
+        hw: (padL + padR) / 2,
+        hh: (padB + padT) / 2,
+        padL: padL, padR: padR, padB: padB, padT: padT,
+        hwL: padL, hwR: padR, hhB: padB, hhT: padT,
         locked: locked || conn,
         connector: conn,
         anchorX: cx, anchorY: cy, anchorR: conn ? 60 : null,
         padCount: pins.length
       });
     }
-    return { list: list, nets: Object.keys(netMap).map(function (n) { return netMap[n]; }) };
+    // 丝印（位号）也要占地，否则只按焊盘算间距必然压字
+    var silkMarks = await readSilkTexts();
+    var silkInfo = markSilk(list, silkMarks);
+    applySilkFactor(list, DENSITY.silk);
+
+    return {
+      list: list,
+      nets: Object.keys(netMap).map(function (n) { return netMap[n]; }),
+      silk: silkInfo,
+      silkMarks: silkMarks
+    };
   }
   async function readBBox() {
     try {
@@ -2359,6 +2630,7 @@
       var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
       $("compCount").textContent = movable + " / " + (ctx.comps.length - movable);
       $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
+      updateDensityText(!!(r.silk && r.silk.owned === 0 && ctx.comps.length));
 
       ctx.bbox = await readBBox();
       if (ctx.bbox) {
@@ -2402,15 +2674,16 @@
     base: "https://api.deepseek.com",
     model: "deepseek-chat",
     key: "",
-    temp: 0.2,
-    maxTokens: 1200,
     timeout: 120,
     relay: false,
     relayUrl: "http://127.0.0.1:49620",
     headers: "",
     maxShift: 120,
     maxRounds: 2,
-    reroute: true
+    reroute: true,
+    density: "normal",
+    minGap: 20,
+    silkOn: true
   };
   var cfg = Object.assign({}, DEFAULT_CFG);
 
@@ -2437,14 +2710,17 @@
     $("aiBase").value = cfg.base;
     $("aiModel").value = cfg.model;
     $("aiKey").value = cfg.key;
-    $("aiTemp").value = cfg.temp;
-    $("aiMaxTokens").value = cfg.maxTokens;
     $("aiTimeout").value = cfg.timeout;
     $("aiRelay").checked = !!cfg.relay;
     $("maxShift").value = cfg.maxShift;
     $("maxRounds").value = cfg.maxRounds;
     $("aiReroute").checked = !!cfg.reroute;
     $("aiHeaders").value = cfg.headers || "";
+    $("density").value = cfg.density || "normal";
+    $("minGap").value = cfg.minGap == null ? 20 : cfg.minGap;
+    $("silkOn").checked = cfg.silkOn !== false;
+    applyDensity(cfg.density || "normal", cfg.minGap, $("silkOn").checked, null);
+    updateDensityText();
     updateBackendText();
   }
 
@@ -2453,14 +2729,16 @@
     cfg.base = $("aiBase").value.trim().replace(/\/+$/, "");
     cfg.model = $("aiModel").value.trim();
     cfg.key = $("aiKey").value.trim();
-    cfg.temp = Number($("aiTemp").value) || 0.2;
-    cfg.maxTokens = Number($("aiMaxTokens").value) || 1200;
     cfg.timeout = Number($("aiTimeout").value) || 120;
     cfg.relay = $("aiRelay").checked;
     cfg.maxShift = Number($("maxShift").value) || 120;
     cfg.maxRounds = Number($("maxRounds").value);
     cfg.reroute = $("aiReroute").checked;
     cfg.headers = $("aiHeaders").value.trim();
+    cfg.density = $("density").value;
+    cfg.minGap = Number($("minGap").value);
+    if (!isFinite(cfg.minGap) || cfg.minGap < 0) cfg.minGap = DENSITY_PRESETS[cfg.density] ? DENSITY_PRESETS[cfg.density].gap : 20;
+    cfg.silkOn = $("silkOn").checked;
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
     try { if (eda && eda.sys_Storage) eda.sys_Storage.setExtensionUserConfig(CFG_KEY, cfg); } catch (e) {}
     updateBackendText();
@@ -2502,8 +2780,8 @@
     var model = cfg.model || p.model;
     var key = cfg.key;
     var extra = parseHeaders();
-    var temperature = (opts && opts.temperature) != null ? opts.temperature : cfg.temp;
-    var maxTokens = (opts && opts.maxTokens) || cfg.maxTokens;
+    // 温度 / top_p / 最大长度一律用厂商默认：各家默认值常变，UI 里写死反而容易过时
+    var ANTHROPIC_MAX_TOKENS = 4096; // Messages API 必填，不算可调项
 
     var url, headers, body;
 
@@ -2516,8 +2794,6 @@
           { role: "system", content: system },
           { role: "user", content: user }
         ],
-        temperature: temperature,
-        max_tokens: maxTokens,
         response_format: { type: "json_object" }
       };
     } else if (style === "anthropic") {
@@ -2525,8 +2801,7 @@
       headers = Object.assign({ "x-api-key": key, "anthropic-version": "2023-06-01" }, extra);
       body = {
         model: model,
-        max_tokens: maxTokens,
-        temperature: temperature,
+        max_tokens: ANTHROPIC_MAX_TOKENS,
         system: system,
         messages: [{ role: "user", content: user }]
       };
@@ -2536,11 +2811,7 @@
       body = {
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: {
-          temperature: temperature,
-          maxOutputTokens: maxTokens,
-          responseMimeType: "application/json"
-        }
+        generationConfig: { responseMimeType: "application/json" }
       };
     } else if (style === "ollama") {
       url = base + (p.path || "/api/chat");
@@ -2549,7 +2820,6 @@
         model: model,
         stream: false,
         format: "json",
-        options: { temperature: temperature, num_predict: maxTokens },
         messages: [
           { role: "system", content: system },
           { role: "user", content: user }
@@ -2559,15 +2829,29 @@
       throw new Error("未知厂商风格：" + style);
     }
 
+    async function send() {
+      if (cfg.relay) {
+        var relayBase = (cfg.relayUrl || "http://127.0.0.1:49620").replace(/\/+$/, "");
+        var r = await httpSend(relayBase + "/proxy", "POST", { url: url, method: "POST", headers: headers, body: body });
+        if (r.error) throw new Error(r.error);
+        if (r.status >= 400) throw new Error("上游 " + r.status + "：" + String(r.body || "").slice(0, 220));
+        try { return JSON.parse(r.body); } catch (e) { throw new Error("上游返回不是 JSON"); }
+      }
+      return await httpSend(url, "POST", body, headers);
+    }
+
     var raw;
-    if (cfg.relay) {
-      var relayBase = (cfg.relayUrl || "http://127.0.0.1:49620").replace(/\/+$/, "");
-      var r = await httpSend(relayBase + "/proxy", "POST", { url: url, method: "POST", headers: headers, body: body });
-      if (r.error) throw new Error(r.error);
-      if (r.status >= 400) throw new Error("上游 " + r.status + "：" + String(r.body || "").slice(0, 220));
-      try { raw = JSON.parse(r.body); } catch (e) { throw new Error("上游返回不是 JSON"); }
-    } else {
-      raw = await httpSend(url, "POST", body, headers);
+    try {
+      raw = await send();
+    } catch (err) {
+      // 部分 OpenAI 兼容网关不认 response_format，去掉再试一次，别直接判死
+      var msg = String((err && err.message) || err);
+      if (style === "openai" && body.response_format && /response_format|json_object|HTTP 4\d\d/i.test(msg)) {
+        delete body.response_format;
+        raw = await send();
+      } else {
+        throw err;
+      }
     }
 
     var content = "";
@@ -2599,7 +2883,7 @@
     saveCfg();
     busy("测试连接…");
     try {
-      var out = await callModel("你是连通性测试助手。", "只回复 {\"ok\":true}，不要其他内容。", { maxTokens: 32 });
+      var out = await callModel("你是连通性测试助手。", "只回复 {\"ok\":true}，不要其他内容。", {});
       $("aiTestInfo").textContent = "可用 · " + (out.model || "");
       done("模型可用：" + (out.model || ""));
     } catch (e) {
@@ -2703,8 +2987,20 @@
 
     var afterComps = finalPos.map(function (p) {
       var c = byId[p.id];
-      return { id: p.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR };
+      return {
+        id: p.id, x: p.x, y: p.y,
+        hw: c.hw, hh: c.hh,
+        hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
+        locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR
+      };
     });
+    // 自检：用与界面同一判据再数一遍，防止"算法认为没重叠、界面报重叠"
+    var pairAfter = 0;
+    for (var a1 = 0; a1 < afterComps.length; a1++) {
+      for (var b1 = a1 + 1; b1 < afterComps.length; b1++) {
+        if (overlaps(afterComps[a1], afterComps[b1], 0)) pairAfter++;
+      }
+    }
     var after = costOf(afterComps, ctx.nets, ctx.bbox);
 
     var moves = [];
@@ -2716,7 +3012,7 @@
       moves.push({ id: p.id, designator: c.designator, x: p.x, y: p.y, dx: dx, dy: dy });
     });
 
-    return { positions: finalPos, moves: moves, before: before, after: after, rejected: res.rejected, unresolved: legal.unresolved.length };
+    return { positions: finalPos, moves: moves, before: before, after: after, rejected: res.rejected, unresolved: legal.unresolved.length, pairAfter: pairAfter };
   }
 
   function buildReviewPayload(goal, moves, drc) {
@@ -2735,6 +3031,12 @@
       }),
       drc: { state: drc.state, total: drc.total, groups: drc.counts },
       overlapPairs: countOverlapPairs(),
+      spacing: {
+        density: DENSITY.label,
+        minGapMil: DENSITY.gap,
+        silkReservedPercent: Math.round(DENSITY.silk * 100),
+        note: "元件占位已包含位号丝印外框；任何微调都不能让丝印互相压住"
+      },
       maxShiftAllowed: Number($("maxShift").value) || 120
     };
   }
@@ -2748,6 +3050,7 @@
     "- dx/dy 是相对当前位置的增量（mil），绝对值不得超过 maxShiftAllowed/2；",
     "- tweaks 最多 6 条，只动确实需要动的元件；没有必要时给空数组；",
     "- 不要给绝对坐标，不要要求整体重排；",
+    "- 元件占位已含丝印（位号文字），不要把元件推向丝印会相压的位置；spacing 里是当前的密度与最小间距；",
     "- 优先解决 DRC 违规、去耦电容离电源引脚过远、连接器附近拥挤这三类问题；",
     "- 若当前结果已可接受，approve=true 且 tweaks 为空。"
   ].join("\n");
@@ -2788,7 +3091,7 @@
     metric("线长 mil", num(before.wl) + "→" + num(after.wl), after.wl <= before.wl ? "good" : "bad");
     metric("变化", (delta >= 0 ? "-" : "+") + num(Math.abs(delta), 1) + "%", delta >= 0 ? "good" : "bad");
     var pairs = countOverlapPairs();
-    metric("重叠", pairs + " 对", pairs === 0 ? "good" : "bad");
+    metric("含丝印重叠", pairs + " 对", pairs === 0 ? "good" : "bad");
   }
 
   function renderChanges(moves) {
@@ -2831,7 +3134,8 @@
 
     var beforeCost = costOf(ctx.comps, ctx.nets, ctx.bbox);
     var drc = { state: "unknown", total: -1, counts: {} };
-    logLine("① 本地约束优化（单件最大位移 " + maxShift + " mil，重叠硬约束）");
+    logLine("① 本地约束优化（位移 ≤" + maxShift + " mil，密度 " + DENSITY.label +
+      "：间距 " + DENSITY.gap + " mil、丝印占位 " + Math.round(DENSITY.silk * 100) + "%，重叠为硬约束）");
 
     try {
       var local = localPass(maxShift);
@@ -2849,7 +3153,7 @@
 
       var r = await readComponents();
       ctx.comps = r.list; ctx.nets = r.nets;
-
+      logLine("  应用后：含丝印重叠 " + countOverlapPairs() + " 对，未解 " + (local.unresolved || 0) + " 个");
       drc = await drcQuiet();
       logLine("② DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
       $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
@@ -2865,7 +3169,7 @@
           var payload = buildReviewPayload(goal, moves, drc);
           var out;
           try {
-            out = await callModel(REVIEW_SYS, JSON.stringify(payload), { maxTokens: Math.min(cfg.maxTokens, 900) });
+            out = await callModel(REVIEW_SYS, JSON.stringify(payload), {});
           } catch (e) {
             logLine("  AI 调用失败：" + String((e && e.message) || e));
             break;
@@ -3060,6 +3364,24 @@
   $("aiRelay").addEventListener("change", function () {
     cfg.relay = this.checked;
     updateBackendText();
+  });
+
+  // 摆放密度：档位联动间距数值，改数值则自动变「自定义」
+  $("density").addEventListener("change", function () {
+    var k = this.value;
+    if (k !== "custom" && DENSITY_PRESETS[k]) $("minGap").value = DENSITY_PRESETS[k].gap;
+    applyDensity(k, Number($("minGap").value), $("silkOn").checked, ctx.comps);
+    updateDensityText();
+    done("摆放密度：" + DENSITY.label + "（间距 " + DENSITY.gap + "mil，丝印 " + Math.round(DENSITY.silk * 100) + "%）");
+  });
+  $("minGap").addEventListener("input", function () {
+    $("density").value = "custom";
+    applyDensity("custom", Number(this.value), $("silkOn").checked, ctx.comps);
+    updateDensityText();
+  });
+  $("silkOn").addEventListener("change", function () {
+    applyDensity($("density").value, Number($("minGap").value), this.checked, ctx.comps);
+    updateDensityText();
   });
 
   $("stackupPick").addEventListener("change", function () {

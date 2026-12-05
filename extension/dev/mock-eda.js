@@ -5,6 +5,7 @@
  *   · pcb_Layer.getStackup()               → { layers[{layerName,layerType,kind,thickness,permittivity,material}], totalThickness, unit }
  *   · pcb_PrimitivePolyline.getAll()[i]    → getState_Layer() / getState_Polygon().getSource()
  *   · getAllPinsByPrimitiveId(id)[i]       → getState_X/Y/Rotation/Net / getState_Pad() -> ["RECT",w,h,rot]
+ *   · pcb_PrimitiveText.getAll()[i]        → getState_Text/X/Y/FontSize/Rotation/Layer（位号丝印，坐标随元件移动）
  *   · pcb_Drc.checkDetailed()              → { state, totalCount, failedItems, groups[{name,count}], violations[] }
  *   · sys_ClientUrl.request()              → 模拟 AI 服务（/health 与 /ai/chat）
  *   · sys_Storage                          → 内存版扩展配置
@@ -60,16 +61,29 @@
       getState_PrimitiveLock: function () { return false; },
       _pads: (function () {
         var out = [];
+        // 多脚件按双排布（SOP-8 之类），否则横向拉太长会造成假重叠
+        var dual = n >= 6;
+        var half = Math.ceil(n / 2);
         for (var i = 0; i < n; i++) {
-          out.push((function (idx) {
+          var ox = 0, oy = 0;
+          if (dual) {
+            var isLeft = i < half;
+            var col = i % half;
+            ox = isLeft ? -75 : 75;
+            oy = (col - (half - 1) / 2) * 50;
+          } else {
+            ox = (i - (n - 1) / 2) * 60;
+          }
+          out.push((function (idx, dx, dy) {
+            // 必须读 st，元件被 modify 后焊盘要跟着走
             return {
-              getState_X: function () { return st.x + (idx - (n - 1) / 2) * 60; },
-              getState_Y: function () { return st.y; },
+              getState_X: function () { return st.x + dx; },
+              getState_Y: function () { return st.y + dy; },
               getState_Rotation: function () { return 0; },
               getState_Net: function () { return nets[idx] || null; },
               getState_Pad: function () { return shape; }
             };
-          })(i));
+          })(i, ox, oy));
         }
         return out;
       })()
@@ -190,6 +204,31 @@
             return { getSource: function () { return OUTLINE.source; } };
           }
         }];
+      }
+    },
+    // 位号丝印：放在元件正下方，字号 0.8mm；面板会把它算进占位
+    pcb_PrimitiveText: {
+      getAll: async function () {
+        var out = [];
+        for (var i = 0; i < comps.length; i++) {
+          var c = comps[i];
+          var des = c.getState_Designator();
+          var pad = c._pads.length ? c._pads[0].getState_Pad() : null;
+          var hhPad = (pad && pad[2] ? Number(pad[2]) : 31.5) / 2;
+          // 位号放在最下方焊盘外 22mil 处；读 st 保证跟着元件走
+          var offY = -hhPad - 22;
+          out.push((function (st, d, dy) {
+            return {
+              getState_Text: function () { return d; },
+              getState_X: function () { return st.x; },
+              getState_Y: function () { return st.y + dy; },
+              getState_FontSize: function () { return 32; },
+              getState_Rotation: function () { return 0; },
+              getState_Layer: function () { return 1; }
+            };
+          })(c._st, des, offY));
+        }
+        return out;
       }
     },
     pcb_Document: {

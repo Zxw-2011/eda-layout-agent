@@ -140,3 +140,91 @@ test('布局：全部锁定时不动', () => {
   assert.equal(res.movable, 0);
   assert.deepEqual(res.positions.map((p) => p.x), [0, 300]);
 });
+
+// ---------------------------------------------------------------------------
+// 丝印占位与摆放密度
+// ---------------------------------------------------------------------------
+
+/** 造一个 0603：焊盘 47.2×31.5 两脚间距 60，位号写在下方 22mil 处 */
+function makeChip(des, x, y, silkBelow) {
+  const pad = { L: 53.6, R: 53.6, B: 15.75, T: 15.75 };
+  return {
+    id: 'p_' + des, designator: des, x, y,
+    hw: 53.6, hh: 15.75,
+    hwL: pad.L, hwR: pad.R, hhB: pad.B, hhT: pad.T,
+    padL: pad.L, padR: pad.R, padB: pad.B, padT: pad.T,
+    locked: false,
+    _silk: silkBelow
+  };
+}
+
+test('丝印：位号只占下方，不该把元件上方撑大', () => {
+  const c = makeChip('R1', 1000, 1000);
+  // 位号「R1」2 字符 × 32mil × 0.62 ≈ 40mil 宽，中心在下方 22mil
+  const mark = { text: 'R1', x: 1000, y: 1000 - 15.75 - 22, hw: 19.84, hh: 18.4 };
+  I.markSilk([c], [mark]);
+  I.applySilkFactor([c], 1);
+
+  assert.ok(c.hhB > 40, `下方应被丝印撑开，实际 ${c.hhB.toFixed(1)}`);
+  assert.ok(Math.abs(c.hhT - 15.75) < 0.01, `上方应保持焊盘尺寸，实际 ${c.hhT.toFixed(1)}`);
+  assert.ok(Math.abs(c.hwL - 53.6) < 0.01, `左右不应被撑大，实际 ${c.hwL.toFixed(1)}`);
+});
+
+test('丝印：文字归属按位号匹配，不被相邻元件抢走', () => {
+  const a = makeChip('R1', 1000, 1000);
+  const b = makeChip('R2', 1000, 1010); // 故意贴很近
+  const marks = [
+    { text: 'R1', x: 1000, y: 960, hw: 20, hh: 18 },
+    { text: 'R2', x: 1000, y: 1030, hw: 20, hh: 18 }
+  ];
+  const info = I.markSilk([a, b], marks);
+  I.applySilkFactor([a, b], 1);
+  assert.equal(info.owned, 2, '两条丝印都应匹配到位号');
+  assert.ok(a.hhB > a.padB, 'R1 下方应含丝印');
+  assert.ok(b.hhT > b.padT, 'R2 上方应含丝印');
+});
+
+test('丝印：没有文字时按位号长度估算，且不超过 pad+40mil', () => {
+  const c = makeChip('BT100', 0, 0);
+  const info = I.markSilk([c], []);
+  assert.equal(info.estimated, 1);
+  I.applySilkFactor([c], 1);
+  assert.ok(c.hwL <= c.padL + 40 + 0.001, `估算宽度应受 40mil 限制，实际 ${c.hwL}`);
+});
+
+test('密度：档位换算间距与丝印折算', () => {
+  assert.equal(I.resolveDensity('loose').gap, 36);
+  assert.equal(I.resolveDensity('normal').gap, 20);
+  assert.equal(I.resolveDensity('dense').silk, 0.5);
+  assert.equal(I.resolveDensity('tight').silk, 0);
+  // 关掉丝印开关等价于 silk=0
+  assert.equal(I.resolveDensity('normal', null, false).silk, 0);
+  // 自定义间距覆盖档位默认
+  assert.equal(I.resolveDensity('normal', 45).gap, 45);
+});
+
+test('密度：丝印折算系数线性作用于占位', () => {
+  const mk = () => {
+    const c = makeChip('R1', 0, 0);
+    I.markSilk([c], [{ text: 'R1', x: 0, y: -37.75, hw: 19.84, hh: 18.4 }]);
+    return c;
+  };
+  const half = mk(), full = mk(), none = mk();
+  I.applySilkFactor([half], 0.5);
+  I.applySilkFactor([full], 1);
+  I.applySilkFactor([none], 0);
+
+  assert.ok(Math.abs(none.hhB - none.padB) < 0.01, '极密档应回到焊盘尺寸');
+  assert.ok(half.hhB > none.hhB && full.hhB > half.hhB, '紧凑 < 标准');
+  assert.ok(Math.abs((half.hhB - none.hhB) * 2 - (full.hhB - none.hhB)) < 0.5, '折半关系成立');
+});
+
+test('几何：四向包络按 AABB 判重叠，不用对称半宽', () => {
+  // a 的丝印在下方（hhB=60），b 在它上面。对称半宽会取 max(60,20)=60 而误报
+  const a = { x: 0, y: 0, hw: 50, hh: 60, hwL: 50, hwR: 50, hhB: 60, hhT: 20 };
+  const b = { x: 0, y: 70, hw: 50, hh: 20, hwL: 50, hwR: 50, hhB: 20, hhT: 20 };
+  assert.equal(I.overlaps(a, b, 0), false, 'a 上沿 20 与 b 下沿 50 之间有间隙，不该判重叠');
+
+  const c = { x: 0, y: 75, hw: 50, hh: 60, hwL: 50, hwR: 50, hhB: 60, hhT: 20 };
+  assert.equal(I.overlaps(a, c, 0), true, 'b 下移到 55 以内应判重叠');
+});

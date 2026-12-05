@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "一句话下目标，本地算法先做受约束的小幅优化，大模型审核并二次微调，自动布线+DRC 复验，不达标再回灌——改完才汇报，全程可回滚；支持 DeepSeek/OpenAI/Claude/Gemini/通义/智谱/Kimi/火山/Ollama 等 OpenAI 与非 OpenAI 接口；内置 21 种嘉立创层压结构算阻抗",
-    "version": "0.6.0",
+    "description": "叠层与丝印双约束的布局优化：位号丝印按四向包络占位，摆放密度四档可调；一句话目标 → 本地受约束优化 → 自动布线 → DRC → 大模型审核微调 → 复验，收敛才汇报、全程可回滚；支持 DeepSeek/OpenAI/Claude/Gemini/通义/智谱/Kimi/火山/Ollama 等，温度等参数交回厂商默认；内置 21 种嘉立创层压结构算阻抗",
+    "version": "0.7.0",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -79,8 +79,8 @@
         ]
     },
     "files": {
-        "/js/index.js": "89d1f8e6a24499b98cc02999ba59202e",
-        "/iframe/index.html": "91bf41785f68c61d07f659d120bf2bdd",
+        "/js/index.js": "6614c248d5b36a4c8b3db974ee8aa8ae",
+        "/iframe/index.html": "80f87b1e7db3684e08e67c32c98f4b54",
         "/data/stackups.json": "83fe9b6911c1f87080463632883cd700",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"

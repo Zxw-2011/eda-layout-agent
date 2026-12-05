@@ -61,17 +61,24 @@ try {
     locked: st.comps.filter((c) => c.locked).length,
     nets: st.nets.length,
     bbox: st.bbox ? { w: Math.round(st.bbox.x1 - st.bbox.x0), h: Math.round(st.bbox.y1 - st.bbox.y0) } : null,
-    overlapPairsBefore: pairsBefore
+    overlapPairsBefore: pairsBefore,
+    silk: st.silk ? { marks: st.silk.marks, owned: st.silk.owned, estimated: st.silk.estimated } : null
   };
 
   const before = I.costOf(st.comps, st.nets, st.bbox);
-  const res = I.anneal({ comps: st.comps, nets: st.nets, bbox: st.bbox, iterations: 24000, seed: 42 });
+  const gap = I.MIN_GAP;
+  const res = I.anneal({ comps: st.comps, nets: st.nets, bbox: st.bbox, iterations: 24000, seed: 42, gap: gap });
 
   const byId = {};
   st.comps.forEach((c) => (byId[c.id] = c));
   const afterComps = res.positions.map((p) => {
     const c = byId[p.id];
-    return { id: p.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR };
+    return {
+      id: p.id, x: p.x, y: p.y,
+      hw: c.hw, hh: c.hh,
+      hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
+      locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR
+    };
   });
   const after = I.costOf(afterComps, st.nets, st.bbox);
 
@@ -85,10 +92,11 @@ try {
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
   afterComps.forEach((c) => {
-    if (c.x - c.hw < minX) minX = c.x - c.hw;
-    if (c.x + c.hw > maxX) maxX = c.x + c.hw;
-    if (c.y - c.hh < minY) minY = c.y - c.hh;
-    if (c.y + c.hh > maxY) maxY = c.y + c.hh;
+    const b = I.boxOf(c);
+    if (b.x0 < minX) minX = b.x0;
+    if (b.x1 > maxX) maxX = b.x1;
+    if (b.y0 < minY) minY = b.y0;
+    if (b.y1 > maxY) maxY = b.y1;
   });
   const spread = st.bbox ? ((maxX - minX) * (maxY - minY)) / ((st.bbox.x1 - st.bbox.x0) * (st.bbox.y1 - st.bbox.y0)) : null;
 

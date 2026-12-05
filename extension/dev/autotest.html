@@ -10,13 +10,14 @@
 </style>
 </head>
 <body>
-<iframe id="panel" src="./preview.html"></iframe>
+<iframe id="panel" src="about:blank"></iframe>
 <pre id="probe">PROBE::pending</pre>
 <script>
 (function () {
   "use strict";
   var out = [];
   var frame = document.getElementById("panel");
+  frame.src = "./preview.html?t=" + Date.now();
 
   function log(k, v) { out.push(k + "=" + v); }
   function flush() { document.getElementById("probe").textContent = "PROBE::" + out.join(" | "); }
@@ -31,13 +32,28 @@
     log("stack", txt(d, "stLayers") + "/" + txt(d, "stH") + "/" + txt(d, "stEr"));
     log("provider", d.getElementById("aiProvider").value);
     log("scrollW", d.documentElement.scrollWidth);
+    log("hasDensity", !!d.getElementById("density"));
+    log("hasSilk", !!d.getElementById("silkOn"));
+    log("densityInfo", txt(d, "densityInfo"));
+    log("stateNote", txt(d, "stateNote"));
     log("status0", txt(d, "statusText"));
+
+    // 密度切换：只改占位与间距，不动坐标
+    function setDensity(v) {
+      var sel = d.getElementById("density");
+      sel.value = v;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      return txt(d, "densityInfo");
+    }
+    log("densLoose", setDensity("loose"));
+    log("densTight", setDensity("tight"));
+    log("densBack", setDensity("normal"));
     flush();
 
     // 填 key 并测连接
     d.getElementById("aiKey").value = "mock-key";
     click(d.getElementById("btnTest"));
-    setTimeout(step2, 900);
+    setTimeout(step2, 1200);
   }
 
   function step2() {
@@ -45,7 +61,7 @@
     log("testInfo", txt(d, "aiTestInfo"));
     d.getElementById("aiGoal").value = "把电源部分收拢一点，尽量少动，USB 附近别放高器件";
     click(d.getElementById("btnRun"));
-    setTimeout(step3, 6000);
+    setTimeout(step3, 9000);
   }
 
   function step3() {
@@ -58,7 +74,7 @@
     log("logLines", (txt(d, "aiLog").match(/[①②③④]/g) || []).join(""));
     log("note", txt(d, "aiNote").slice(0, 80));
     var lg = txt(d, "aiLog");
-    log("logTail", lg.slice(-160));
+    log("logTail", lg.slice(-700));
     log("status1", txt(d, "statusText"));
     log("rollbackEnabled", !d.getElementById("btnRollback").disabled);
     flush();
@@ -71,10 +87,21 @@
     }, 2500);
   }
 
+  // 等面板把板况读完再开始点，否则读到的是空 ctx
+  function waitReady(n, cb) {
+    if (n <= 0) return cb();
+    var d = frame.contentDocument;
+    var cc = d ? txt(d, "compCount") : "none";
+    if (cc && cc !== "—" && cc !== "none") return cb();
+    setTimeout(function () { waitReady(n - 1, cb); }, 500);
+  }
+
   setTimeout(function () {
-    try { step1(); }
-    catch (e) { log("ERR", String((e && e.message) || e)); flush(); }
-  }, 4600);
+    waitReady(60, function () {
+      try { step1(); }
+      catch (e) { log("ERR", String((e && e.message) || e)); flush(); }
+    });
+  }, 600);
 })();
 </script>
 </body>
