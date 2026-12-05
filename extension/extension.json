@@ -2,11 +2,18 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "叠层感知的规划-布局联合优化：先求解层序/线宽/阻抗，再做模拟退火布局，全部操作可整组撤销",
-    "version": "0.2.0",
+    "description": "叠层感知的规划-布局联合优化：面板里看板况、算阻抗线宽、预览并应用退火布局、跑 DRC，全部可整组撤销",
+    "version": "0.3.0",
     "publisher": "Zxw-2011",
     "categories": "layout",
-    "keywords": ["layout", "stackup", "impedance", "ai", "agent", "placement"],
+    "keywords": [
+        "layout",
+        "stackup",
+        "impedance",
+        "ai",
+        "agent",
+        "placement"
+    ],
     "images": {},
     "activationEvents": {
         "onStartupFinished": true
@@ -19,8 +26,13 @@
                 "title": "AI 布局助手",
                 "menuItems": [
                     {
+                        "id": "aiLayoutAgentPanel",
+                        "title": "打开面板",
+                        "registerFn": "openPanel"
+                    },
+                    {
                         "id": "aiLayoutAgentStackup",
-                        "title": "叠层与阻抗规划",
+                        "title": "叠层与阻抗规划（弹窗）",
                         "registerFn": "showStackupPlan"
                     },
                     {
@@ -42,8 +54,13 @@
                 "title": "AI 布局助手",
                 "menuItems": [
                     {
+                        "id": "aiLayoutAgentSchPanel",
+                        "title": "打开面板",
+                        "registerFn": "openPanel"
+                    },
+                    {
                         "id": "aiLayoutAgentSchStackup",
-                        "title": "叠层与阻抗规划",
+                        "title": "叠层与阻抗规划（弹窗）",
                         "registerFn": "showStackupPlan"
                     }
                 ]
@@ -51,7 +68,8 @@
         ]
     },
     "files": {
-        "/js/index.js": "ab7042987681266d3f0591916ac10c28",
+        "/js/index.js": "41f173870452a60193e061a31902dd17",
+        "/iframe/index.html": "870aac0ead9c37ff8809ada4c9212d57",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"
     }

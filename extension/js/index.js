@@ -341,6 +341,23 @@ var edaEsbuildExportName = (function () {
   // 四、菜单入口
   // ---------------------------------------------------------------------------
 
+  var PANEL_ID = UID + "|panel";
+
+  /** 菜单零：打开交互面板（主要入口） */
+  async function openPanel() {
+    try {
+      var ok = await eda.sys_IFrame.openIFrame("/iframe/index.html", 430, 660, PANEL_ID, {
+        title: "AI 布局助手",
+        minimizeButton: true,
+        maximizeButton: true,
+        grayscaleMask: false
+      });
+      if (!ok) await toast("面板打开失败（openIFrame 返回 false），请确认扩展已允许外部交互。");
+    } catch (e) {
+      await toast("面板打开失败：" + String(e && e.message || e));
+    }
+  }
+
   /** 菜单一：叠层与阻抗规划 */
   async function showStackupPlan() {
     try {
@@ -479,6 +496,7 @@ var edaEsbuildExportName = (function () {
   }
 
   var api = {
+    openPanel: openPanel,
     showStackupPlan: showStackupPlan,
     runLayoutOptimize: runLayoutOptimize,
     runHealthCheck: runHealthCheck,

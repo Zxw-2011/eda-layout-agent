@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 布局助手</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --line: #e3e3e6;
+    --text: #1d1d1f;
+    --sub: #6e6e73;
+    --accent: #2b6b8f;
+    --accent-hover: #235a79;
+    --warn-bg: #fdf6ec;
+    --warn-line: #eddfc6;
+    --warn-text: #8a5a1a;
+    --ok: #2f7d4f;
+    --err: #a8322d;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--line);
+    background: var(--card);
+    flex: 0 0 auto;
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .2px; }
+  .brand span { font-size: 11px; color: var(--sub); }
+
+  main { flex: 1 1 auto; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 13px;
+  }
+  .card h2 {
+    margin: 0 0 9px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sub);
+    text-transform: none;
+    letter-spacing: .3px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .kv { display: flex; flex-direction: column; gap: 1px; }
+  .kv .k { font-size: 11px; color: var(--sub); }
+  .kv .v { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; word-break: break-all; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  th { color: var(--sub); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+  td.num { text-align: right; }
+
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row + .row { margin-top: 8px; }
+
+  label.field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
+  input[type="number"] {
+    width: 68px; padding: 5px 7px;
+    border: 1px solid var(--line); border-radius: 7px;
+    font: inherit; font-size: 12px; color: var(--text); background: #fff;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="number"]:focus { outline: none; border-color: var(--accent); }
+
+  button {
+    font: inherit; font-size: 12px; font-weight: 500;
+    padding: 6px 12px; border-radius: 7px;
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+    cursor: pointer; transition: background .15s, border-color .15s, opacity .15s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #fafafa; border-color: #d2d2d6; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { padding: 4px 9px; font-size: 11px; }
+
+  .note {
+    margin-top: 9px; padding: 8px 10px; border-radius: 8px;
+    background: var(--warn-bg); border: 1px solid var(--warn-line);
+    color: var(--warn-text); font-size: 11.5px;
+  }
+  .note.ok { background: #f2f8f4; border-color: #d5e6dc; color: var(--ok); }
+  .note.err { background: #fdf2f1; border-color: #ecd6d4; color: var(--err); }
+
+  .hint { color: var(--sub); font-size: 11.5px; }
+
+  footer {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--card);
+    font-size: 11.5px;
+    color: var(--sub);
+    display: flex; align-items: center; gap: 6px;
+    min-height: 32px;
+  }
+  footer .dot { width: 6px; height: 6px; border-radius: 50%; background: #c7c7cc; flex: 0 0 auto; }
+  footer .dot.busy { background: var(--accent); animation: pulse 1s infinite ease-in-out; }
+  footer .dot.ok { background: var(--ok); }
+  footer .dot.err { background: var(--err); }
+  @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>AI 布局助手</h1>
+    <span id="projectName">正在读取工程…</span>
+  </div>
+  <button id="btnRefresh" class="small">刷新</button>
+</header>
+
+<main>
+  <!-- 概览 -->
+  <section class="card">
+    <h2>当前板况</h2>
+    <div class="grid">
+      <div class="kv"><span class="k">PCB 文档</span><span class="v" id="pcbName">—</span></div>
+      <div class="kv"><span class="k">板框尺寸</span><span class="v" id="boardSize">—</span></div>
+      <div class="kv"><span class="k">元件数</span><span class="v" id="compCount">—</span></div>
+      <div class="kv"><span class="k">网络数</span><span class="v" id="netCount">—</span></div>
+    </div>
+    <div class="note hidden" id="stateNote"></div>
+  </section>
+
+  <!-- 叠层与阻抗 -->
+  <section class="card">
+    <h2>叠层与阻抗</h2>
+    <div class="grid">
+      <div class="kv"><span class="k">铜层数</span><span class="v" id="stLayers">—</span></div>
+      <div class="kv"><span class="k">板厚</span><span class="v" id="stThick">—</span></div>
+      <div class="kv"><span class="k">表层介质厚</span><span class="v" id="stH">—</span></div>
+      <div class="kv"><span class="k">介电常数 Er</span><span class="v" id="stEr">—</span></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label class="field">目标阻抗 <input type="number" id="targetZ0" value="50" min="20" max="120" step="1" /> Ω</label>
+      <button id="btnCalc" class="primary">计算线宽</button>
+    </div>
+    <div id="calcResult" class="hidden">
+      <table>
+        <thead><tr><th>目标</th><th class="num">线宽</th><th class="num">反算阻抗</th><th class="num">误差</th></tr></thead>
+        <tbody id="calcBody"></tbody>
+      </table>
+      <div class="note hidden" id="calcNote"></div>
+    </div>
+  </section>
+
+  <!-- 布局优化 -->
+  <section class="card">
+    <h2>布局优化 <span class="hint" id="optCost">—</span></h2>
+    <div class="row">
+      <label class="field">迭代次数 <input type="number" id="iterations" value="4000" min="500" max="30000" step="500" /></label>
+      <button id="btnPreview">预览优化</button>
+      <button id="btnApply" class="primary" disabled>应用布局</button>
+    </div>
+    <div id="optResult" class="hidden">
+      <table>
+        <tbody id="optBody"></tbody>
+      </table>
+      <div class="note hidden" id="optNote"></div>
+    </div>
+  </section>
+
+  <!-- 体检 -->
+  <section class="card">
+    <h2>DRC 体检</h2>
+    <div class="row">
+      <button id="btnDrc" class="primary">运行 DRC</button>
+      <span class="hint" id="drcStamp"></span>
+    </div>
+    <div id="drcResult" class="hidden">
+      <table>
+        <thead><tr><th>违规类型</th><th class="num">数量</th></tr></thead>
+        <tbody id="drcBody"></tbody>
+      </table>
+      <div class="note hidden" id="drcNote"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="dot" id="statusDot"></span>
+  <span id="statusText">就绪</span>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- 工具
+  var $ = function (id) { return document.getElementById(id); };
+  var statusDot = $("statusDot"), statusText = $("statusText");
+
+  function setStatus(text, kind) {
+    statusText.textContent = text;
+    statusDot.className = "dot" + (kind ? " " + kind : "");
+  }
+  function busy(text) { setStatus(text, "busy"); }
+  function done(text) { setStatus(text, "ok"); }
+  function fail(text) { setStatus(text, "err"); }
+
+  function showNote(el, text, kind) {
+    el.textContent = text;
+    el.className = "note" + (kind ? " " + kind : "");
+  }
+  function hide(el) { el.classList.add("hidden"); }
+  function show(el) { el.classList.remove("hidden"); }
+  function num(v, digits) {
+    if (v === null || v === undefined || (typeof v === "number" && !isFinite(v))) return "—";
+    var n = Number(v);
+    if (isNaN(n)) return "—";
+    return digits === undefined ? String(Math.round(n)) : n.toFixed(digits);
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ---------------------------------------------------------------- 纯算法
+  // 微带线特征阻抗（IPC-2141 简化式），单位 mil
+  function microstripZ0(er, h, w, t) {
+    var eff = 0.8 * w + (t || 1.4);
+    if (eff <= 0 || h <= 0) return 0;
+    return (87 / Math.sqrt(er + 1.41)) * Math.log((5.98 * h) / eff);
+  }
+  // 由目标阻抗反解线宽（二分）
+  function widthForZ0(er, h, t, target) {
+    var lo = 3, hi = 300;
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2;
+      if (microstripZ0(er, h, mid, t) > target) lo = mid; else hi = mid;
+    }
+    return Math.round(((lo + hi) / 2) * 10) / 10;
+  }
+
+  // 布局代价：总线长（网络包围盒半周长）+ 重叠惩罚 + 出框惩罚
+  function costOf(comps, nets, bbox) {
+    var byId = {}, i, j;
+    for (i = 0; i < comps.length; i++) byId[comps[i].id] = comps[i];
+    var wl = 0;
+    for (var n = 0; n < nets.length; n++) {
+      var pins = nets[n].pins;
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, cnt = 0;
+      for (var p = 0; p < pins.length; p++) {
+        var c = byId[pins[p]];
+        if (!c) continue;
+        if (c.x < minX) minX = c.x;
+        if (c.x > maxX) maxX = c.x;
+        if (c.y < minY) minY = c.y;
+        if (c.y > maxY) maxY = c.y;
+        cnt++;
+      }
+      if (cnt > 1) wl += (maxX - minX) + (maxY - minY);
+    }
+    var overlap = 0;
+    for (i = 0; i < comps.length; i++) {
+      for (j = i + 1; j < comps.length; j++) {
+        var dx = Math.abs(comps[i].x - comps[j].x);
+        var dy = Math.abs(comps[i].y - comps[j].y);
+        var minDx = (comps[i].hw || 60) + (comps[j].hw || 60);
+        var minDy = (comps[i].hh || 60) + (comps[j].hh || 60);
+        if (dx < minDx && dy < minDy) overlap += (minDx - dx) + (minDy - dy);
+      }
+    }
+    var out = 0;
+    if (bbox) {
+      for (i = 0; i < comps.length; i++) {
+        var cc = comps[i];
+        if (cc.x < bbox.x0) out += bbox.x0 - cc.x;
+        if (cc.x > bbox.x1) out += cc.x - bbox.x1;
+        if (cc.y < bbox.y0) out += bbox.y0 - cc.y;
+        if (cc.y > bbox.y1) out += cc.y - bbox.y1;
+      }
+    }
+    return { total: wl + 6 * overlap + 12 * out, wl: wl, overlap: overlap, out: out };
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function anneal(opts) {
+    var comps = opts.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh }; });
+    var nets = opts.nets, bbox = opts.bbox;
+    var iters = opts.iterations || 4000;
+    var rand = mulberry32(opts.seed == null ? 42 : opts.seed);
+    var cur = costOf(comps, nets, bbox).total;
+    var best = cur;
+    var bestPos = comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+    var T0 = Math.max(1, cur * 0.02), T1 = 0.01;
+    var span = bbox ? Math.min(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) : 400;
+
+    for (var i = 0; i < iters; i++) {
+      var T = T0 * Math.pow(T1 / T0, i / iters);
+      var idx = Math.floor(rand() * comps.length);
+      var c = comps[idx];
+      var ox = c.x, oy = c.y;
+      var step = span * 0.06 * (0.3 + T / T0);
+      c.x = ox + (rand() - 0.5) * 2 * step;
+      c.y = oy + (rand() - 0.5) * 2 * step;
+      var nx = costOf(comps, nets, bbox).total;
+      var d = nx - cur;
+      if (d <= 0 || rand() < Math.exp(-d / Math.max(T, 1e-6))) {
+        cur = nx;
+        if (cur < best) {
+          best = cur;
+          bestPos = comps.map(function (q) { return { id: q.id, x: q.x, y: q.y }; });
+        }
+      } else { c.x = ox; c.y = oy; }
+    }
+    return { cost: best, positions: bestPos };
+  }
+
+  // ---------------------------------------------------------------- 编辑器读写
+  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null, stackup: null };
+
+  async function loadBoard() {
+    var p = await eda.dmt_Project.getCurrentProjectInfo();
+    if (!p || !p.data) throw new Error("没有打开的工程");
+    var board = null;
+    for (var i = 0; i < p.data.length; i++) { if (p.data[i].pcb) { board = p.data[i]; break; } }
+    if (!board) throw new Error("当前工程没有 PCB 文档");
+    ctx.project = p; ctx.board = board; ctx.pcbUuid = board.pcb.uuid;
+    return board;
+  }
+
+  async function readStackup() {
+    var out = { copperLayers: 2, total: 63, h: 31.5, er: 4.4 };
+    try {
+      var st = await eda.pcb_Layer.getStackup();
+      if (!st || !st.layers) return out;
+      var copper = 0, diel = [];
+      for (var i = 0; i < st.layers.length; i++) {
+        if (st.layers[i].kind === "copper") copper++;
+        if (st.layers[i].kind === "dielectric") diel.push(st.layers[i]);
+      }
+      out.copperLayers = copper || 2;
+      out.total = st.totalThickness || out.total;
+      if (diel.length) {
+        out.h = diel[0].thickness || out.h;
+        if (diel[0].permittivity > 1) out.er = diel[0].permittivity;
+      }
+      if (/mm/i.test(st.unit || "")) { out.h *= 39.3701; out.total *= 39.3701; }
+    } catch (e) {}
+    return out;
+  }
+
+  async function readComponents() {
+    var comps = await eda.pcb_PrimitiveComponent.getAll();
+    var list = [], netMap = {};
+    for (var i = 0; i < (comps || []).length; i++) {
+      var c = comps[i];
+      var id = c.getState_PrimitiveId();
+      var des = c.getState_Designator();
+      if (!des) continue;
+      list.push({ id: id, des: des, x: c.getState_X(), y: c.getState_Y(), hw: 60, hh: 60 });
+      var pins = await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id);
+      for (var k = 0; k < (pins || []).length; k++) {
+        var net = pins[k].getState_Net && pins[k].getState_Net();
+        if (!net) continue;
+        if (!netMap[net]) netMap[net] = { net: net, pins: [] };
+        if (netMap[net].pins.indexOf(id) < 0) netMap[net].pins.push(id);
+      }
+    }
+    return { list: list, nets: Object.keys(netMap).map(function (n) { return netMap[n]; }) };
+  }
+
+  async function readBBox() {
+    try {
+      var lines = await eda.pcb_PrimitivePolyline.getAll();
+      var xs = [], ys = [];
+      for (var i = 0; i < (lines || []).length; i++) {
+        if (Number(lines[i].getState_Layer()) !== 11) continue;
+        xs.push(lines[i].getState_StartX(), lines[i].getState_EndX());
+        ys.push(lines[i].getState_StartY(), lines[i].getState_EndY());
+      }
+      if (!xs.length) return null;
+      return { x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
+    } catch (e) { return null; }
+  }
+
+  // ---------------------------------------------------------------- 概览
+  async function refresh() {
+    busy("读取板况…");
+    hide($("stateNote"));
+    try {
+      var board = await loadBoard();
+      $("projectName").textContent = String(ctx.project.name || "").replace(/^\//, "") + " · " + board.name;
+      $("pcbName").textContent = board.pcb.name;
+
+      await eda.dmt_EditorControl.openDocument(ctx.pcbUuid);
+      await wait(2200);
+
+      ctx.stackup = await readStackup();
+      $("stLayers").textContent = ctx.stackup.copperLayers + " 层";
+      $("stThick").textContent = num(ctx.stackup.total, 1) + " mil";
+      $("stH").textContent = num(ctx.stackup.h, 1) + " mil";
+      $("stEr").textContent = num(ctx.stackup.er, 2);
+
+      var r = await readComponents();
+      ctx.comps = r.list; ctx.nets = r.nets;
+      $("compCount").textContent = String(ctx.comps.length);
+      $("netCount").textContent = String(ctx.nets.length);
+
+      ctx.bbox = await readBBox();
+      if (ctx.bbox) {
+        $("boardSize").textContent = num(ctx.bbox.x1 - ctx.bbox.x0) + " × " + num(ctx.bbox.y1 - ctx.bbox.y0) + " mil";
+      } else {
+        $("boardSize").textContent = "未定义板框";
+        showNote($("stateNote"), "未检测到板框（图层 11）。优化时不会施加出框约束。");
+      }
+
+      var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
+      $("optCost").textContent = "当前代价 " + num(before.total);
+      $("btnApply").disabled = true;
+      hide($("optResult"));
+
+      done("板况已刷新：" + ctx.comps.length + " 元件 / " + ctx.nets.length + " 网络");
+    } catch (e) {
+      fail("读取失败：" + String(e && e.message || e));
+      showNote($("stateNote"), String(e && e.message || e), "err");
+    }
+  }
+
+  // ---------------------------------------------------------------- 阻抗计算
+  function calcImp() {
+    if (!ctx.stackup) { fail("请先刷新板况"); return; }
+    var target = Number($("targetZ0").value);
+    if (!isFinite(target) || target <= 0) { fail("目标阻抗无效"); return; }
+
+    var w = widthForZ0(ctx.stackup.er, ctx.stackup.h, 1.4, target);
+    var achieved = microstripZ0(ctx.stackup.er, ctx.stackup.h, w, 1.4);
+    var errPct = Math.abs(achieved - target) / target * 100;
+
+    var body = $("calcBody");
+    body.innerHTML = "";
+    var tr = document.createElement("tr");
+    tr.innerHTML = '<td>' + num(target) + ' Ω</td><td class="num">' + num(w, 1) + ' mil</td><td class="num">' +
+      num(achieved, 2) + '</td><td class="num">' + num(errPct, 2) + '%</td>';
+    body.appendChild(tr);
+    show($("calcResult"));
+
+    if (w > 60) {
+      showNote($("calcNote"),
+        "线宽 " + num(w, 1) + " mil 偏宽，密集板上难以布线。当前 " + ctx.stackup.copperLayers +
+        " 层、介质 " + num(ctx.stackup.h, 1) + " mil 的叠层做不了该阻抗，建议改四层把参考面拉近。");
+    } else if (w < 4) {
+      showNote($("calcNote"), "线宽 " + num(w, 1) + " mil 偏窄，注意蚀刻公差与载流能力。");
+    } else {
+      showNote($("calcNote"), "线宽 " + num(w, 1) + " mil 在常规工艺范围内可布线。", "ok");
+    }
+    done("阻抗计算完成");
+  }
+
+  // ---------------------------------------------------------------- 布局优化
+  var pendingMoves = null;
+
+  function previewOptimize() {
+    if (!ctx.comps.length) { fail("没有元件，请先刷新板况"); return; }
+    var iters = Number($("iterations").value) || 4000;
+    busy("正在计算布局（" + iters + " 次迭代）…");
+
+    setTimeout(function () {
+      try {
+        var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
+        var res = anneal({ comps: ctx.comps, nets: ctx.nets, bbox: ctx.bbox, iterations: iters, seed: 42 });
+        var after = costOf(
+          ctx.comps.map(function (c) {
+            var p = null;
+            for (var i = 0; i < res.positions.length; i++) if (res.positions[i].id === c.id) p = res.positions[i];
+            return p ? { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh } : c;
+          }),
+          ctx.nets, ctx.bbox
+        );
+
+        var moves = [];
+        for (var i = 0; i < res.positions.length; i++) {
+          var pos = res.positions[i], cur = null;
+          for (var j = 0; j < ctx.comps.length; j++) if (ctx.comps[j].id === pos.id) cur = ctx.comps[j];
+          if (!cur) continue;
+          if (Math.abs(cur.x - pos.x) < 0.5 && Math.abs(cur.y - pos.y) < 0.5) continue;
+          moves.push({ id: pos.id, des: cur.des, x: pos.x, y: pos.y });
+        }
+        pendingMoves = moves.length ? moves : null;
+
+        var body = $("optBody");
+        body.innerHTML = "";
+        var rows = [
+          ["综合代价", num(before.total), num(after.total)],
+          ["总线长 (mil)", num(before.wl), num(after.wl)],
+          ["重叠量", num(before.overlap), num(after.overlap)],
+          ["出框量", num(before.out), num(after.out)],
+          ["待移动元件", "—", moves.length + " 个"]
+        ];
+        rows.forEach(function (r) {
+          var tr = document.createElement("tr");
+          tr.innerHTML = '<td>' + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + '</td>';
+          body.appendChild(tr);
+        });
+        show($("optResult"));
+
+        var pct = before.total > 0 ? (before.total - after.total) / before.total * 100 : 0;
+        if (!moves.length) {
+          showNote($("optNote"), "当前布局已接近局部最优，无需调整。", "ok");
+          $("btnApply").disabled = true;
+        } else if (pct <= 0.5) {
+          showNote($("optNote"), "改善幅度很小（" + num(pct, 2) + "%），建议保持原布局。");
+          $("btnApply").disabled = true;
+        } else {
+          showNote($("optNote"), "代价下降 " + num(pct, 1) + "%。应用后已有走线会失效，需重新布线。");
+          $("btnApply").disabled = false;
+        }
+        done("布局预览完成，代价下降 " + num(pct, 1) + "%");
+      } catch (e) {
+        fail("优化失败：" + String(e && e.message || e));
+        showNote($("optNote"), String(e && e.message || e), "err");
+        show($("optResult"));
+      }
+    }, 30);
+  }
+
+  async function applyLayout() {
+    if (!pendingMoves || !pendingMoves.length) { fail("没有待应用的布局"); return; }
+    $("btnApply").disabled = true;
+    busy("正在应用 " + pendingMoves.length + " 个元件位置…");
+
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup("AI布局优化");
+      groupId = g && g.groupId;
+      for (var i = 0; i < pendingMoves.length; i++) {
+        var m = pendingMoves[i];
+        await eda.pcb_PrimitiveComponent.modify(m.id, { x: m.x, y: m.y });
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      await eda.pcb_Document.save();
+
+      // 重新读取，保证界面与实际一致
+      var r = await readComponents();
+      ctx.comps = r.list; ctx.nets = r.nets;
+      $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
+      var appliedCount = pendingMoves.length;
+      pendingMoves = null;
+      hide($("optResult"));
+
+      done("已应用 " + appliedCount + " 个元件位置，可 Ctrl+Z 撤销");
+      setStatus("布局已更新，可 Ctrl+Z 整组撤销。请重新布线后再跑 DRC。", "ok");
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      fail("应用失败已回滚：" + String(e && e.message || e));
+      $("btnApply").disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- DRC
+  async function runDrc() {
+    busy("正在跑 DRC…");
+    try {
+      var v = await eda.pcb_Drc.check(true, false, true);
+      var txt = JSON.stringify(v || []);
+      var matches = txt.match(/"errorType":"([^"]+)"/g) || [];
+      var counts = {};
+      for (var i = 0; i < matches.length; i++) {
+        var k = matches[i].replace(/"errorType":"|"/g, "");
+        counts[k] = (counts[k] || 0) + 1;
+      }
+      var body = $("drcBody");
+      body.innerHTML = "";
+      var keys = Object.keys(counts);
+      if (!keys.length) {
+        var tr0 = document.createElement("tr");
+        tr0.innerHTML = '<td>无违规</td><td class="num">0</td>';
+        body.appendChild(tr0);
+        showNote($("drcNote"), "DRC 通过，没有发现违规项。", "ok");
+      } else {
+        keys.forEach(function (k) {
+          var tr = document.createElement("tr");
+          tr.innerHTML = '<td>' + k + '</td><td class="num">' + counts[k] + '</td>';
+          body.appendChild(tr);
+        });
+        showNote($("drcNote"), "共 " + matches.length + " 条违规，按类型归类见上表。");
+      }
+      show($("drcResult"));
+      $("drcStamp").textContent = new Date().toLocaleTimeString();
+      done("DRC 完成：" + (matches.length ? matches.length + " 条违规" : "无违规"));
+    } catch (e) {
+      fail("DRC 执行失败：" + String(e && e.message || e));
+      $("drcStamp").textContent = "";
+    }
+  }
+
+  // ---------------------------------------------------------------- 绑定
+  $("btnRefresh").addEventListener("click", refresh);
+  $("btnCalc").addEventListener("click", calcImp);
+  $("btnPreview").addEventListener("click", previewOptimize);
+  $("btnApply").addEventListener("click", applyLayout);
+  $("btnDrc").addEventListener("click", runDrc);
+
+  // 首次进入自动读一次
+  setStatus("就绪");
+  refresh();
+})();
+</script>
+</body>
+</html>

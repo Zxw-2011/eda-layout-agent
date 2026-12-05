@@ -3,19 +3,36 @@
 叠层感知的「规划 → 布局优化 → 事务提交 → 复验」闭环，挂到 EDA 专业版顶部菜单。
 参赛作品：`eda-layout-agent`（嘉立创 EDA AI 生态热身赛 · AI Agent 赛道）
 
-## 功能
+版本 **0.3.0**：从"弹窗式"升级为**带交互面板**的形态。
+
+## 面板
+
+「AI 布局助手 → 打开面板」会弹出一个 430×660 的交互面板（`sys_IFrame`），四块内容：
+
+| 区块 | 内容 | 交互 |
+| --- | --- | --- |
+| 当前板况 | 工程/PCB 名、板框尺寸、元件数、网络数 | 「刷新」重新读取 |
+| 叠层与阻抗 | 铜层数、板厚、表层介质厚、介电常数 | 输入目标阻抗 → 「计算线宽」→ 输出线宽/反算阻抗/误差 + 工艺可行性结论 |
+| 布局优化 | 当前代价 | 设定迭代次数 → 「预览优化」→ 显示代价/线长/重叠/出框的前后对比 → 「应用布局」（可 Ctrl+Z） |
+| DRC 体检 | 违规数量与类型归类 | 「运行 DRC」 |
+
+底部状态栏常驻显示最近一次操作结果（就绪 / 计算中 / 成功 / 失败）。
+
+## 菜单项
 
 | 菜单项 | 作用 | 是否改数据 |
 | --- | --- | --- |
-| AI 布局助手 → 叠层与阻抗规划 | 读取**真实物理叠层**（铜层数/介质厚/介电常数），用微带公式反解目标阻抗所需线宽，并给出工艺可行性结论 | 不改（只读） |
-| AI 布局助手 → 布局优化（可撤销） | 以「总线长 + 元件重叠 + 出框」为代价函数做模拟退火，先弹确认框，应用时整组包在命令组里，可 Ctrl+Z 一次性撤销 | 改元件坐标（可撤销） |
-| AI 布局助手 → 一键体检（DRC + 连通性） | 统计元件/网络数、板框尺寸，跑 DRC 并按违规类型归类 | 不改（只读） |
+| 打开面板 | 打开交互面板（主要入口） | 不改 |
+| 叠层与阻抗规划（弹窗） | 不开面板时用系统信息框输出同样的叠层/阻抗结论 | 不改（只读） |
+| 布局优化（可撤销） | 以「总线长 + 元件重叠 + 出框」为代价函数做模拟退火，先弹确认框，应用时整组包在命令组里 | 改元件坐标（可撤销） |
+| 一键体检（DRC + 连通性） | 统计元件/网络数、板框尺寸，跑 DRC 并按违规类型归类 | 不改（只读） |
 
 ## 设计要点
 
 1. **先规划后布局**：不是直接调自动布局，而是先用叠层数据算出每个网络该用多宽的线，再在这个约束下优化摆放。
 2. **全流程可撤销**：所有写操作都在 `beginCommandGroup` / `commitCommandGroup` 内，异常自动 `rollbackCommandGroup`。
 3. **不骗人**：算出来线宽宽到布不下时，明确输出「当前叠层做不了受控阻抗，建议改四层」，而不是硬凑一个数。
+4. **预览才落盘**：优化先算不写，用户看到量化改善再点「应用布局」，避免误改。
 
 ## 目录结构
 
@@ -24,53 +41,69 @@ extension/
 ├── extension.json        # 扩展清单（uuid / entry / headerMenus / files md5）
 ├── js/
 │   └── index.js          # 入口，定义 var edaEsbuildExportName = { ... }
+├── iframe/
+│   └── index.html        # 交互面板（内联 CSS/JS，直接调 eda.*）
 ├── locales/
 │   ├── zh-Hans.json
 │   └── en.json
 └── dev/
-    └── harness.js        # CLI 验证 harness（不打包进 .eext）
+    ├── harness.js        # CLI 验证 harness（不打包进 .eext）
+    └── preview.html      # 面板本地预览（注入 mock eda + 交互自检）
 ```
 
 ## 安装
 
-1. 把 `extension/` 整个目录压成 zip，改后缀为 `eda-layout-agent-0.2.0.eext`
-   ```bash
-   cd extension && zip -r ../eda-layout-agent-0.2.0.eext . -x "*/.*"
-   ```
-2. 打开嘉立创 EDA 专业版 → 顶部「设置」→「扩展」→「导入扩展」→ 选择该 `.eext`
-3. 导入后启用扩展，并**打开「允许外部交互」**（菜单注册需要该权限）
-4. 重启编辑器，在 **PCB 环境 → 顶部菜单「AI 布局助手」** 下即可看到三个菜单项
+```bash
+cd extension
+python -c "import hashlib,json,os,zipfile; c=json.load(open('extension.json',encoding='utf-8')); out='../eda-layout-agent-%s.eext'%c['version']; z=zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED); [z.write(os.path.join('.',r.lstrip('/').replace('/',os.sep)), r.lstrip('/')) for r in ['extension.json']+list(c['files'])]; z.close(); print(out)"
+```
 
-> 若「高级」菜单下找不到「AI 布局助手」，检查：①扩展是否已启用；②是否已开启外部交互权限；③当前是否在 PCB 环境（叠层规划在原理图环境也可用）。
+1. 用上面的命令打包（或用仓库里已打好的 `eda-layout-agent-0.3.0.eext`）
+2. 嘉立创 EDA 专业版 → 顶部「设置」→「扩展」→「导入扩展」→ 选择该 `.eext`
+3. 启用扩展，并**打开「允许外部交互」**（菜单注册与 iframe 需要该权限）
+4. 重启编辑器，**PCB 环境 → 顶部菜单「AI 布局助手」→ 打开面板**
 
-## CLI 验证（无需安装扩展）
+> 找不到菜单时检查：①扩展是否已启用；②是否已开启外部交互权限；③当前是否在 PCB 环境（原理图环境也有菜单，但板况读取需要 PCB 文档）。
 
-扩展的核心逻辑已通过官方 CLI 在真实工程上跑通，可直接复现：
+## 本地预览面板（不用装扩展）
+
+`dev/preview.html` 注入了一套 mock `eda`（含真实工程 `Li555 Breathing LED` 的 18 个元件坐标与网络表），
+用任意静态服务器打开即可看界面、点按钮：
 
 ```bash
 cd extension
+python -m http.server 8777 --bind 127.0.0.1
+# 浏览器打开 http://127.0.0.1:8777/dev/preview.html
+```
 
-# 1. 把入口和验证 harness 拼成一个文件
+页面会在 3 秒后自动依次点击「计算线宽 / 预览优化 / 运行 DRC」，并把结果写进 `document.title`（前缀 `PROBE::`），便于无头校验。
+
+实测（mock 数据）：
+
+```
+板况     : 1600 × 1480 mil，18 元件 / 16 网络
+叠层     : 2 层，板厚 63.0 mil，介质 59.5 mil，Er 4.50
+阻抗     : 50Ω → 108.1 mil，反算 50.02Ω（误差 0.03%），结论"建议改四层"
+布局优化 : 代价 19928 → 6376（↓68.0%），重叠 1221 → 0，待移动 18 个
+DRC      : 3 条违规（Clearance Error ×2、Connection Error ×1）
+```
+
+## CLI 验证（真实工程）
+
+```bash
+cd extension
 cat js/index.js dev/harness.js > /tmp/verify.js
 
-# 2. 打开工程，拿到会话 ID
 L="C:/Users/<user>/AppData/Local/Programs/lceda-pro/lceda-pro.exe"
 SID=$("$L" open --path "<你的工程>.eprj3" | python -c "import sys,json;print(json.load(sys.stdin)['value']['sessionId'])")
-
-# 3. 在真实编辑器里执行
 "$L" invoke --session "$SID" --ext-uuid eda --code-file /tmp/verify.js
 ```
 
-实测结果（本仓库自带工程 `Li555 Breathing LED`，18 元件 / 18 网络）：
-
-```
-真实叠层        : 2 层铜，板厚 63mil，介质 59.45mil，Er=4.5
-50Ω 所需线宽    : 108.1mil  → 结论：2 层做不了受控阻抗，建议四层
-布局优化        : 代价 22091 → 9391（↓57.5%），18 个元件重新摆放
-```
+真实叠层下实测：2 层 / 介质 59.45mil / Er 4.5，50Ω 需 108.1mil 线宽 → 结论同上。
 
 ## 已知边界
 
 - 布局优化**只动元件位置，不动走线**。应用后必须重新布线，再跑 DRC。这是刻意设计——自动改线会让已经调好的等长/差分对失效。
-- 当前用系统信息框展示结果，尚未做 iframe 面板 UI。
+- 面板里的算法与 `js/index.js` 各有一份（iframe 内联脚本用不了扩展模块的导出）。改动其中一份时另一份需同步。
 - 叠层默认取「最靠近表层的那层介质」作为微带参考厚度；四层以上需要按实际层序取对应介质。
+- 元件包围盒目前用固定 60mil 半宽估算，未按真实封装尺寸计算，重叠惩罚是近似值。

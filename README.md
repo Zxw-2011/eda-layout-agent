@@ -149,10 +149,12 @@ eda-layout-agent/
 │       └── board.sample.json
 ├── extension/                  # 嘉立创 EDA 专业版扩展（可导入）
 │   ├── extension.json          # 扩展清单（uuid / entry / headerMenus）
-│   ├── js/index.js             # 入口：叠层规划 + 退火布局 + 一键体检
+│   ├── js/index.js             # 入口：菜单注册 + 打开面板
+│   ├── iframe/index.html       # 交互面板（板况/阻抗/优化/DRC）
 │   ├── locales/
+│   ├── dev/                    # CLI harness + 离线预览页（不打包）
 │   └── README.md               # 安装与 CLI 验证方法
-├── eda-layout-agent-0.2.0.eext # 可直接导入编辑器的扩展包
+├── eda-layout-agent-0.3.0.eext # 可直接导入编辑器的扩展包
 └── docs/
     ├── 立项解析.md        # 完整立项解析
     ├── 验收表.md          # 目标验收表
@@ -163,14 +165,17 @@ eda-layout-agent/
 
 ## 七、编辑器扩展（插件）
 
-除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.2.0.eext`，
-把「叠层与阻抗规划 / 布局优化 / 一键体检」三项能力挂到 PCB 环境顶部菜单。
+除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.3.0.eext`，
+把「板况 / 叠层阻抗 / 布局优化 / DRC 体检」做成一个可点的交互面板，挂到 PCB 环境顶部菜单。
 
-| 菜单项 | 作用 | 是否改数据 |
+| 面板区块 | 作用 | 是否改数据 |
 | --- | --- | --- |
-| 叠层与阻抗规划 | 读真实物理叠层，反解目标阻抗线宽，给出工艺可行性结论 | 只读 |
-| 布局优化（可撤销） | 总线长 + 重叠 + 出框 三项目标退火，整组包在命令组内可 Ctrl+Z | 改坐标（可撤销） |
-| 一键体检 | DRC 违规按类型归类 + 元件/网络/板框统计 | 只读 |
+| 当前板况 | 工程名、板框尺寸、元件数、网络数 | 只读 |
+| 叠层与阻抗 | 读真实物理叠层，反解目标阻抗线宽，给出工艺可行性结论 | 只读 |
+| 布局优化 | 总线长 + 重叠 + 出框 三项目标退火；先预览，确认后才应用 | 改坐标（可撤销） |
+| DRC 体检 | 违规按类型归类 | 只读 |
+
+不装扩展也能看界面：`extension/dev/preview.html` 注入了 mock 数据，用静态服务器打开即可点。
 
 安装与验证方法见 [extension/README.md](extension/README.md)。
 
