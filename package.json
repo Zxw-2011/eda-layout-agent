@@ -1,0 +1,17 @@
+{
+  "name": "eda-layout-agent",
+  "version": "0.1.0",
+  "description": "叠层感知的布局-布线联合优化 Agent - 嘉立创EDA AI硬件开发工具生态热身赛参赛作品",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "probe": "node src/probe.js",
+    "demo:mock": "node src/index.js --mock --board tests/fixtures/board.sample.json",
+    "demo:real": "node src/index.js --board <path-to-.eprj3>"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "Apache-2.0",
+  "keywords": ["eda", "lceda", "easyeda", "pcb", "layout-optimization", "stackup", "ai-agent"]
+}

@@ -1,0 +1,156 @@
+# 叠层感知的布局-布线联合优化 Agent
+
+> 面向嘉立创 EDA 专业版的「规划 → 布局 → 布线 → 复验」端到端工程闭环工具。
+> 给定叠层与阻抗约束，自研求解器完成层序/线宽规划，再用模拟退火优化元件布局，
+> 全程以 DRC 违规数、总线长、布通率作为客观验收指标，改版可预览、可回滚、可核验。
+
+`#嘉立创EDA AI生态热身赛` `#嘉立创EDA CLI API AI硬件开发工具生态热身赛`
+
+---
+
+## 一、项目定位
+
+### 解决的痛点
+
+| # | 痛点 | 本工具的做法 |
+|---|---|---|
+| 1 | 改版无法回滚、假成功（`ok:true` 陷阱） | 所有修改包在 `beginCommandGroup` 内，失败整体 `rollbackCommandGroup`；以 DRC 结果而非 `ok` 字段判定成功 |
+| 2 | 叠层/阻抗靠人工经验，与布局割裂 | A3 规划模块先求解层序/线宽/阻抗，输出作为 A1 布局的硬约束 |
+| 3 | 布局靠手工或盲目自动布局，无量化对标 | 模拟退火优化，目标函数含 DRC 违规、总线长、模块分区惩罚，输出基线 vs 优化对比 |
+| 4 | 变更不可核验 | 每步输出结构化变更报告与量化指标，评审可逐项核验 |
+
+### 为什么能拿奖（技术增量）
+
+官方 CLI 已提供自动布线、DRC、导出等**原语**，但不含**求解器**。本项目的自研部分：
+- **A3 叠层阻抗规划器**：层数/层序/参考平面/线宽联合求解 + 传输线阻抗计算
+- **A1 布局优化器**：模拟退火 + 目标函数 + 约束驱动，而非简单调用自动布局
+- **事务护栏层**：在官方命令组之上提供 dry-run 预览、持久快照、可核验变更报告
+
+### 赛道
+
+**AI Agent 赛道**（Layout 工程师 AI 助手方向③）。A3 叠层规划作为 Agent 调用的前置工具，
+合并为单一项目，符合「一个项目仅选一个赛道」规则。
+
+---
+
+## 二、技术架构
+
+```
+用户规格(叠层/阻抗/板框/模块约束)
+        │
+        ▼
+┌───────────────────┐
+│ A3 规划器 planner  │  层数/层序求解 + 阻抗计算 + 线宽规划
+└─────────┬─────────┘
+          │ 约束(层序、线宽、阻抗达标)
+          ▼
+┌───────────────────┐
+│ A1 优化器 optimizer│  模拟退火布局：目标 = DRC违规 + 总线长 + 分区惩罚
+└─────────┬─────────┘
+          │ 坐标方案
+          ▼
+┌───────────────────┐
+│ 事务层 transaction │  begin/dry-run/commit/rollback（官方命令组封装）
+└─────────┬─────────┘
+          │
+          ▼
+┌───────────────────┐
+│ 验证器 verifier    │  PCB_Drc.check + 量化指标对比
+└───────────────────┘
+          │
+          ▼
+    变更报告 + 验收表
+```
+
+### 稳定 API 边界（重要）
+
+全部修改走**文档层稳定 API**，避开 `@alpha` 的 `PCB_Source*`：
+
+- `PCB_PrimitiveComponent.create()/modify()` — 放置/移动元件
+- `PCB_Document.importChanges()` / `startAutoRouting({optimization:2})` — 导入变更、自动布线
+- `PCB_Document.beginCommandGroup/commitCommandGroup/rollbackCommandGroup` — 官方事务
+- `PCB_Drc.check()/checkDetailed()` — DRC 验证
+- `EPCB_LayerId` — 叠层枚举（稳定）
+- `PCB_Document.getPrimitivesInRegion()` — 区域图元查询（公开版）
+
+> 不直接读写 `.eprj3` 磁盘文件（编辑器双向同步会 corrupt），全程走 API。
+> 写回工程规则为「尽力而为」，未覆盖的约束输出为报告供人工确认。
+
+---
+
+## 三、安装与运行
+
+### 环境要求
+
+- Node.js >= 20（本项目核心逻辑零外部依赖）
+- 嘉立创 EDA 专业版桌面客户端 **v4.1.118+**（CLI 需 v4.1.70+）
+- 一个 AI Agent（Claude Code / WorkBuddy / DeepSeek 等，用于驱动 CLI）
+
+### 安装
+
+```bash
+git clone <your-repo-url> eda-layout-agent
+cd eda-layout-agent
+npm install          # 当前无外部依赖，此步仅校验
+npm test             # 运行 3 个测试案例（Mock 模式，无需 EDA 客户端）
+```
+
+### 两种运行模式
+
+```bash
+# Mock 模式：纯算法验证，不需要 EDA 客户端，用于 CI 和快速迭代
+npm run demo:mock
+
+# 真实模式：需要 EDA 客户端 + 一个 .eprj3 工程
+node src/index.js --board "C:/work/myboard/myboard.eprj3"
+```
+
+### 真实模式前置检查
+
+```bash
+# 确认客户端可被检测到（详细见官方 easyeda-cli-skill）
+lceda-pro doctor
+lceda-pro doc api --class-name PCB_Document --help
+```
+
+---
+
+## 四、测试案例
+
+详见 [docs/验收表.md](docs/验收表.md)。三个可运行测试：
+
+| 案例 | 命令 | 预期结果 |
+|---|---|---|
+| 1 规划器 | `npm test -- --test-name-pattern=planner` | 阻抗计算误差 < 5%，层序满足奇偶对称约束 |
+| 2 优化器 | `npm test -- --test-name-pattern=optimizer` | 优化后目标函数显著下降，且结果可复现（固定随机种子） |
+| 3 事务 | `npm test -- --test-name-pattern=transaction` | 注入失败后状态回滚到基线，无半成品 |
+
+---
+
+## 五、目录结构
+
+```
+eda-layout-agent/
+├── README.md              # 本文件
+├── package.json
+├── src/
+│   ├── index.js           # 主入口（CLI）
+│   ├── planner.js         # A3 叠层阻抗规划器
+│   ├── optimizer.js       # A1 模拟退火布局优化器
+│   ├── transaction.js     # 事务引擎
+│   ├── verifier.js        # DRC 验证 + 量化指标
+│   ├── eda-client.js      # 官方 CLI 适配层（双模式）
+│   └── probe.js           # 技术探针：现场探测 doc api 签名
+├── tests/
+│   ├── planner.test.js
+│   ├── optimizer.test.js
+│   ├── transaction.test.js
+│   └── fixtures/
+│       └── board.sample.json
+└── docs/
+    ├── 立项解析.md        # 完整立项解析
+    ├── 验收表.md          # 目标验收表
+    └── 演示脚本.md        # 演示视频脚本
+```
+
+`#嘉立创EDA AI生态热身赛`
