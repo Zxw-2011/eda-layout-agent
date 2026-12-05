@@ -1,18 +1,20 @@
 /**
  * 预览用的 mock eda（不打包进 .eext）
  *
- * 只实现面板真正会调到的那几个接口，字段形状按 4.1.126 实测结果给：
+ * 按 4.1.126 实测的字段形状实现面板真正会用到的那几个接口：
  *   · pcb_Layer.getStackup()               → { layers[{layerName,layerType,kind,thickness,permittivity,material}], totalThickness, unit }
  *   · pcb_PrimitivePolyline.getAll()[i]    → getState_Layer() / getState_Polygon().getSource()
  *   · getAllPinsByPrimitiveId(id)[i]       → getState_X/Y/Rotation/Net / getState_Pad() -> ["RECT",w,h,rot]
  *   · pcb_Drc.checkDetailed()              → { state, totalCount, failedItems, groups[{name,count}], violations[] }
+ *   · sys_ClientUrl.request()              → 模拟 AI 服务（/health 与 /ai/chat）
+ *   · sys_Storage                          → 内存版扩展配置
  *
  * 由 dev/make-preview.js 内联进 preview.html。
  */
 (function () {
   "use strict";
 
-  // 18 个元件：位号 / 中心坐标，取自真实 555 呼吸灯板
+  // 18 个元件：位号 / 中心坐标 / 焊盘数，取自真实 555 呼吸灯板
   var RAW = [
     ["BT1", 766.1, 896.2, 4], ["C1", 1030.3, 745.8, 2], ["C2", 1745.1, 670.6, 2], ["C3", 1830.9, 670.6, 2],
     ["D1", 1163.6, 1046.0, 2], ["D2", 1163.6, 1130.8, 2], ["D3", 1195.9, 498.9, 2], ["J1", 1140.2, 1400.1, 4],
@@ -40,27 +42,29 @@
   };
 
   var OUTLINE = { layer: 11, source: [420, 60, "L", 420, 1540, 2020, 1540, 2020, 60, 420, 60] };
+  var BOARD = { x0: 420, y0: 60, x1: 2020, y1: 1540 };
 
   function makeComp(row) {
-    var des = row[0], cx = row[1], cy = row[2], n = row[3];
+    var des = row[0], n = row[3];
     var nets = NETS[des] || [];
     var shape = PAD_SHAPE[des] || ["RECT", 47.2, 31.5, 0];
+    // 坐标可变，modify 后 getAll 能读到新位置（与真实编辑器一致）
+    var st = { x: row[1], y: row[2] };
     return {
+      _st: st,
       getState_PrimitiveId: function () { return "p_" + des; },
       getState_Designator: function () { return des; },
-      getState_X: function () { return cx; },
-      getState_Y: function () { return cy; },
+      getState_X: function () { return st.x; },
+      getState_Y: function () { return st.y; },
       getState_Rotation: function () { return 0; },
-      getState_PrimitiveLock: function () { return des === "J1"; },
+      getState_PrimitiveLock: function () { return false; },
       _pads: (function () {
         var out = [];
         for (var i = 0; i < n; i++) {
-          // 沿 X 均分排布，够算包围盒；每个焊盘用闭包固定自己的编号与网络
           out.push((function (idx) {
-            var px = cx + (idx - (n - 1) / 2) * 60;
             return {
-              getState_X: function () { return px; },
-              getState_Y: function () { return cy; },
+              getState_X: function () { return st.x + (idx - (n - 1) / 2) * 60; },
+              getState_Y: function () { return st.y; },
               getState_Rotation: function () { return 0; },
               getState_Net: function () { return nets[idx] || null; },
               getState_Pad: function () { return shape; }
@@ -75,6 +79,69 @@
   var comps = RAW.map(makeComp);
   var byDes = {};
   comps.forEach(function (c) { byDes[c.getState_Designator()] = c; });
+
+  // ---- 模拟 AI：按板框栅格排布，结构与真实模型一致 ----
+  function mockAiPlan(board) {
+    var b = (board && board.board) || { x0: BOARD.x0, y0: BOARD.y0, x1: BOARD.x1, y1: BOARD.y1 };
+    var margin = b.edgeMargin || 15;
+    var items = ((board && board.components) || []).filter(function (c) { return !c.locked; });
+    var placements = [];
+    var x = b.x0 + margin + 40;
+    var y = b.y0 + margin + 40;
+    var rowH = 0;
+    items.forEach(function (c) {
+      var w = c.hw * 2 + 30;
+      var h = c.hh * 2 + 30;
+      if (x + w > b.x1 - margin - 40) {
+        x = b.x0 + margin + 40;
+        y += rowH + 30;
+        rowH = 0;
+      }
+      placements.push({
+        designator: c.designator,
+        x: Math.round((x + w / 2) / 5) * 5,
+        y: Math.round((y + h / 2) / 5) * 5,
+        rotation: 0,
+        reason: "mock: 按功能区栅格"
+      });
+      x += w;
+      rowH = Math.max(rowH, h);
+    });
+    return {
+      summary: "[mock] 按板框栅格重排 " + placements.length + " 个可动元件，用于离线验证整条链路。",
+      strategy: "partition",
+      placements: placements,
+      netNotes: [{ net: "VBUS", widthMil: 24, reason: "载流按 1A 估" }],
+      risks: ["mock 不做电气优化，配置真实模型后重跑"]
+    };
+  }
+
+  /** 模拟"评审"返回：认可本地优化 + 两条微调 */
+  function mockReply() {
+    // openai 风格
+    var content = JSON.stringify({
+      approve: true,
+      issues: [],
+      tweaks: [
+        { designator: "C1", dx: 10, dy: 0, reason: "靠近 U3 电源脚" },
+        { designator: "R3", dx: 0, dy: -8, reason: "缩短 PROG 走线" }
+      ],
+      summary: "本地优化幅度合理，仅两处微调"
+    });
+    return { model: "mock", choices: [{ message: { content: content } }] };
+  }
+
+  function response(obj) {
+    var text = JSON.stringify(obj);
+    return {
+      ok: true,
+      status: 200,
+      text: async function () { return text; },
+      json: async function () { return obj; }
+    };
+  }
+
+  var store = {};
 
   window.eda = {
     dmt_Project: {
@@ -102,11 +169,17 @@
     pcb_PrimitiveComponent: {
       getAll: async function () { return comps; },
       getAllPinsByPrimitiveId: async function (id) {
-        var des = String(id).replace(/^p_/, "");
-        var c = byDes[des];
+        var c = byDes[String(id).replace(/^p_/, "")];
         return c ? c._pads : [];
       },
-      modify: async function () { return {}; }
+      modify: async function (id, prop) {
+        var c = byDes[String(id).replace(/^p_/, "")];
+        if (c && prop) {
+          if (prop.x != null) c._st.x = Number(prop.x);
+          if (prop.y != null) c._st.y = Number(prop.y);
+        }
+        return c || {};
+      }
     },
     pcb_PrimitivePolyline: {
       getAll: async function () {
@@ -123,22 +196,47 @@
       beginCommandGroup: async function () { return { groupId: "g1" }; },
       commitCommandGroup: async function () { return true; },
       rollbackCommandGroup: async function () { return true; },
-      save: async function () { return true; }
+      save: async function () { return true; },
+      autoRouting: async function () {
+        return { success: true, successNetsCount: 16, totalNetsCount: 16, failedNets: [], duration: 800 };
+      }
     },
     pcb_Drc: {
+      // 第一次 3 条、第二次 1 条、之后 0 条：用来演示"回灌-修-再验"的收敛过程
+      _calls: 0,
       checkDetailed: async function () {
-        return {
-          state: "failed",
-          totalCount: 3,
-          failedItems: 0,
-          groups: [
-            { name: "Clearance Error", count: 2 },
-            { name: "Connection Error", count: 1 },
-            { name: "Physical Error", count: 0 }
-          ],
-          violations: []
-        };
+        this._calls++;
+        var n = this._calls <= 1 ? 3 : this._calls === 2 ? 1 : 0;
+        var groups = n === 3
+          ? [{ name: "Clearance Error", count: 2 }, { name: "Connection Error", count: 1 }]
+          : n === 1
+            ? [{ name: "Clearance Error", count: 1 }]
+            : [];
+        return { state: n ? "failed" : "passed", totalCount: n, failedItems: 0, groups: groups, violations: [] };
       }
+    },
+    sys_ClientUrl: {
+      request: async function (url, method, data) {
+        if (/\/health$/.test(url)) return response({ ok: true, mock: true, base: "mock", model: "mock", hasKey: true, proxy: true });
+        if (/\/proxy$/.test(url)) {
+          // relay 反代：面板把真实厂商请求交过来，这里统一回一个 openai 形状的答复
+          return response({ status: 200, ok: true, body: JSON.stringify(mockReply()), ms: 8 });
+        }
+        if (/\/ai\/chat$/.test(url)) {
+          var b = {};
+          try { b = JSON.parse(data || "{}"); } catch (e) {}
+          return response({ content: JSON.stringify(mockAiPlan(b.board || {})), model: "mock", ms: 12 });
+        }
+        if (/chat\/completions|\/v1\/messages|:generateContent|\/api\/chat/.test(url)) {
+          return response(mockReply());
+        }
+        return response({ error: "mock 未实现：" + url });
+      }
+    },
+    sys_Storage: {
+      getExtensionUserConfig: function (k) { return store[k]; },
+      setExtensionUserConfig: async function (k, v) { store[k] = v; return true; },
+      deleteExtensionUserConfig: async function (k) { delete store[k]; return true; }
     },
     sys_Dialog: { showInformationMessage: function (m) { console.log("[mock dialog]", m); } }
   };

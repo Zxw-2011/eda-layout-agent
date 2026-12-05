@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "叠层感知的规划-布局联合优化：内置 21 种嘉立创官方层压结构，按真实介质厚度与 dk 算单端/差分线宽，退火布局（锁定元件不动），DRC 明细，全部可整组撤销",
-    "version": "0.5.0",
+    "description": "一句话下目标，本地算法先做受约束的小幅优化，大模型审核并二次微调，自动布线+DRC 复验，不达标再回灌——改完才汇报，全程可回滚；支持 DeepSeek/OpenAI/Claude/Gemini/通义/智谱/Kimi/火山/Ollama 等 OpenAI 与非 OpenAI 接口；内置 21 种嘉立创层压结构算阻抗",
+    "version": "0.6.0",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -12,6 +12,7 @@
         "impedance",
         "ai",
         "agent",
+        "llm",
         "placement"
     ],
     "images": {},
@@ -28,7 +29,17 @@
                     {
                         "id": "aiLayoutAgentPanel",
                         "title": "打开面板",
-                        "registerFn": "openPanel"
+                        "registerFn": "showPanel"
+                    },
+                    {
+                        "id": "aiLayoutAgentAi",
+                        "title": "AI 布局（大模型出方案）",
+                        "registerFn": "aiLayout"
+                    },
+                    {
+                        "id": "aiLayoutAgentAiCfg",
+                        "title": "AI 设置（模型 / Key）",
+                        "registerFn": "aiSettings"
                     },
                     {
                         "id": "aiLayoutAgentStackup",
@@ -36,13 +47,13 @@
                         "registerFn": "showStackupPlan"
                     },
                     {
-                        "id": "aiLayoutAgentOptimize",
-                        "title": "布局优化（可撤销）",
-                        "registerFn": "runLayoutOptimize"
+                        "id": "aiLayoutAgentLocal",
+                        "title": "本地求解（离线兜底）",
+                        "registerFn": "localOptimize"
                     },
                     {
                         "id": "aiLayoutAgentCheck",
-                        "title": "一键体检（DRC + 连通性）",
+                        "title": "一键体检（DRC + 重叠）",
                         "registerFn": "runHealthCheck"
                     }
                 ]
@@ -56,7 +67,7 @@
                     {
                         "id": "aiLayoutAgentSchPanel",
                         "title": "打开面板",
-                        "registerFn": "openPanel"
+                        "registerFn": "showPanel"
                     },
                     {
                         "id": "aiLayoutAgentSchStackup",
@@ -68,8 +79,8 @@
         ]
     },
     "files": {
-        "/js/index.js": "6dace80e66459dbd4e755f3171707079",
-        "/iframe/index.html": "20eda66dc87705f5e28893c02f0286cc",
+        "/js/index.js": "89d1f8e6a24499b98cc02999ba59202e",
+        "/iframe/index.html": "91bf41785f68c61d07f659d120bf2bdd",
         "/data/stackups.json": "83fe9b6911c1f87080463632883cd700",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"

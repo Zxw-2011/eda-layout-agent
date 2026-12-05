@@ -25,111 +25,96 @@
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    font-size: 13px;
-    line-height: 1.55;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.55;
+    display: flex; flex-direction: column; overflow: hidden;
   }
 
   header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 11px 14px 10px;
-    border-bottom: 1px solid var(--line);
-    background: var(--card);
-    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px 9px; border-bottom: 1px solid var(--line); background: var(--card); flex: 0 0 auto;
   }
   header button { flex: 0 0 auto; }
   .brand { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
   .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .2px; }
   .brand span { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  main { flex: 1 1 auto; overflow-y: auto; padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+  main { flex: 1 1 auto; overflow-y: auto; padding: 11px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
 
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 11px 12px;
-  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
   .card h2 {
-    margin: 0 0 9px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--sub);
+    margin: 0 0 9px; font-size: 12px; font-weight: 600; color: var(--sub);
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
   .card h2 .hint { font-weight: 400; font-size: 11px; }
+  .card.ai { border-color: #cfdde6; }
 
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
   .kv { display: flex; flex-direction: column; gap: 0; min-width: 0; }
   .kv .k { font-size: 11px; color: var(--sub); }
   .kv .v { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 4px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
+  th, td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; }
   th { color: var(--sub); font-weight: 500; }
   tr:last-child td { border-bottom: none; }
   td.num, th.num { text-align: right; }
   tr.copper td { font-weight: 500; }
   tr.diel td { color: var(--sub); }
 
-  .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .row + .row { margin-top: 8px; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row + .row { margin-top: 7px; }
 
   label.field { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--sub); }
   input[type="number"] {
-    width: 62px; padding: 4px 6px;
-    border: 1px solid var(--line); border-radius: 7px;
-    font: inherit; font-size: 12px; color: var(--text); background: #fff;
-    font-variant-numeric: tabular-nums;
+    width: 60px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px;
+    font: inherit; font-size: 12px; color: var(--text); background: #fff; font-variant-numeric: tabular-nums;
   }
-  input[type="number"]:focus { outline: none; border-color: var(--accent); }
-
-  select {
-    width: 100%; padding: 5px 7px;
-    border: 1px solid var(--line); border-radius: 7px;
-    font: inherit; font-size: 12px; background: #fff; color: var(--text);
+  input[type="text"], input[type="password"], select, textarea {
+    padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px;
+    font: inherit; font-size: 12px; background: #fff; color: var(--text); min-width: 0;
   }
-  select:focus { outline: none; border-color: var(--accent); }
+  textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .full { flex: 1 1 auto; }
 
   button {
-    font: inherit; font-size: 12px; font-weight: 500;
-    padding: 5px 11px; border-radius: 7px;
+    font: inherit; font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 7px;
     border: 1px solid var(--line); background: #fff; color: var(--text);
-    cursor: pointer; transition: background .15s, border-color .15s, opacity .15s;
-    white-space: nowrap;
+    cursor: pointer; transition: background .15s, border-color .15s, opacity .15s; white-space: nowrap;
   }
   button:hover:not(:disabled) { background: #fafafa; border-color: #d2d2d6; }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
   button:disabled { opacity: .45; cursor: default; }
   button.small { padding: 3px 9px; font-size: 11px; }
+  .hidden { display: none !important; }
 
   .note {
-    margin-top: 9px; padding: 7px 9px; border-radius: 8px;
-    background: var(--warn-bg); border: 1px solid var(--warn-line);
-    color: var(--warn-text); font-size: 11.5px; line-height: 1.5;
+    margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+    background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
+    font-size: 11.5px; line-height: 1.5; word-break: break-word; white-space: pre-wrap;
   }
   .note.ok { background: #f2f8f4; border-color: #d5e6dc; color: var(--ok); }
   .note.err { background: #fdf2f1; border-color: #ecd6d4; color: var(--err); }
-
   .hint { color: var(--sub); font-size: 11.5px; }
 
+  .log {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f7f9fa;
+    border: 1px solid var(--line-soft); font-size: 11.5px; line-height: 1.6;
+    max-height: 150px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .metrics { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+  .metric { display: flex; flex-direction: column; }
+  .metric .k { font-size: 10.5px; color: var(--sub); }
+  .metric .v { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .metric .v.good { color: var(--ok); }
+  .metric .v.bad { color: var(--err); }
+
   footer {
-    flex: 0 0 auto;
-    padding: 7px 14px;
-    border-top: 1px solid var(--line);
-    background: var(--card);
-    font-size: 11.5px;
-    color: var(--sub);
-    display: flex; align-items: center; gap: 6px;
-    min-height: 30px;
+    flex: 0 0 auto; padding: 7px 14px; border-top: 1px solid var(--line);
+    background: var(--card); font-size: 11.5px; color: var(--sub);
+    display: flex; align-items: center; gap: 6px; min-height: 30px;
   }
   footer .dot { width: 6px; height: 6px; border-radius: 50%; background: #c7c7cc; flex: 0 0 auto; }
   footer .dot.busy { background: var(--accent); animation: pulse 1s infinite ease-in-out; }
@@ -137,8 +122,7 @@
   footer .dot.err { background: var(--err); }
   @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
 
-  .hidden { display: none !important; }
-  .scroll { max-height: 208px; overflow-y: auto; }
+  .scroll { max-height: 150px; overflow-y: auto; }
 </style>
 </head>
 <body>
@@ -158,26 +142,89 @@
     <div class="grid">
       <div class="kv"><span class="k">PCB 文档</span><span class="v" id="pcbName">—</span></div>
       <div class="kv"><span class="k">板框尺寸</span><span class="v" id="boardSize">—</span></div>
-      <div class="kv"><span class="k">元件（锁定）</span><span class="v" id="compCount">—</span></div>
-      <div class="kv"><span class="k">网络数</span><span class="v" id="netCount">—</span></div>
+      <div class="kv"><span class="k">可动 / 锁定</span><span class="v" id="compCount">—</span></div>
+      <div class="kv"><span class="k">网络 / 重叠对数</span><span class="v" id="netCount">—</span></div>
     </div>
     <div class="note hidden" id="stateNote"></div>
   </section>
 
-  <!-- 叠层与阻抗 -->
+  <!-- AI 闭环 -->
+  <section class="card ai">
+    <h2>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></h2>
+
+    <div class="row">
+      <input type="text" id="aiGoal" class="full"
+        placeholder="例如：把电源部分收拢一点，USB 附近别放高器件，尽量少动" />
+    </div>
+
+    <div class="row">
+      <label class="field">模型
+        <select id="aiProvider"></select>
+      </label>
+      <label class="field">最大位移 <input type="number" id="maxShift" value="120" min="20" max="600" step="10" /> mil</label>
+      <label class="field">轮数 <input type="number" id="maxRounds" value="2" min="0" max="4" step="1" /></label>
+    </div>
+
+    <div class="row">
+      <input type="text" id="aiBase" class="full" placeholder="接口地址（选厂商自动填，可改）" />
+    </div>
+    <div class="row">
+      <input type="text" id="aiModel" style="width:150px" placeholder="模型名" />
+      <input type="password" id="aiKey" class="full" placeholder="API Key" />
+    </div>
+
+    <div class="row">
+      <label class="field">temperature <input type="number" id="aiTemp" value="0.2" min="0" max="2" step="0.1" style="width:52px" /></label>
+      <label class="field">max_tokens <input type="number" id="aiMaxTokens" value="1200" min="128" max="8000" step="64" style="width:64px" /></label>
+      <label class="field">超时 <input type="number" id="aiTimeout" value="120" min="10" max="600" step="10" style="width:56px" /> s</label>
+    </div>
+
+    <div class="row">
+      <label class="field"><input type="checkbox" id="aiReroute" checked /> 自动重新布线</label>
+      <label class="field"><input type="checkbox" id="aiRelay" /> 经本机中转</label>
+      <span class="hint" id="aiTestInfo"></span>
+    </div>
+
+    <div class="row" style="margin-top:9px">
+      <button id="btnRun" class="primary">开始闭环优化</button>
+      <button id="btnLocalOnly" class="small">只跑本地</button>
+      <button id="btnRollback" class="small" disabled>回滚</button>
+      <button id="btnTest" class="small">测连接</button>
+      <button id="btnSaveCfg" class="small">保存</button>
+    </div>
+
+    <div class="log hidden" id="aiLog"></div>
+    <div class="metrics hidden" id="aiMetrics"></div>
+    <div id="aiChangesWrap" class="hidden" style="margin-top:6px">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>位号</th><th class="num">ΔX</th><th class="num">ΔY</th><th>说明</th></tr></thead>
+          <tbody id="aiChanges"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="note hidden" id="aiNote"></div>
+
+    <details style="margin-top:8px">
+      <summary class="hint" style="cursor:pointer">高级：自定义请求头（JSON，可为空）</summary>
+      <textarea id="aiHeaders" rows="2" placeholder='{"X-Api-Version":"2024-01-01"}'></textarea>
+    </details>
+  </section>
+
+  <!-- 叠层 -->
   <section class="card">
     <h2>叠层与阻抗 <span class="hint" id="stackSource"></span></h2>
     <select id="stackupPick">
       <option value="__board__">当前板实际叠层（从 EDA 读取）</option>
     </select>
-    <div class="grid" style="margin-top:9px">
+    <div class="grid" style="margin-top:8px">
       <div class="kv"><span class="k">铜层数</span><span class="v" id="stLayers">—</span></div>
       <div class="kv"><span class="k">成品板厚</span><span class="v" id="stThick">—</span></div>
       <div class="kv"><span class="k">外层参考介质</span><span class="v" id="stH">—</span></div>
       <div class="kv"><span class="k">介电常数 Er</span><span class="v" id="stEr">—</span></div>
     </div>
 
-    <div id="stackTableWrap" class="hidden" style="margin-top:9px">
+    <div id="stackTableWrap" class="hidden" style="margin-top:8px">
       <div class="scroll">
         <table>
           <thead><tr><th>层</th><th>材料</th><th class="num">mm</th><th class="num">mil</th><th class="num">dk</th></tr></thead>
@@ -187,13 +234,13 @@
       <div class="note hidden" id="stackNote"></div>
     </div>
 
-    <div class="row" style="margin-top:10px">
+    <div class="row" style="margin-top:9px">
       <label class="field">单端 <input type="number" id="targetZ0" value="50" min="20" max="140" step="1" /> Ω</label>
       <label class="field">差分 <input type="number" id="targetDiff" value="90" min="40" max="200" step="5" /> Ω</label>
       <label class="field">间距 <input type="number" id="gapMil" value="6" min="3" max="60" step="1" /> mil</label>
       <button id="btnCalc" class="primary small">计算</button>
     </div>
-    <div id="calcResult" class="hidden" style="margin-top:9px">
+    <div id="calcResult" class="hidden" style="margin-top:8px">
       <table>
         <thead><tr><th>目标</th><th class="num">线宽 mil</th><th class="num">线宽 mm</th><th class="num">反算</th></tr></thead>
         <tbody id="calcBody"></tbody>
@@ -202,15 +249,15 @@
     </div>
   </section>
 
-  <!-- 布局优化 -->
+  <!-- 本地求解 -->
   <section class="card">
-    <h2>布局优化 <span class="hint" id="optCost">—</span></h2>
+    <h2>本地求解（不调 AI） <span class="hint" id="optCost">—</span></h2>
     <div class="row">
-      <label class="field">迭代 <input type="number" id="iterations" value="4000" min="500" max="30000" step="500" /></label>
+      <label class="field">迭代 <input type="number" id="iterations" value="24000" min="1000" max="120000" step="1000" /></label>
       <button id="btnPreview">预览</button>
-      <button id="btnApply" class="primary" disabled>应用</button>
+      <button id="btnApply" disabled>应用</button>
     </div>
-    <div id="optResult" class="hidden" style="margin-top:9px">
+    <div id="optResult" class="hidden" style="margin-top:8px">
       <table><tbody id="optBody"></tbody></table>
       <div class="note hidden" id="optNote"></div>
     </div>
@@ -223,7 +270,7 @@
       <button id="btnDrc" class="primary small">运行 DRC</button>
       <span class="hint" id="drcState"></span>
     </div>
-    <div id="drcResult" class="hidden" style="margin-top:9px">
+    <div id="drcResult" class="hidden" style="margin-top:8px">
       <table>
         <thead><tr><th>违规类型</th><th class="num">数量</th></tr></thead>
         <tbody id="drcBody"></tbody>
@@ -245,32 +292,40 @@
   // ---------------------------------------------------------------- 工具
   var $ = function (id) { return document.getElementById(id); };
   var statusDot = $("statusDot"), statusText = $("statusText");
+  var MM2MIL = 39.370078740157;
+  var GRID = 5;
+  var MIN_GAP = 12;
 
   function setStatus(text, kind) {
     statusText.textContent = text;
     statusDot.className = "dot" + (kind ? " " + kind : "");
   }
-  function busy(text) { setStatus(text, "busy"); }
-  function done(text) { setStatus(text, "ok"); }
-  function fail(text) { setStatus(text, "err"); }
-
-  function showNote(el, text, kind) {
-    el.textContent = text;
-    el.className = "note" + (kind ? " " + kind : "");
-  }
+  function busy(t) { setStatus(t, "busy"); }
+  function done(t) { setStatus(t, "ok"); }
+  function fail(t) { setStatus(t, "err"); }
+  function showNote(el, text, kind) { el.textContent = text; el.className = "note" + (kind ? " " + kind : ""); }
   function hide(el) { el.classList.add("hidden"); }
   function show(el) { el.classList.remove("hidden"); }
-  function num(v, digits) {
+  function num(v, d) {
     if (v === null || v === undefined || (typeof v === "number" && !isFinite(v))) return "—";
     var n = Number(v);
     if (isNaN(n)) return "—";
-    return digits === undefined ? String(Math.round(n)) : n.toFixed(digits);
+    return d === undefined ? String(Math.round(n)) : n.toFixed(d);
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
 
-  var MM2MIL = 39.370078740157;
+  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null, boardStack: null };
 
-  // ---------------------------------------------------------------- 纯算法
+  function edaReady() {
+    return typeof eda !== "undefined" && eda && eda.dmt_Project;
+  }
+
+  // ---------------------------------------------------------------- 阻抗
   function microstripZ0(er, h, w, t) {
     var eff = 0.8 * w + (t || 1.4);
     if (eff <= 0 || h <= 0) return 0;
@@ -296,14 +351,44 @@
     return Math.round(((lo + hi) / 2) * 10) / 10;
   }
 
-  function costOf(comps, nets, bbox) {
-    var byId = {}, i, j;
+  // ---------------------------------------------------------------- 布局算法
+  function overlaps(a, b, gap) {
+    var g = gap == null ? MIN_GAP : gap;
+    return Math.abs(a.x - b.x) < a.hw + b.hw + g && Math.abs(a.y - b.y) < a.hh + b.hh + g;
+  }
+  function overlapAreaOf(comps) {
+    var area = 0;
+    for (var i = 0; i < comps.length; i++) {
+      for (var j = i + 1; j < comps.length; j++) {
+        var ox = comps[i].hw + comps[j].hw + MIN_GAP - Math.abs(comps[i].x - comps[j].x);
+        var oy = comps[i].hh + comps[j].hh + MIN_GAP - Math.abs(comps[i].y - comps[j].y);
+        if (ox > 0 && oy > 0) area += ox * oy;
+      }
+    }
+    return area;
+  }
+  function outOfBoardOf(comps, bbox) {
+    if (!bbox) return 0;
+    var m = bbox.margin == null ? 15 : bbox.margin, out = 0;
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      var left = bbox.x0 + m + c.hw, right = bbox.x1 - m - c.hw;
+      var bottom = bbox.y0 + m + c.hh, top = bbox.y1 - m - c.hh;
+      if (left > right) { out += Math.abs(c.x - (bbox.x0 + bbox.x1) / 2) - c.hw; continue; }
+      if (c.x < left) out += left - c.x;
+      if (c.x > right) out += c.x - right;
+      if (c.y < bottom) out += bottom - c.y;
+      if (c.y > top) out += c.y - top;
+    }
+    return out;
+  }
+  function wirelengthOf(comps, nets) {
+    var byId = {}, i, n, p, wl = 0;
     for (i = 0; i < comps.length; i++) byId[comps[i].id] = comps[i];
-    var wl = 0;
-    for (var n = 0; n < nets.length; n++) {
+    for (n = 0; n < nets.length; n++) {
       var pins = nets[n].pins;
       var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, cnt = 0;
-      for (var p = 0; p < pins.length; p++) {
+      for (p = 0; p < pins.length; p++) {
         var c = byId[pins[p]];
         if (!c) continue;
         if (c.x < minX) minX = c.x;
@@ -312,34 +397,85 @@
         if (c.y > maxY) maxY = c.y;
         cnt++;
       }
-      if (cnt > 1) wl += (maxX - minX) + (maxY - minY);
+      if (cnt > 1) wl += maxX - minX + (maxY - minY);
     }
-    var overlap = 0;
-    for (i = 0; i < comps.length; i++) {
-      for (j = i + 1; j < comps.length; j++) {
-        var dx = Math.abs(comps[i].x - comps[j].x);
-        var dy = Math.abs(comps[i].y - comps[j].y);
-        var minDx = (comps[i].hw || 25) + (comps[j].hw || 25);
-        var minDy = (comps[i].hh || 25) + (comps[j].hh || 25);
-        if (dx < minDx && dy < minDy) overlap += (minDx - dx) + (minDy - dy);
-      }
-    }
-    var out = 0;
-    if (bbox) {
-      var m = bbox.margin || 0;
-      for (i = 0; i < comps.length; i++) {
-        var cc = comps[i];
-        var left = bbox.x0 + m + (cc.hw || 0), right = bbox.x1 - m - (cc.hw || 0);
-        var bottom = bbox.y0 + m + (cc.hh || 0), top = bbox.y1 - m - (cc.hh || 0);
-        if (cc.x < left) out += left - cc.x;
-        if (cc.x > right) out += cc.x - right;
-        if (cc.y < bottom) out += bottom - cc.y;
-        if (cc.y > top) out += cc.y - top;
-      }
-    }
-    return { total: wl + 6 * overlap + 12 * out, wl: wl, overlap: overlap, out: out };
+    return wl;
   }
-
+  function costOf(comps, nets, bbox) {
+    var wl = wirelengthOf(comps, nets);
+    var area = overlapAreaOf(comps);
+    var out = outOfBoardOf(comps, bbox);
+    var drift = 0;
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.anchorR == null) continue;
+      var dx = c.x - c.anchorX, dy = c.y - c.anchorY;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > c.anchorR) drift += d - c.anchorR;
+    }
+    return { total: wl + 0.06 * area + 30 * out + 20 * drift, wl: wl, overlap: area, out: out, drift: drift };
+  }
+  function clampInto(comp, bbox) {
+    if (!bbox) return;
+    var m = bbox.margin == null ? 15 : bbox.margin;
+    var left = bbox.x0 + m + comp.hw, right = bbox.x1 - m - comp.hw;
+    var bottom = bbox.y0 + m + comp.hh, top = bbox.y1 - m - comp.hh;
+    if (left > right) comp.x = (bbox.x0 + bbox.x1) / 2;
+    else comp.x = Math.max(left, Math.min(right, comp.x));
+    if (bottom > top) comp.y = (bbox.y0 + bbox.y1) / 2;
+    else comp.y = Math.max(bottom, Math.min(top, comp.y));
+    comp.x = Math.round(comp.x / GRID) * GRID;
+    comp.y = Math.round(comp.y / GRID) * GRID;
+  }
+  function collides(comp, comps) {
+    for (var i = 0; i < comps.length; i++) {
+      if (comps[i].id === comp.id) continue;
+      if (overlaps(comp, comps[i], MIN_GAP)) return true;
+    }
+    return false;
+  }
+  function spiralFree(comp, placed, bbox) {
+    var stepX = Math.max(comp.hw + MIN_GAP, 20), stepY = Math.max(comp.hh + MIN_GAP, 20);
+    for (var ring = 1; ring <= 40; ring++) {
+      for (var a = 0; a < 12; a++) {
+        var ang = (a / 12) * Math.PI * 2;
+        var cand = {
+          id: comp.id,
+          x: comp.x + Math.cos(ang) * stepX * ring,
+          y: comp.y + Math.sin(ang) * stepY * ring,
+          hw: comp.hw, hh: comp.hh
+        };
+        clampInto(cand, bbox);
+        if (!collides(cand, placed)) return cand;
+      }
+    }
+    return null;
+  }
+  function legalize(positions, comps, bbox) {
+    var byId = {}, i;
+    for (i = 0; i < comps.length; i++) {
+      byId[comps[i].id] = { id: comps[i].id, x: comps[i].x, y: comps[i].y, hw: comps[i].hw, hh: comps[i].hh, locked: comps[i].locked };
+    }
+    var placed = [], unresolved = [];
+    var given = {};
+    for (i = 0; i < positions.length; i++) given[positions[i].id] = true;
+    // 锁定件 + 本次没给坐标的元件都当固定障碍
+    for (i = 0; i < comps.length; i++) {
+      if (comps[i].locked || !given[comps[i].id]) placed.push(byId[comps[i].id]);
+    }
+    for (i = 0; i < positions.length; i++) {
+      var p = positions[i], c = byId[p.id];
+      if (!c || c.locked) continue;
+      var cand = { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh };
+      clampInto(cand, bbox);
+      if (!collides(cand, placed)) placed.push(cand);
+      else {
+        var found = spiralFree(cand, placed, bbox);
+        if (found) placed.push(found); else unresolved.push(c.id);
+      }
+    }
+    return { positions: placed.map(function (c) { return { id: c.id, x: c.x, y: c.y }; }), unresolved: unresolved };
+  }
   function mulberry32(a) {
     return function () {
       a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -349,29 +485,48 @@
     };
   }
 
+  /**
+   * 约束退火：重叠硬约束 + 单件位移上限
+   * maxShift 是"优化而不是重排"的硬保证
+   */
   function anneal(opts) {
-    var comps = opts.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh, locked: !!c.locked }; });
+    var maxShift = opts.maxShift == null ? 120 : opts.maxShift;
+    var comps = opts.comps.map(function (c) {
+      return {
+        id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh,
+        locked: !!c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR,
+        ox: c.x, oy: c.y
+      };
+    });
     var movable = [];
     for (var mi = 0; mi < comps.length; mi++) if (!comps[mi].locked) movable.push(mi);
-    var nets = opts.nets, bbox = opts.bbox;
+    var nets = opts.nets || [], bbox = opts.bbox;
     var iters = opts.iterations || 4000;
     var rand = mulberry32(opts.seed == null ? 42 : opts.seed);
     var cur = costOf(comps, nets, bbox).total;
     var best = cur;
     var bestPos = comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
-    if (!movable.length) return { cost: best, positions: bestPos, movable: 0 };
+    if (!movable.length) return { cost: best, positions: bestPos, movable: 0, rejected: 0 };
 
     var T0 = Math.max(1, cur * 0.02), T1 = 0.01;
     var span = bbox ? Math.min(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) : 400;
+    var stepCap = Math.min(span * 0.06, maxShift);
+    var rejected = 0;
 
     for (var i = 0; i < iters; i++) {
       var T = T0 * Math.pow(T1 / T0, i / iters);
       var idx = movable[Math.floor(rand() * movable.length)];
       var c = comps[idx];
       var ox = c.x, oy = c.y;
-      var step = span * 0.06 * (0.3 + T / T0);
+      var step = stepCap * (0.3 + T / T0);
       c.x = ox + (rand() - 0.5) * 2 * step;
       c.y = oy + (rand() - 0.5) * 2 * step;
+      clampInto(c, bbox);
+
+      if (Math.abs(c.x - c.ox) > maxShift) c.x = c.ox + Math.sign(c.x - c.ox) * maxShift;
+      if (Math.abs(c.y - c.oy) > maxShift) c.y = c.oy + Math.sign(c.y - c.oy) * maxShift;
+
+      if (collides(c, comps)) { c.x = ox; c.y = oy; rejected++; continue; }
       var nx = costOf(comps, nets, bbox).total;
       var d = nx - cur;
       if (d <= 0 || rand() < Math.exp(-d / Math.max(T, 1e-6))) {
@@ -382,11 +537,10 @@
         }
       } else { c.x = ox; c.y = oy; }
     }
-    return { cost: best, positions: bestPos, movable: movable.length };
+    return { cost: best, positions: bestPos, movable: movable.length, rejected: rejected };
   }
 
   // ---------------------------------------------------------------- 嘉立创层压库
-  // 数据源 extension/data/stackups.json，由 dev/sync-stackups.js 生成，勿手改
   /* <<STACKUPS>> */
   var JLC_LIB = {
     "dkTable": {
@@ -1924,24 +2078,21 @@
   };
   /* <</STACKUPS>> */
 
-  /** 一条层压结构 → 外层微带上下文 */
   function stackContext(rec) {
     var layers = (rec && rec.layers) || [];
-    var totalMm = 0, seenCopper = 0, hMm = 0, dkW = 0;
+    var totalMm = 0, seen = 0, hMm = 0, dkW = 0;
     for (var i = 0; i < layers.length; i++) {
       var L = layers[i];
       totalMm += Number(L.mm) || 0;
-      if (L.kind === "copper") { seenCopper++; continue; }
-      if (seenCopper === 1) {
+      if (L.kind === "copper") { seen++; continue; }
+      if (seen === 1) {
         var mm = Number(L.mm) || 0;
         hMm += mm;
         dkW += mm * (Number(L.dk) || JLC_LIB.dkTable.CORE || 4.6);
       }
     }
     return {
-      id: rec && rec.id,
-      group: rec && rec.group,
-      note: rec && rec.note,
+      id: rec && rec.id, group: rec && rec.group, note: rec && rec.note,
       copperLayers: (rec && rec.copperLayers) || 2,
       totalMil: totalMm * MM2MIL,
       hMil: hMm * MM2MIL,
@@ -1949,44 +2100,110 @@
       layers: layers
     };
   }
-
+  function findRec(id) {
+    for (var i = 0; i < JLC_LIB.stackups.length; i++) if (JLC_LIB.stackups[i].id === id) return JLC_LIB.stackups[i];
+    return null;
+  }
   function fillStackupOptions() {
-    var sel = $("stackupPick");
-    var groups = {}, order = [];
+    var sel = $("stackupPick"), groups = {}, order = [];
     for (var i = 0; i < JLC_LIB.stackups.length; i++) {
       var s = JLC_LIB.stackups[i];
       if (!groups[s.group]) { groups[s.group] = []; order.push(s.group); }
       groups[s.group].push(s);
     }
-    for (var g = 0; g < order.length; g++) {
+    order.forEach(function (g) {
       var og = document.createElement("optgroup");
-      og.label = order[g];
-      var items = groups[order[g]];
-      for (var k = 0; k < items.length; k++) {
+      og.label = g;
+      groups[g].forEach(function (s) {
         var o = document.createElement("option");
-        o.value = items[k].id;
-        o.textContent = items[k].id;
+        o.value = s.id; o.textContent = s.id;
         og.appendChild(o);
-      }
+      });
       sel.appendChild(og);
+    });
+  }
+
+  var activeStack = null;
+
+  function renderStack() {
+    if (!activeStack) return;
+    $("stLayers").textContent = activeStack.copperLayers + " 层";
+    $("stThick").textContent = num(activeStack.totalMil, 1) + " mil";
+    $("stH").textContent = num(activeStack.hMil, 1) + " mil";
+    $("stEr").textContent = num(activeStack.er, 2);
+    $("stackSource").textContent = activeStack.source === "preset" ? activeStack.id : "实时读取";
+
+    var body = $("stackBody");
+    body.innerHTML = "";
+    var layers = activeStack.layers || [];
+    if (!layers.length) { hide($("stackTableWrap")); return; }
+    layers.forEach(function (L) {
+      var tr = document.createElement("tr");
+      tr.className = L.kind === "copper" ? "copper" : "diel";
+      var mm = Number(L.mm) || 0;
+      tr.innerHTML = "<td>" + esc(L.name || "") + "</td><td>" + esc(L.label || "") + "</td>" +
+        '<td class="num">' + mm.toFixed(4) + "</td>" +
+        '<td class="num">' + (mm * MM2MIL).toFixed(1) + "</td>" +
+        '<td class="num">' + (L.dk ? Number(L.dk).toFixed(2) : "—") + "</td>";
+      body.appendChild(tr);
+    });
+    show($("stackTableWrap"));
+
+    if (activeStack.source === "preset") {
+      var rec = findRec(activeStack.id);
+      showNote($("stackNote"), activeStack.id + " · 成品 " + num(rec ? rec.finishedMm : 0, 2) + "mm" +
+        (rec ? rec.tolerance : "") + " · " + (rec ? rec.note : ""));
+    } else {
+      showNote($("stackNote"), "数据来自当前 PCB 物理叠层，Er 取紧邻 L1 的介质。");
     }
   }
+  function usePresetStack(id) {
+    var rec = findRec(id);
+    if (!rec) return useBoardStack();
+    var c = stackContext(rec);
+    activeStack = { id: rec.id, copperLayers: c.copperLayers, totalMil: c.totalMil, hMil: c.hMil, er: c.er, layers: c.layers, source: "preset" };
+    renderStack(); calcImp(true);
+  }
+  function useBoardStack() {
+    var b = ctx.boardStack;
+    if (!b) return;
+    activeStack = { id: "board", copperLayers: b.copperLayers, totalMil: b.totalMil, hMil: b.hMil, er: b.er, layers: b.layers, source: "board" };
+    renderStack(); calcImp(true);
+  }
+  function calcImp(silent) {
+    if (!activeStack) { if (!silent) fail("请先刷新板况"); return; }
+    var z = Number($("targetZ0").value), zd = Number($("targetDiff").value), gap = Number($("gapMil").value);
+    if (!isFinite(z) || z <= 0) { fail("单端目标阻抗无效"); return; }
 
-  function findRec(id) {
-    for (var i = 0; i < JLC_LIB.stackups.length; i++) if (JLC_LIB.stackups[i].id === id) return JLC_LIB.stackups[i];
-    return null;
+    var rows = [];
+    var w = widthForZ0(activeStack.er, activeStack.hMil, 1.4, z);
+    rows.push({ label: "单端 " + num(z) + " Ω", w: w, z: microstripZ0(activeStack.er, activeStack.hMil, w, 1.4) });
+    if (isFinite(zd) && zd > 0 && isFinite(gap) && gap > 0) {
+      var wd = widthForDiffZ0(activeStack.er, activeStack.hMil, gap, 1.4, zd);
+      rows.push({ label: "差分 " + num(zd) + " Ω / " + num(gap) + " mil", w: wd, z: diffZ0(activeStack.er, activeStack.hMil, wd, gap, 1.4) });
+    }
+
+    var body = $("calcBody");
+    body.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(r.label) + "</td>" +
+        '<td class="num">' + num(r.w, 1) + "</td>" +
+        '<td class="num">' + num(r.w / MM2MIL, 3) + "</td>" +
+        '<td class="num">' + num(r.z, 1) + " Ω</td>";
+      body.appendChild(tr);
+    });
+    show($("calcResult"));
+
+    var maxW = Math.max.apply(null, rows.map(function (r) { return r.w; }));
+    var minW = Math.min.apply(null, rows.map(function (r) { return r.w; }));
+    if (maxW > 60) showNote($("calcNote"), "最宽 " + num(maxW, 1) + " mil — 介质太厚，密集板布不下；换更薄 PP 结构（如 JLC04161H-1080）。");
+    else if (minW < 3.5) showNote($("calcNote"), "最窄 " + num(minW, 1) + " mil — 接近 3.5mil 工艺下限，注意蚀刻公差。");
+    else showNote($("calcNote"), "线宽 " + num(minW, 1) + "~" + num(maxW, 1) + " mil 在常规工艺内；走线下方参考面要完整铺地。", "ok");
+    if (!silent) done("阻抗计算完成");
   }
 
-  // ---------------------------------------------------------------- 状态
-  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null };
-  var activeStack = null;
-  var pendingMoves = null;
-
-  function edaReady() {
-    return typeof eda !== "undefined" && eda && eda.dmt_Project;
-  }
-
-  // ---------------------------------------------------------------- 编辑器读取
+  // ---------------------------------------------------------------- 读取板况
   function polygonPoints(src) {
     var pts = [];
     if (!src || !src.length) return pts;
@@ -1996,7 +2213,6 @@
     }
     return pts;
   }
-
   async function loadBoard() {
     var p = await eda.dmt_Project.getCurrentProjectInfo();
     if (!p || !p.data) throw new Error("没有打开的工程");
@@ -2006,16 +2222,14 @@
     ctx.project = p; ctx.board = board; ctx.pcbUuid = board.pcb.uuid;
     return board;
   }
-
   async function readBoardStack() {
-    var out = { id: "board", group: "当前板实际叠层", copperLayers: 2, totalMil: 63, hMil: 31.5, er: 4.4, layers: [] };
+    var out = { id: "board", copperLayers: 2, totalMil: 63, hMil: 31.5, er: 4.4, layers: [] };
     try {
       var st = await eda.pcb_Layer.getStackup();
       if (!st || !st.layers) return out;
-      var copper = 0, seenCopper = 0, h = 0, dkW = 0;
+      var copper = 0, seen = 0, h = 0, dkW = 0;
       out.totalMil = Number(st.totalThickness) || out.totalMil;
-      for (var i = 0; i < st.layers.length; i++) {
-        var L = st.layers[i];
+      st.layers.forEach(function (L) {
         var th = Number(L.thickness) || 0;
         out.layers.push({
           name: L.layerName,
@@ -2024,19 +2238,18 @@
           mm: th / MM2MIL,
           dk: L.permittivity || null
         });
-        if (L.kind === "copper") { copper++; seenCopper++; continue; }
-        if (L.kind === "dielectric" && seenCopper === 1) {
-          h += th;
-          dkW += th * (Number(L.permittivity) || 4.4);
-        }
-      }
+        if (L.kind === "copper") { copper++; seen++; return; }
+        if (L.kind === "dielectric" && seen === 1) { h += th; dkW += th * (Number(L.permittivity) || 4.4); }
+      });
       out.copperLayers = copper || 2;
       if (h > 0) { out.hMil = h; out.er = dkW / h; }
       if (st.unit && /mm/i.test(st.unit)) { out.totalMil *= MM2MIL; out.hMil *= MM2MIL; }
     } catch (e) {}
     return out;
   }
-
+  function isConnector(des) {
+    return /^(J|P|USB|DC|BT|CN|X)\d*/i.test(String(des || ""));
+  }
   async function readComponents() {
     var comps = await eda.pcb_PrimitiveComponent.getAll();
     var list = [], netMap = {};
@@ -2048,6 +2261,7 @@
 
       var locked = false;
       try { locked = !!c.getState_PrimitiveLock(); } catch (e0) {}
+      var conn = isConnector(des);
 
       var pins = [];
       try { pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id)) || []; } catch (e1) {}
@@ -2073,16 +2287,19 @@
         if (netMap[net].pins.indexOf(id) < 0) netMap[net].pins.push(id);
       }
 
+      var cx = c.getState_X(), cy = c.getState_Y();
       list.push({
-        id: id, des: des, x: c.getState_X(), y: c.getState_Y(),
+        id: id, designator: des, x: cx, y: cy,
         hw: isFinite(minX) ? Math.max((maxX - minX) / 2, 12) : 25,
         hh: isFinite(minY) ? Math.max((maxY - minY) / 2, 12) : 25,
-        locked: locked
+        locked: locked || conn,
+        connector: conn,
+        anchorX: cx, anchorY: cy, anchorR: conn ? 60 : null,
+        padCount: pins.length
       });
     }
     return { list: list, nets: Object.keys(netMap).map(function (n) { return netMap[n]; }) };
   }
-
   async function readBBox() {
     try {
       var lines = await eda.pcb_PrimitivePolyline.getAll();
@@ -2091,8 +2308,7 @@
         if (Number(lines[i].getState_Layer()) !== 11) continue;
         var poly = lines[i].getState_Polygon();
         var src = poly && poly.getSource ? poly.getSource() : null;
-        var pts = polygonPoints(src);
-        for (var k = 0; k < pts.length; k++) { xs.push(pts[k][0]); ys.push(pts[k][1]); }
+        polygonPoints(src).forEach(function (p) { xs.push(p[0]); ys.push(p[1]); });
       }
       if (!xs.length) return null;
       return {
@@ -2103,132 +2319,23 @@
     } catch (e) { return null; }
   }
 
-  // ---------------------------------------------------------------- 渲染：叠层
-  function renderStack() {
-    if (!activeStack) return;
-    $("stLayers").textContent = activeStack.copperLayers + " 层";
-    $("stThick").textContent = num(activeStack.totalMil, 1) + " mil";
-    $("stH").textContent = num(activeStack.hMil, 1) + " mil";
-    $("stEr").textContent = num(activeStack.er, 2);
-    $("stackSource").textContent = activeStack.source === "preset" ? activeStack.id : "实时读取";
-
-    var body = $("stackBody");
-    body.innerHTML = "";
-    var layers = activeStack.layers || [];
-    if (!layers.length) {
-      hide($("stackTableWrap"));
-      return;
+  function overlapPairList() {
+    var list = [];
+    for (var i = 0; i < ctx.comps.length; i++) {
+      for (var j = i + 1; j < ctx.comps.length; j++) {
+        if (overlaps(ctx.comps[i], ctx.comps[j], 0)) {
+          list.push(ctx.comps[i].designator + "×" + ctx.comps[j].designator);
+        }
+      }
     }
-    for (var i = 0; i < layers.length; i++) {
-      var L = layers[i];
-      var tr = document.createElement("tr");
-      tr.className = L.kind === "copper" ? "copper" : "diel";
-      var mm = Number(L.mm) || 0;
-      tr.innerHTML =
-        "<td>" + (L.name || "") + "</td>" +
-        "<td>" + (L.label || "") + "</td>" +
-        '<td class="num">' + mm.toFixed(4) + "</td>" +
-        '<td class="num">' + (mm * MM2MIL).toFixed(1) + "</td>" +
-        '<td class="num">' + (L.dk ? Number(L.dk).toFixed(2) : "—") + "</td>";
-      body.appendChild(tr);
-    }
-    show($("stackTableWrap"));
-
-    if (activeStack.source === "preset") {
-      var rec = findRec(activeStack.id);
-      showNote($("stackNote"),
-        activeStack.id + " · 成品板厚 " + num(rec ? rec.finishedMm : activeStack.totalMil / MM2MIL, 2) + "mm" +
-        (rec ? rec.tolerance : "") + " · " + (rec && rec.note ? rec.note : ""));
-    } else {
-      showNote($("stackNote"), "数据来自当前 PCB 的物理叠层（pcb_Layer.getStackup）。Er 取紧邻 L1 的介质。");
-    }
+    return list;
   }
+  function countOverlapPairs() { return overlapPairList().length; }
 
-  function usePresetStack(id) {
-    var rec = findRec(id);
-    if (!rec) { useBoardStack(); return; }
-    var c = stackContext(rec);
-    activeStack = {
-      id: rec.id, copperLayers: c.copperLayers, totalMil: c.totalMil, hMil: c.hMil,
-      er: c.er, layers: c.layers, source: "preset", note: rec.note
-    };
-    renderStack();
-    calcImp(true);
-  }
-
-  function useBoardStack() {
-    if (!ctx.boardStack) return;
-    var b = ctx.boardStack;
-    activeStack = {
-      id: "board", copperLayers: b.copperLayers, totalMil: b.totalMil, hMil: b.hMil,
-      er: b.er, layers: b.layers, source: "board"
-    };
-    renderStack();
-    calcImp(true);
-  }
-
-  // ---------------------------------------------------------------- 阻抗计算
-  function calcImp(silent) {
-    if (!activeStack) { if (!silent) fail("请先刷新板况"); return; }
-    var z = Number($("targetZ0").value);
-    var zd = Number($("targetDiff").value);
-    var gap = Number($("gapMil").value);
-    if (!isFinite(z) || z <= 0) { fail("单端目标阻抗无效"); return; }
-
-    var w = widthForZ0(activeStack.er, activeStack.hMil, 1.4, z);
-    var own = microstripZ0(activeStack.er, activeStack.hMil, w, 1.4);
-
-    var rows = [{
-      label: "单端 " + num(z) + " Ω",
-      w: w, z: own,
-      err: Math.abs(own - z) / z * 100
-    }];
-
-    if (isFinite(zd) && zd > 0 && isFinite(gap) && gap > 0) {
-      var wd = widthForDiffZ0(activeStack.er, activeStack.hMil, gap, 1.4, zd);
-      var ownD = diffZ0(activeStack.er, activeStack.hMil, wd, gap, 1.4);
-      rows.push({
-        label: "差分 " + num(zd) + " Ω / " + num(gap) + " mil",
-        w: wd, z: ownD,
-        err: Math.abs(ownD - zd) / zd * 100
-      });
-    }
-
-    var body = $("calcBody");
-    body.innerHTML = "";
-    rows.forEach(function (r) {
-      var tr = document.createElement("tr");
-      tr.innerHTML =
-        "<td>" + r.label + "</td>" +
-        '<td class="num">' + num(r.w, 1) + "</td>" +
-        '<td class="num">' + num(r.w / MM2MIL, 3) + "</td>" +
-        '<td class="num">' + num(r.z, 1) + " Ω</td>";
-      body.appendChild(tr);
-    });
-    show($("calcResult"));
-
-    var maxW = Math.max.apply(null, rows.map(function (r) { return r.w; }));
-    var minW = Math.min.apply(null, rows.map(function (r) { return r.w; }));
-    var tip;
-    if (maxW > 60) {
-      tip = "最宽 " + num(maxW, 1) + " mil — 介质太厚，密集板上布不下。换更薄的 PP 结构（如 JLC04161H-1080）能把线宽压到 5mil 以内。";
-      showNote($("calcNote"), tip);
-    } else if (minW < 3.5) {
-      tip = "最窄 " + num(minW, 1) + " mil — 已接近嘉立创 3.5mil 工艺下限，注意蚀刻公差。";
-      showNote($("calcNote"), tip);
-    } else {
-      showNote($("calcNote"),
-        "线宽 " + num(minW, 1) + "~" + num(maxW, 1) + " mil 在常规工艺内。外层走线下方参考面必须完整铺地，不要跨分割。",
-        "ok");
-    }
-    if (!silent) done("阻抗计算完成");
-  }
-
-  // ---------------------------------------------------------------- 概览
   async function refresh() {
     if (!edaReady()) {
       fail("未连接到 EDA");
-      showNote($("stateNote"), "请在嘉立创 EDA 里通过菜单「AI 布局助手 → 打开面板」打开本面板。", "err");
+      showNote($("stateNote"), "请从 EDA 菜单「AI 布局助手 → 打开面板」打开本面板。", "err");
       $("projectName").textContent = "独立打开（无 EDA 上下文）";
       return;
     }
@@ -2249,20 +2356,21 @@
 
       var r = await readComponents();
       ctx.comps = r.list; ctx.nets = r.nets;
-      var locked = ctx.comps.filter(function (c) { return c.locked; }).length;
-      $("compCount").textContent = ctx.comps.length + " 个" + (locked ? "（锁定 " + locked + "）" : "");
-      $("netCount").textContent = String(ctx.nets.length);
+      var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
+      $("compCount").textContent = movable + " / " + (ctx.comps.length - movable);
+      $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
 
       ctx.bbox = await readBBox();
       if (ctx.bbox) {
         $("boardSize").textContent = num(ctx.bbox.x1 - ctx.bbox.x0) + " × " + num(ctx.bbox.y1 - ctx.bbox.y0) + " mil";
       } else {
         $("boardSize").textContent = "未定义";
-        showNote($("stateNote"), "未检测到板框（图层 11）。布局优化时不会施加出框约束，请先画板框。");
+        showNote($("stateNote"), "未检测到板框（图层 11）。没有板框时无法约束在板内，请先画板框。");
       }
 
       $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
       $("btnApply").disabled = true;
+      pendingLocal = null;
       hide($("optResult"));
 
       done("板况已刷新：" + ctx.comps.length + " 元件 / " + ctx.nets.length + " 网络");
@@ -2272,43 +2380,595 @@
     }
   }
 
-  // ---------------------------------------------------------------- 布局优化
-  function previewOptimize() {
+  // ---------------------------------------------------------------- 多模型适配
+  // 各家差异集中在 style：openai / anthropic / gemini / ollama
+  var PROVIDERS = [
+    { id: "deepseek", name: "DeepSeek", style: "openai", base: "https://api.deepseek.com", path: "/chat/completions", model: "deepseek-chat" },
+    { id: "openai", name: "OpenAI", style: "openai", base: "https://api.openai.com/v1", path: "/chat/completions", model: "gpt-4o-mini" },
+    { id: "moonshot", name: "Moonshot Kimi", style: "openai", base: "https://api.moonshot.cn/v1", path: "/chat/completions", model: "moonshot-v1-8k" },
+    { id: "zhipu", name: "智谱 GLM", style: "openai", base: "https://open.bigmodel.cn/api/paas/v4", path: "/chat/completions", model: "glm-4-flash" },
+    { id: "qwen", name: "通义千问（兼容模式）", style: "openai", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", path: "/chat/completions", model: "qwen-plus" },
+    { id: "siliconflow", name: "硅基流动", style: "openai", base: "https://api.siliconflow.cn/v1", path: "/chat/completions", model: "Qwen/Qwen2.5-72B-Instruct" },
+    { id: "ark", name: "火山方舟", style: "openai", base: "https://ark.cn-beijing.volces.com/api/v3", path: "/chat/completions", model: "doubao-pro-32k" },
+    { id: "anthropic", name: "Anthropic Claude", style: "anthropic", base: "https://api.anthropic.com", path: "/v1/messages", model: "claude-3-5-sonnet-latest" },
+    { id: "gemini", name: "Google Gemini", style: "gemini", base: "https://generativelanguage.googleapis.com/v1beta", path: "", model: "gemini-1.5-flash" },
+    { id: "ollama", name: "本地 Ollama", style: "ollama", base: "http://127.0.0.1:11434", path: "/api/chat", model: "qwen2.5:14b" },
+    { id: "custom", name: "自定义（OpenAI 兼容）", style: "openai", base: "", path: "/chat/completions", model: "" }
+  ];
+
+  var CFG_KEY = "aiConfig";
+  var DEFAULT_CFG = {
+    provider: "deepseek",
+    base: "https://api.deepseek.com",
+    model: "deepseek-chat",
+    key: "",
+    temp: 0.2,
+    maxTokens: 1200,
+    timeout: 120,
+    relay: false,
+    relayUrl: "http://127.0.0.1:49620",
+    headers: "",
+    maxShift: 120,
+    maxRounds: 2,
+    reroute: true
+  };
+  var cfg = Object.assign({}, DEFAULT_CFG);
+
+  function providerById(id) {
+    for (var i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i];
+    return PROVIDERS[0];
+  }
+
+  function fillProviders() {
+    var sel = $("aiProvider");
+    PROVIDERS.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p.id; o.textContent = p.name;
+      sel.appendChild(o);
+    });
+  }
+
+  function loadCfg() {
+    try {
+      var raw = localStorage.getItem(CFG_KEY);
+      if (raw) cfg = Object.assign({}, DEFAULT_CFG, JSON.parse(raw));
+    } catch (e) {}
+    $("aiProvider").value = cfg.provider;
+    $("aiBase").value = cfg.base;
+    $("aiModel").value = cfg.model;
+    $("aiKey").value = cfg.key;
+    $("aiTemp").value = cfg.temp;
+    $("aiMaxTokens").value = cfg.maxTokens;
+    $("aiTimeout").value = cfg.timeout;
+    $("aiRelay").checked = !!cfg.relay;
+    $("maxShift").value = cfg.maxShift;
+    $("maxRounds").value = cfg.maxRounds;
+    $("aiReroute").checked = !!cfg.reroute;
+    $("aiHeaders").value = cfg.headers || "";
+    updateBackendText();
+  }
+
+  function saveCfg() {
+    cfg.provider = $("aiProvider").value;
+    cfg.base = $("aiBase").value.trim().replace(/\/+$/, "");
+    cfg.model = $("aiModel").value.trim();
+    cfg.key = $("aiKey").value.trim();
+    cfg.temp = Number($("aiTemp").value) || 0.2;
+    cfg.maxTokens = Number($("aiMaxTokens").value) || 1200;
+    cfg.timeout = Number($("aiTimeout").value) || 120;
+    cfg.relay = $("aiRelay").checked;
+    cfg.maxShift = Number($("maxShift").value) || 120;
+    cfg.maxRounds = Number($("maxRounds").value);
+    cfg.reroute = $("aiReroute").checked;
+    cfg.headers = $("aiHeaders").value.trim();
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    try { if (eda && eda.sys_Storage) eda.sys_Storage.setExtensionUserConfig(CFG_KEY, cfg); } catch (e) {}
+    updateBackendText();
+    done("配置已保存");
+  }
+
+  function updateBackendText() {
+    var p = providerById(cfg.provider);
+    $("aiBackend").textContent = (cfg.relay ? "relay · " : "直连 · ") + p.name;
+  }
+
+  function parseHeaders() {
+    var t = ($("aiHeaders").value || "").trim();
+    if (!t) return {};
+    try { return JSON.parse(t); } catch (e) { throw new Error("自定义请求头不是合法 JSON"); }
+  }
+
+  async function httpSend(url, method, payload, headers) {
+    var h = Object.assign({ "Content-Type": "application/json" }, headers || {});
+    var res;
+    try {
+      res = await eda.sys_ClientUrl.request(url, method, payload == null ? undefined : JSON.stringify(payload), { headers: h });
+    } catch (e) {
+      throw new Error("请求失败：" + String((e && e.message) || e) + "（检查外部交互权限；若被跨域拦截可勾选「经本机中转」）");
+    }
+    var text = await res.text();
+    if (!res.ok) throw new Error("HTTP " + res.status + "：" + text.slice(0, 220));
+    try { return JSON.parse(text); } catch (e) { throw new Error("返回不是 JSON：" + text.slice(0, 160)); }
+  }
+
+  /**
+   * 统一调用：按 provider.style 组包
+   * 直连走 eda.sys_ClientUrl；relay 模式走本地 /proxy 解决 CORS 与 key 托管
+   */
+  async function callModel(system, user, opts) {
+    var p = providerById(cfg.provider);
+    var style = p.style;
+    var base = (cfg.base || p.base).replace(/\/+$/, "");
+    var model = cfg.model || p.model;
+    var key = cfg.key;
+    var extra = parseHeaders();
+    var temperature = (opts && opts.temperature) != null ? opts.temperature : cfg.temp;
+    var maxTokens = (opts && opts.maxTokens) || cfg.maxTokens;
+
+    var url, headers, body;
+
+    if (style === "openai") {
+      url = base + (p.path || "/chat/completions");
+      headers = Object.assign({ Authorization: "Bearer " + (key || "") }, extra);
+      body = {
+        model: model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user }
+        ],
+        temperature: temperature,
+        max_tokens: maxTokens,
+        response_format: { type: "json_object" }
+      };
+    } else if (style === "anthropic") {
+      url = base + (p.path || "/v1/messages");
+      headers = Object.assign({ "x-api-key": key, "anthropic-version": "2023-06-01" }, extra);
+      body = {
+        model: model,
+        max_tokens: maxTokens,
+        temperature: temperature,
+        system: system,
+        messages: [{ role: "user", content: user }]
+      };
+    } else if (style === "gemini") {
+      url = base + "/models/" + encodeURIComponent(model) + ":generateContent" + (key ? "?key=" + encodeURIComponent(key) : "");
+      headers = Object.assign({}, extra);
+      body = {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig: {
+          temperature: temperature,
+          maxOutputTokens: maxTokens,
+          responseMimeType: "application/json"
+        }
+      };
+    } else if (style === "ollama") {
+      url = base + (p.path || "/api/chat");
+      headers = Object.assign({}, extra);
+      body = {
+        model: model,
+        stream: false,
+        format: "json",
+        options: { temperature: temperature, num_predict: maxTokens },
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user }
+        ]
+      };
+    } else {
+      throw new Error("未知厂商风格：" + style);
+    }
+
+    var raw;
+    if (cfg.relay) {
+      var relayBase = (cfg.relayUrl || "http://127.0.0.1:49620").replace(/\/+$/, "");
+      var r = await httpSend(relayBase + "/proxy", "POST", { url: url, method: "POST", headers: headers, body: body });
+      if (r.error) throw new Error(r.error);
+      if (r.status >= 400) throw new Error("上游 " + r.status + "：" + String(r.body || "").slice(0, 220));
+      try { raw = JSON.parse(r.body); } catch (e) { throw new Error("上游返回不是 JSON"); }
+    } else {
+      raw = await httpSend(url, "POST", body, headers);
+    }
+
+    var content = "";
+    if (style === "openai") {
+      content = raw.choices && raw.choices[0] && raw.choices[0].message ? raw.choices[0].message.content : "";
+    } else if (style === "anthropic") {
+      content = (raw.content || []).map(function (c) { return c.text || ""; }).join("");
+    } else if (style === "gemini") {
+      var cand = (raw.candidates || [])[0];
+      content = cand && cand.content && cand.content.parts ? cand.content.parts.map(function (x) { return x.text || ""; }).join("") : "";
+    } else if (style === "ollama") {
+      content = raw.message ? raw.message.content : "";
+    }
+    if (!content) throw new Error("模型没有返回内容（" + style + "）");
+    return { content: content, model: raw.model || model };
+  }
+
+  function parseJsonLoose(text) {
+    var s = String(text || "").trim();
+    var fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) s = fence[1].trim();
+    var a = s.indexOf("{"), b = s.lastIndexOf("}");
+    if (a < 0 || b <= a) throw new Error("返回里找不到 JSON");
+    var body = s.slice(a, b + 1);
+    try { return JSON.parse(body); } catch (e) { return JSON.parse(body.replace(/,\s*([}\]])/g, "$1")); }
+  }
+
+  async function testConnection() {
+    saveCfg();
+    busy("测试连接…");
+    try {
+      var out = await callModel("你是连通性测试助手。", "只回复 {\"ok\":true}，不要其他内容。", { maxTokens: 32 });
+      $("aiTestInfo").textContent = "可用 · " + (out.model || "");
+      done("模型可用：" + (out.model || ""));
+    } catch (e) {
+      $("aiTestInfo").textContent = "不可用";
+      fail(String((e && e.message) || e));
+    }
+  }
+
+  // ---------------------------------------------------------------- 闭环优化
+  var baseline = null;
+  var pendingLocal = null;
+
+  function logLine(s) {
+    var el = $("aiLog");
+    show(el);
+    el.textContent += (el.textContent ? "\n" : "") + s;
+    el.scrollTop = el.scrollHeight;
+  }
+  function resetLog() {
+    var el = $("aiLog");
+    el.textContent = "";
+    show(el);
+  }
+
+  async function applyPositions(positions, groupName) {
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup(groupName);
+      groupId = g && g.groupId;
+      var n = 0;
+      for (var i = 0; i < positions.length; i++) {
+        var p = positions[i];
+        var cur = null;
+        for (var k = 0; k < ctx.comps.length; k++) if (ctx.comps[k].id === p.id) cur = ctx.comps[k];
+        if (!cur || cur.locked) continue;
+        if (Math.abs(cur.x - p.x) < 1 && Math.abs(cur.y - p.y) < 1) continue;
+        await eda.pcb_PrimitiveComponent.modify(p.id, { x: p.x, y: p.y });
+        n++;
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      await eda.pcb_Document.save();
+      return n;
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      throw e;
+    }
+  }
+
+  async function reroute() {
+    if (!$("aiReroute").checked || !eda.pcb_Document.autoRouting) return null;
+    logLine("  重新布线（清除旧走线）…");
+    try {
+      var r = await eda.pcb_Document.autoRouting({ existingPrimitiveMode: "remove", optimization: 1 });
+      await eda.pcb_Document.save();
+      return {
+        routed: r ? Number(r.successNetsCount) || 0 : 0,
+        total: r ? Number(r.totalNetsCount) || 0 : 0,
+        failed: (r && r.failedNets) || []
+      };
+    } catch (e) {
+      return { error: String((e && e.message) || e) };
+    }
+  }
+
+  async function drcQuiet() {
+    try {
+      if (eda.pcb_Drc.checkDetailed) {
+        var r = await eda.pcb_Drc.checkDetailed({ includeGroups: true });
+        var counts = {};
+        (r.groups || []).forEach(function (g) {
+          if (Number(g.count) > 0) counts[g.name || "未分类"] = Number(g.count);
+        });
+        return { state: r.state, total: Number(r.totalCount) || 0, failedRules: Number(r.failedItems) || 0, counts: counts };
+      }
+      var v = await eda.pcb_Drc.check(true, false, true);
+      var arr = Array.isArray(v) ? v : [];
+      return { state: arr.length ? "failed" : "passed", total: arr.length, failedRules: 0, counts: {} };
+    } catch (e) {
+      return { state: "error", total: -1, failedRules: 0, counts: {}, error: String((e && e.message) || e) };
+    }
+  }
+
+  /** 本地约束优化：只做小幅位移，产出变更清单 */
+  function localPass(maxShift) {
+    var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
+    var res = anneal({
+      comps: ctx.comps,
+      nets: ctx.nets,
+      bbox: ctx.bbox,
+      iterations: Number($("iterations").value) || 24000,
+      seed: 42,
+      maxShift: maxShift
+    });
+    var byId = {};
+    ctx.comps.forEach(function (c) { byId[c.id] = c; });
+
+    // 连"本来就重叠"的元件一起合法化，否则历史遗留的挤压会一直存在
+    var legal = legalize(res.positions, ctx.comps, ctx.bbox);
+    var finalPos = legal.positions.length ? legal.positions : res.positions;
+
+    var afterComps = finalPos.map(function (p) {
+      var c = byId[p.id];
+      return { id: p.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR };
+    });
+    var after = costOf(afterComps, ctx.nets, ctx.bbox);
+
+    var moves = [];
+    finalPos.forEach(function (p) {
+      var c = byId[p.id];
+      if (!c || c.locked) return;
+      var dx = p.x - c.x, dy = p.y - c.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      moves.push({ id: p.id, designator: c.designator, x: p.x, y: p.y, dx: dx, dy: dy });
+    });
+
+    return { positions: finalPos, moves: moves, before: before, after: after, rejected: res.rejected, unresolved: legal.unresolved.length };
+  }
+
+  function buildReviewPayload(goal, moves, drc) {
+    var b = ctx.bbox || { x0: 0, x1: 1600, y0: 0, y1: 1000, margin: 15 };
+    return {
+      goal: goal || "在保持功能分区的前提下小幅优化摆放，缩短总线长，少动件",
+      board: { widthMil: Math.round(b.x1 - b.x0), heightMil: Math.round(b.y1 - b.y0), edgeMargin: b.margin || 15 },
+      stackup: ctx.boardStack ? {
+        copperLayers: ctx.boardStack.copperLayers,
+        er: Math.round(ctx.boardStack.er * 100) / 100
+      } : null,
+      counts: { components: ctx.comps.length, movable: ctx.comps.filter(function (c) { return !c.locked; }).length },
+      locked: ctx.comps.filter(function (c) { return c.locked; }).map(function (c) { return c.designator; }),
+      changes: moves.slice(0, 40).map(function (m) {
+        return { designator: m.designator, dx: Math.round(m.dx), dy: Math.round(m.dy) };
+      }),
+      drc: { state: drc.state, total: drc.total, groups: drc.counts },
+      overlapPairs: countOverlapPairs(),
+      maxShiftAllowed: Number($("maxShift").value) || 120
+    };
+  }
+
+  var REVIEW_SYS = [
+    "你是 PCB 布局评审，不是重排工具。上一轮已由本地算法做了小幅优化，你只做两件事：",
+    "1) 判断这一版是否合理（approve）；2) 给出少量必要的二次微调（tweaks）。",
+    "只输出 JSON：",
+    '{"approve":true,"issues":["..."],"tweaks":[{"designator":"U1","dx":10,"dy":-5,"reason":"靠近电源引脚"}],"summary":"一句话"}',
+    "规则：",
+    "- dx/dy 是相对当前位置的增量（mil），绝对值不得超过 maxShiftAllowed/2；",
+    "- tweaks 最多 6 条，只动确实需要动的元件；没有必要时给空数组；",
+    "- 不要给绝对坐标，不要要求整体重排；",
+    "- 优先解决 DRC 违规、去耦电容离电源引脚过远、连接器附近拥挤这三类问题；",
+    "- 若当前结果已可接受，approve=true 且 tweaks 为空。"
+  ].join("\n");
+
+  function applyTweaks(tweaks, maxShift) {
+    var byDes = {};
+    ctx.comps.forEach(function (c) { byDes[c.designator] = c; });
+    var wanted = [], skipped = [];
+
+    (tweaks || []).slice(0, 8).forEach(function (t) {
+      var c = byDes[t && t.designator];
+      if (!c) { skipped.push(String(t && t.designator)); return; }
+      if (c.locked) { skipped.push(c.designator + "(锁定)"); return; }
+      var dx = Number(t.dx) || 0, dy = Number(t.dy) || 0;
+      var cap = maxShift / 2;
+      if (Math.abs(dx) > cap) dx = Math.sign(dx) * cap;
+      if (Math.abs(dy) > cap) dy = Math.sign(dy) * cap;
+      wanted.push({ id: c.id, designator: c.designator, x: c.x + dx, y: c.y + dy });
+    });
+
+    if (!wanted.length) return { positions: [], skipped: skipped, unresolved: 0 };
+    var legal = legalize(wanted.map(function (w) { return { id: w.id, x: w.x, y: w.y }; }), ctx.comps, ctx.bbox);
+    return { positions: legal.positions, skipped: skipped, unresolved: legal.unresolved.length };
+  }
+
+  function renderMetrics(before, after) {
+    var m = $("aiMetrics");
+    m.innerHTML = "";
+    show(m);
+    function metric(k, v, cls) {
+      var d = document.createElement("div");
+      d.className = "metric";
+      d.innerHTML = '<span class="k">' + esc(k) + '</span><span class="v ' + (cls || "") + '">' + esc(v) + "</span>";
+      m.appendChild(d);
+    }
+    var delta = before.total > 0 ? (before.total - after.total) / before.total * 100 : 0;
+    metric("代价", num(before.total) + "→" + num(after.total), delta >= 0 ? "good" : "bad");
+    metric("线长 mil", num(before.wl) + "→" + num(after.wl), after.wl <= before.wl ? "good" : "bad");
+    metric("变化", (delta >= 0 ? "-" : "+") + num(Math.abs(delta), 1) + "%", delta >= 0 ? "good" : "bad");
+    var pairs = countOverlapPairs();
+    metric("重叠", pairs + " 对", pairs === 0 ? "good" : "bad");
+  }
+
+  function renderChanges(moves) {
+    var wrap = $("aiChangesWrap"), body = $("aiChanges");
+    body.innerHTML = "";
+    if (!moves.length) { hide(wrap); return; }
+    moves.slice(0, 40).forEach(function (m) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(m.designator) + '</td>' +
+        '<td class="num">' + (m.dx >= 0 ? "+" : "") + num(m.dx) + '</td>' +
+        '<td class="num">' + (m.dy >= 0 ? "+" : "") + num(m.dy) + '</td>' +
+        "<td>" + esc(m.reason || "") + "</td>";
+      body.appendChild(tr);
+    });
+    show(wrap);
+  }
+
+  /**
+   * 一句话闭环：
+   *   本地约束优化 → 应用 → 布线 → DRC → AI 审核 + 微调 → 再应用 → 再复验 …
+   * 收敛或轮次用尽才汇报
+   */
+  async function runClosedLoop(opts) {
+    if (!edaReady()) { fail("未连接到 EDA"); return; }
     if (!ctx.comps.length) { fail("没有元件，请先刷新板况"); return; }
-    var iters = Number($("iterations").value) || 4000;
+    var goal = $("aiGoal").value.trim();
+    var maxShift = Number($("maxShift").value) || 120;
+    var maxRounds = opts && opts.noAi ? 0 : Number($("maxRounds").value);
+    var t0 = Date.now();
+
+    resetLog();
+    hide($("aiMetrics"));
+    hide($("aiChangesWrap"));
+    hide($("aiNote"));
+    $("btnRun").disabled = true;
+    $("btnLocalOnly").disabled = true;
+
+    if (!baseline) baseline = ctx.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+    $("btnRollback").disabled = false;
+
+    var beforeCost = costOf(ctx.comps, ctx.nets, ctx.bbox);
+    var drc = { state: "unknown", total: -1, counts: {} };
+    logLine("① 本地约束优化（单件最大位移 " + maxShift + " mil，重叠硬约束）");
+
+    try {
+      var local = localPass(maxShift);
+      if (!local.moves.length) {
+        logLine("  没有可改进的位移，收工。");
+        renderMetrics(beforeCost, local.after);
+        done("当前布局已接近局部最优，无需调整");
+        return;
+      }
+      await applyPositions(local.positions, "AI布局-本地优化");
+      logLine("  移动 " + local.moves.length + " 个，代价 " + num(local.before.total) + "→" + num(local.after.total));
+
+      var route = await reroute();
+      if (route) logLine("  自动布线 " + (route.error ? "失败：" + route.error : route.routed + "/" + route.total + " 网"));
+
+      var r = await readComponents();
+      ctx.comps = r.list; ctx.nets = r.nets;
+
+      drc = await drcQuiet();
+      logLine("② DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
+      $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
+
+      var moves = local.moves.slice();
+      renderChanges(moves);
+      renderMetrics(beforeCost, costOf(ctx.comps, ctx.nets, ctx.bbox));
+
+      if (maxRounds > 0 && cfg.base) {
+        for (var round = 1; round <= maxRounds; round++) {
+          if (drc.total === 0 && countOverlapPairs() === 0) break;
+          logLine("③ AI 审核第 " + round + " 轮（只发变更清单 + DRC 摘要）");
+          var payload = buildReviewPayload(goal, moves, drc);
+          var out;
+          try {
+            out = await callModel(REVIEW_SYS, JSON.stringify(payload), { maxTokens: Math.min(cfg.maxTokens, 900) });
+          } catch (e) {
+            logLine("  AI 调用失败：" + String((e && e.message) || e));
+            break;
+          }
+          var review;
+          try { review = parseJsonLoose(out.content); }
+          catch (e) { logLine("  AI 返回不是合法 JSON，停止本轮"); break; }
+
+          logLine("  评审：" + (review.approve ? "认可" : "需调整") +
+            (review.summary ? " · " + review.summary : "") +
+            (review.issues && review.issues.length ? " · 问题 " + review.issues.length + " 条" : ""));
+
+          if (!review.tweaks || !review.tweaks.length) { logLine("  无二次微调建议"); break; }
+
+          var tw = applyTweaks(review.tweaks, maxShift);
+          if (!tw.positions.length) { logLine("  微调无有效项"); break; }
+
+          var changed = [];
+          tw.positions.forEach(function (p) {
+            var c = null;
+            for (var k = 0; k < ctx.comps.length; k++) if (ctx.comps[k].id === p.id) c = ctx.comps[k];
+            if (c && (Math.abs(c.x - p.x) > 1 || Math.abs(c.y - p.y) > 1)) {
+              changed.push({ id: p.id, designator: c.designator, x: p.x, y: p.y, dx: p.x - c.x, dy: p.y - c.y, reason: "AI 微调" });
+            }
+          });
+          if (!changed.length) { logLine("  微调后无实际位移"); break; }
+
+          await applyPositions(tw.positions, "AI布局-微调" + round);
+          logLine("  应用 " + changed.length + " 条微调" + (tw.skipped.length ? "，忽略 " + tw.skipped.length + " 条" : ""));
+          changed.forEach(function (m) { moves.push(m); });
+
+          var route2 = await reroute();
+          if (route2) logLine("  重新布线 " + (route2.error ? "失败：" + route2.error : route2.routed + "/" + route2.total + " 网"));
+
+          var r2 = await readComponents();
+          ctx.comps = r2.list; ctx.nets = r2.nets;
+          drc = await drcQuiet();
+          logLine("  DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
+          renderChanges(moves);
+          renderMetrics(beforeCost, costOf(ctx.comps, ctx.nets, ctx.bbox));
+        }
+      } else if (maxRounds > 0) {
+        logLine("③ 未填接口地址，跳过 AI 审核（只跑本地 + 复验）");
+      }
+
+      var finalCost = costOf(ctx.comps, ctx.nets, ctx.bbox);
+      var pairs = countOverlapPairs();
+      var secs = ((Date.now() - t0) / 1000).toFixed(1);
+      var pct = beforeCost.total > 0 ? ((beforeCost.total - finalCost.total) / beforeCost.total * 100).toFixed(1) : "0";
+
+      var summary = "完成：移动 " + moves.length + " 个元件，代价 " + num(beforeCost.total) + "→" + num(finalCost.total) +
+        "（" + pct + "%），DRC " + (drc.total === 0 ? "无违规" : drc.total + " 条") +
+        "，重叠 " + pairs + " 对，耗时 " + secs + "s。";
+      if (pairs > 0) logLine("  重叠对象：" + overlapPairList().slice(0, 6).join("、"));
+      logLine("④ " + summary);
+      showNote($("aiNote"), summary + (drc.total === 0 && pairs === 0 ? "" : " 不满意可点「回滚」，或用 EDA 的 Ctrl+Z。"),
+        drc.total === 0 && pairs === 0 ? "ok" : "");
+      if (drc.total === 0 && pairs === 0) done("闭环完成，已达标");
+      else fail("闭环完成，但仍需处理 DRC/重叠");
+    } catch (e) {
+      fail("闭环中断：" + String((e && e.message) || e));
+      logLine("✗ " + String((e && e.message) || e));
+    } finally {
+      $("btnRun").disabled = false;
+      $("btnLocalOnly").disabled = false;
+    }
+  }
+
+  async function rollbackAll() {
+    if (!baseline) { fail("没有可回滚的基线"); return; }
+    busy("回滚…");
+    try {
+      var n = await applyPositions(baseline, "AI布局-回滚");
+      baseline = null;
+      $("btnRollback").disabled = true;
+      await refresh();
+      done("已回滚 " + n + " 个元件（走线不回滚，需要时 Ctrl+Z）");
+    } catch (e) {
+      fail("回滚失败：" + String((e && e.message) || e));
+    }
+  }
+
+  // ---------------------------------------------------------------- 本地预览
+  function previewLocal() {
+    if (!ctx.comps.length) { fail("没有元件，请先刷新板况"); return; }
     var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
     if (!movable) { fail("所有元件都已锁定"); return; }
-    busy("计算中（" + iters + " 次迭代）…");
+    var maxShift = Number($("maxShift").value) || 120;
+    busy("本地求解中…");
 
     setTimeout(function () {
       try {
-        var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
-        var res = anneal({ comps: ctx.comps, nets: ctx.nets, bbox: ctx.bbox, iterations: iters, seed: 42 });
-        var afterComps = ctx.comps.map(function (c) {
-          var p = null;
-          for (var i = 0; i < res.positions.length; i++) if (res.positions[i].id === c.id) p = res.positions[i];
-          return p ? { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, locked: c.locked } : c;
-        });
-        var after = costOf(afterComps, ctx.nets, ctx.bbox);
-
-        var moves = [];
-        for (var i = 0; i < res.positions.length; i++) {
-          var pos = res.positions[i], cur = null;
-          for (var j = 0; j < ctx.comps.length; j++) if (ctx.comps[j].id === pos.id) cur = ctx.comps[j];
-          if (!cur || cur.locked) continue;
-          if (Math.abs(cur.x - pos.x) < 0.5 && Math.abs(cur.y - pos.y) < 0.5) continue;
-          moves.push({ id: pos.id, des: cur.des, x: pos.x, y: pos.y });
-        }
-        pendingMoves = moves.length ? moves : null;
+        var local = localPass(maxShift);
+        pendingLocal = local.moves.length ? local : null;
 
         var body = $("optBody");
         body.innerHTML = "";
         [
-          ["综合代价", num(before.total), num(after.total)],
-          ["总线长 (mil)", num(before.wl), num(after.wl)],
-          ["重叠量", num(before.overlap), num(after.overlap)],
-          ["出框量", num(before.out), num(after.out)],
-          ["待移动", "—", moves.length + " 个"]
+          ["综合代价", num(local.before.total), num(local.after.total)],
+          ["总线长 (mil)", num(local.before.wl), num(local.after.wl)],
+          ["重叠面积", num(local.before.overlap), num(local.after.overlap)],
+          ["出框量", num(local.before.out), num(local.after.out)],
+          ["待移动", "—", local.moves.length + " 个（≤" + maxShift + "mil）"]
         ].forEach(function (r) {
           var tr = document.createElement("tr");
           tr.innerHTML = "<td>" + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + "</td>";
@@ -2316,53 +2976,39 @@
         });
         show($("optResult"));
 
-        var pct = before.total > 0 ? (before.total - after.total) / before.total * 100 : 0;
-        if (!moves.length) {
+        var pct = local.before.total > 0 ? (local.before.total - local.after.total) / local.before.total * 100 : 0;
+        if (!local.moves.length) {
           showNote($("optNote"), "当前布局已接近局部最优，无需调整。", "ok");
           $("btnApply").disabled = true;
-        } else if (pct <= 0.5) {
-          showNote($("optNote"), "改善幅度很小（" + num(pct, 2) + "%），建议保持原布局。");
-          $("btnApply").disabled = true;
         } else {
-          showNote($("optNote"), "代价下降 " + num(pct, 1) + "%。应用后已有走线会失效，需重新布线。");
+          showNote($("optNote"), "代价下降 " + num(pct, 1) + "%，重叠面积 0 说明没有挤压。应用后需重新布线。");
           $("btnApply").disabled = false;
         }
-        done("预览完成，代价下降 " + num(pct, 1) + "%");
+        done("本地求解完成，下降 " + num(pct, 1) + "%");
       } catch (e) {
-        fail("优化失败：" + String((e && e.message) || e));
-        showNote($("optNote"), String((e && e.message) || e), "err");
-        show($("optResult"));
+        fail("求解失败：" + String((e && e.message) || e));
       }
     }, 30);
   }
 
-  async function applyLayout() {
-    if (!pendingMoves || !pendingMoves.length) { fail("没有待应用的布局"); return; }
+  async function applyLocal() {
+    if (!pendingLocal) { fail("没有待应用的布局"); return; }
     $("btnApply").disabled = true;
-    busy("应用 " + pendingMoves.length + " 个元件位置…");
-
-    var groupId = null;
+    busy("应用本地求解结果…");
     try {
-      var g = await eda.pcb_Document.beginCommandGroup("AI布局优化");
-      groupId = g && g.groupId;
-      for (var i = 0; i < pendingMoves.length; i++) {
-        await eda.pcb_PrimitiveComponent.modify(pendingMoves[i].id, { x: pendingMoves[i].x, y: pendingMoves[i].y });
-      }
-      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
-      groupId = null;
-      await eda.pcb_Document.save();
-
+      if (!baseline) baseline = ctx.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+      $("btnRollback").disabled = false;
+      var n = await applyPositions(pendingLocal.positions, "AI布局-本地求解");
+      var route = await reroute();
       var r = await readComponents();
       ctx.comps = r.list; ctx.nets = r.nets;
       $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
-      var appliedCount = pendingMoves.length;
-      pendingMoves = null;
+      $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
       hide($("optResult"));
-
-      setStatus("已应用 " + appliedCount + " 个位置，可 Ctrl+Z 整组撤销。请重新布线后再跑 DRC。", "ok");
+      pendingLocal = null;
+      done("已应用 " + n + " 个位置" + (route ? "，布线 " + route.routed + "/" + route.total + " 网" : "") + "，可 Ctrl+Z");
     } catch (e) {
-      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
-      fail("应用失败已回滚：" + String((e && e.message) || e));
+      fail("应用失败：" + String((e && e.message) || e));
       $("btnApply").disabled = false;
     }
   }
@@ -2371,38 +3017,10 @@
   async function runDrc() {
     busy("正在跑 DRC…");
     try {
-      var res;
-      if (eda.pcb_Drc.checkDetailed) {
-        var raw = await eda.pcb_Drc.checkDetailed({ includeGroups: true });
-        res = {
-          state: (raw && raw.state) || "unknown",
-          total: Number(raw && raw.totalCount) || 0,
-          failedRules: Number(raw && raw.failedItems) || 0,
-          groups: (raw && raw.groups) || [],
-          violations: (raw && raw.violations) || []
-        };
-      } else {
-        var v = await eda.pcb_Drc.check(true, false, true);
-        var arr = Array.isArray(v) ? v : [];
-        res = { state: arr.length ? "failed" : "passed", total: arr.length, failedRules: 0, groups: [], violations: arr };
-      }
-
-      var counts = {};
-      if (res.groups.length) {
-        res.groups.forEach(function (g) {
-          var c = Number(g.count) || 0;
-          if (c > 0) counts[g.name || "未分类"] = c;
-        });
-      } else {
-        res.violations.forEach(function (v) {
-          var k = (v && (v.ruleName || v.errorType)) || (typeof v === "string" ? v : "未分类");
-          counts[k] = (counts[k] || 0) + 1;
-        });
-      }
-
+      var res = await drcQuiet();
       var body = $("drcBody");
       body.innerHTML = "";
-      var keys = Object.keys(counts);
+      var keys = Object.keys(res.counts || {});
       if (!keys.length) {
         var tr0 = document.createElement("tr");
         tr0.innerHTML = '<td>无违规</td><td class="num">0</td>';
@@ -2411,11 +3029,12 @@
       } else {
         keys.forEach(function (k) {
           var tr = document.createElement("tr");
-          tr.innerHTML = "<td>" + k + '</td><td class="num">' + counts[k] + "</td>";
+          tr.innerHTML = "<td>" + esc(k) + '</td><td class="num">' + res.counts[k] + "</td>";
           body.appendChild(tr);
         });
-        if (res.failedRules > 0) showNote($("drcNote"), "有 " + res.failedRules + " 条规则检查失败，结果可能不完整。");
-        else showNote($("drcNote"), "共 " + res.total + " 条违规，按类型归类见上表。");
+        showNote($("drcNote"), res.failedRules > 0
+          ? "有 " + res.failedRules + " 条规则检查失败，结果可能不完整。"
+          : "共 " + res.total + " 条违规，按类型归类见上表。");
       }
       show($("drcResult"));
       $("drcStamp").textContent = new Date().toLocaleTimeString();
@@ -2423,27 +3042,53 @@
       done("DRC 完成：" + (res.total ? res.total + " 条违规" : "无违规"));
     } catch (e) {
       fail("DRC 执行失败：" + String((e && e.message) || e));
-      $("drcStamp").textContent = "";
     }
   }
 
   // ---------------------------------------------------------------- 绑定
   fillStackupOptions();
+  fillProviders();
+  loadCfg();
+
+  $("aiProvider").addEventListener("change", function () {
+    var p = providerById(this.value);
+    if (p.base) $("aiBase").value = p.base;
+    if (p.model) $("aiModel").value = p.model;
+    cfg.provider = p.id;
+    updateBackendText();
+  });
+  $("aiRelay").addEventListener("change", function () {
+    cfg.relay = this.checked;
+    updateBackendText();
+  });
 
   $("stackupPick").addEventListener("change", function () {
-    var v = $("stackupPick").value;
+    var v = this.value;
     if (v === "__board__") { useBoardStack(); done("已切回当前板实际叠层"); }
     else { usePresetStack(v); done("已切换层压结构：" + v); }
   });
 
   $("btnRefresh").addEventListener("click", refresh);
   $("btnCalc").addEventListener("click", function () { calcImp(false); });
-  $("btnPreview").addEventListener("click", previewOptimize);
-  $("btnApply").addEventListener("click", applyLayout);
+  $("btnSaveCfg").addEventListener("click", saveCfg);
+  $("btnTest").addEventListener("click", testConnection);
+  $("btnRun").addEventListener("click", function () { runClosedLoop(); });
+  $("btnLocalOnly").addEventListener("click", function () { runClosedLoop({ noAi: true }); });
+  $("btnRollback").addEventListener("click", rollbackAll);
+  $("btnPreview").addEventListener("click", previewLocal);
+  $("btnApply").addEventListener("click", applyLocal);
   $("btnDrc").addEventListener("click", runDrc);
 
+  async function consumeIntent() {
+    var intent = "";
+    try { if (eda && eda.sys_Storage) intent = eda.sys_Storage.getExtensionUserConfig("panelIntent") || ""; } catch (e) {}
+    if (!intent) return;
+    try { if (eda && eda.sys_Storage) await eda.sys_Storage.setExtensionUserConfig("panelIntent", ""); } catch (e) {}
+    if (intent === "ai") $("aiGoal").focus();
+  }
+
   setStatus("就绪");
-  refresh();
+  refresh().then(function () { setTimeout(consumeIntent, 500); });
 })();
 </script>
 </body>

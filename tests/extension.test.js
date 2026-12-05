@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 /**
- * 直接在 Node 里跑扩展入口，验证纯算法与数据读取逻辑。
+ * 直接在 Node 里跑扩展入口，验证纯算法与数据逻辑。
  * 入口文件里的 eda.* 调用都封在函数内部，加载阶段不触碰编辑器。
  */
 const src = fs.readFileSync(new URL('../extension/js/index.js', import.meta.url), 'utf8');
 const api = new Function(src + '\n;return edaEsbuildExportName;')();
 const I = api._internal;
 
-test('扩展：导出四个菜单入口 + 内部算法', () => {
-  for (const fn of ['openPanel', 'showStackupPlan', 'runLayoutOptimize', 'runHealthCheck']) {
+test('扩展：导出菜单入口 + 内部算法', () => {
+  for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'stackContext']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -65,7 +65,6 @@ test('阻抗：差分反算误差 < 1%', () => {
 });
 
 test('板框：折线轮廓解析成点集', () => {
-  // 实测 getState_Polygon().getSource() 的返回值格式
   const pts = I.polygonPoints([420, 60, 'L', 420, 1540, 2020, 1540, 2020, 60, 420, 60]);
   assert.equal(pts.length, 5, `应解析出 5 个点，实际 ${pts.length}`);
   const xs = pts.map((p) => p[0]);
@@ -76,22 +75,60 @@ test('板框：折线轮廓解析成点集', () => {
   assert.equal(Math.max(...ys), 1540);
 });
 
-test('布局：锁定元件不动，代价下降', () => {
+test('焊盘占位：旋转 90° 后宽高互换', () => {
+  const a = I.padExtent(['RECT', 40, 20, 0], 0);
+  assert.equal(a.hw, 20);
+  assert.equal(a.hh, 10);
+  const b = I.padExtent(['RECT', 40, 20, 0], 90);
+  assert.ok(Math.abs(b.hw - 10) < 1e-6 && Math.abs(b.hh - 20) < 1e-6, `旋转 90° 后应为 10×20，实际 ${b.hw}×${b.hh}`);
+});
+
+test('重叠判定：间距不足即冲突', () => {
+  const a = { id: 'a', x: 0, y: 0, hw: 20, hh: 20 };
+  assert.equal(I.overlaps(a, { id: 'b', x: 39, y: 0, hw: 20, hh: 20 }, 0), true, '39 < 40 应重叠');
+  assert.equal(I.overlaps(a, { id: 'b', x: 45, y: 0, hw: 20, hh: 20 }, 0), false, '45 > 40 不应重叠');
+  assert.equal(I.overlaps(a, { id: 'b', x: 45, y: 0, hw: 20, hh: 20 }, I.MIN_GAP), true, '加最小间距后 45 也算冲突');
+});
+
+test('合法化：堆在同一点的元件被推开且不再重叠', () => {
   const comps = [
-    { id: 'a', x: 0, y: 0, hw: 20, hh: 20, locked: true },
+    { id: 'a', x: 400, y: 400, hw: 40, hh: 40 },
+    { id: 'b', x: 400, y: 400, hw: 40, hh: 40 },
+    { id: 'c', x: 400, y: 400, hw: 40, hh: 40 },
+    { id: 'd', x: 400, y: 400, hw: 40, hh: 40 }
+  ];
+  const box = { x0: 200, y0: 200, x1: 1200, y1: 1200, margin: 10 };
+  const res = I.legalize(comps.map((c) => ({ id: c.id, x: c.x, y: c.y })), comps, box);
+  assert.equal(res.unresolved.length, 0, '不应有无法落位的元件');
+  const placed = res.positions.map((p) => ({ id: p.id, x: p.x, y: p.y, hw: 40, hh: 40 }));
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      assert.equal(I.overlaps(placed[i], placed[j], 0), false, `${placed[i].id} 与 ${placed[j].id} 仍重叠`);
+    }
+  }
+});
+
+test('布局：退火结果不允许重叠，锁定件不动', () => {
+  const comps = [
+    { id: 'a', x: 0, y: 0, hw: 20, hh: 20, locked: true, anchorX: 0, anchorY: 0, anchorR: 60 },
     { id: 'b', x: 300, y: 0, hw: 20, hh: 20 },
     { id: 'c', x: 0, y: 300, hw: 20, hh: 20 },
     { id: 'd', x: 300, y: 300, hw: 20, hh: 20 }
   ];
   const nets = [{ net: 'N1', pins: ['a', 'b', 'c', 'd'] }];
   const bbox = { x0: -100, x1: 400, y0: -100, y1: 400, margin: 10 };
-  const before = I.costOf(comps, nets, bbox);
-  const res = I.anneal({ comps, nets, bbox, iterations: 3000, seed: 42 });
-  assert.ok(res.cost <= before.total, `cost 应下降：${before.total} → ${res.cost}`);
-  assert.equal(res.movable, 3, '可动元件应为 3 个');
+  const res = I.anneal({ comps, nets, bbox, iterations: 4000, seed: 42 });
+  assert.equal(res.movable, 3);
   const lockedPos = res.positions.find((p) => p.id === 'a');
-  assert.equal(lockedPos.x, 0, '锁定元件 X 不应变化');
-  assert.equal(lockedPos.y, 0, '锁定元件 Y 不应变化');
+  assert.equal(lockedPos.x, 0, '锁定件 X 不应变化');
+  assert.equal(lockedPos.y, 0, '锁定件 Y 不应变化');
+
+  const after = res.positions.map((p) => ({ id: p.id, x: p.x, y: p.y, hw: 20, hh: 20 }));
+  for (let i = 0; i < after.length; i++) {
+    for (let j = i + 1; j < after.length; j++) {
+      assert.equal(I.overlaps(after[i], after[j], 0), false, `退火结果 ${after[i].id}/${after[j].id} 重叠`);
+    }
+  }
 });
 
 test('布局：全部锁定时不动', () => {

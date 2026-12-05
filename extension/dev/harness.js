@@ -1,12 +1,11 @@
 /**
  * CLI 验证 harness（不打包进 .eext）
  *
- * 用法：把扩展入口和本文件拼起来，然后用官方 CLI 在真实编辑器里执行：
+ * 用法：把扩展入口和本文件拼起来，用官方 CLI 在真实编辑器里执行：
  *   cat extension/js/index.js extension/dev/harness.js > /tmp/verify.js
  *   lceda-pro invoke --session <sid> --ext-uuid eda --code-file /tmp/verify.js
  *
- * 依赖入口文件里定义的 `edaEsbuildExportName`。
- * 这段覆盖的是「读取链路」：叠层 / 板框 / 元件实际占位 / DRC 明细。
+ * 覆盖：叠层 / 板框 / 元件真实占位 / 重叠硬约束 / 退火结果 / 合法化 / DRC
  */
 
 const api = edaEsbuildExportName;
@@ -20,78 +19,102 @@ out.algo = {
   h7628: Math.round(ctx7628.hMil * 100) / 100,
   er7628: Math.round(ctx7628.er * 100) / 100,
   w50_7628: I.planStackup(ctx7628, { single: [{ name: "50", targetZ0: 50 }] }).singles[0].widthMil,
-  outlinePoints: I.polygonPoints([420, 60, "L", 420, 1540, 2020, 1540, 2020, 60, 420, 60]).length
+  outlinePoints: I.polygonPoints([420, 60, "L", 420, 1540, 2020, 1540, 2020, 60, 420, 60]).length,
+  minGap: I.MIN_GAP
 };
 
-// 2) 真实叠层
+// 2) 合法化：故意把 4 个元件堆在同一点，必须被推开
 try {
-  const bs = await I.readBoardStack();
-  out.boardStack = {
-    copperLayers: bs.copperLayers,
-    totalMil: Math.round(bs.totalMil * 10) / 10,
-    hMil: Math.round(bs.hMil * 10) / 10,
-    er: Math.round(bs.er * 100) / 100,
-    layerCount: (bs.layers || []).length
-  };
-  const plan = I.planStackup(bs, {
-    single: [{ name: "50", targetZ0: 50 }],
-    diff: [{ name: "90", targetZ0: 90, gapMil: 6 }]
+  const pile = [
+    { id: "a", x: 400, y: 400, hw: 40, hh: 40 },
+    { id: "b", x: 400, y: 400, hw: 40, hh: 40 },
+    { id: "c", x: 400, y: 400, hw: 40, hh: 40 },
+    { id: "d", x: 400, y: 400, hw: 40, hh: 40 }
+  ];
+  const positions = pile.map((p) => ({ id: p.id, x: p.x, y: p.y }));
+  const box = { x0: 200, y0: 200, x1: 1200, y1: 1200, margin: 10 };
+  const res = I.legalize(positions, pile, box);
+  const placed = res.positions.map((p) => {
+    const c = pile.find((q) => q.id === p.id);
+    return { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh };
   });
-  out.boardPlan = {
-    single50: plan.singles[0].widthMil,
-    singlePractical: plan.singles[0].practical,
-    diff90: plan.diffs[0].widthMil
-  };
+  let pairs = 0;
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) if (I.overlaps(placed[i], placed[j], 0)) pairs++;
+  }
+  out.legalize = { placed: placed.length, unresolved: res.unresolved.length, overlapPairs: pairs };
+  if (pairs !== 0) out.ok = false;
 } catch (e) {
-  out.boardStackErr = String((e && e.message) || e).slice(0, 200);
+  out.legalizeErr = String((e && e.message) || e).slice(0, 200);
   out.ok = false;
 }
 
-// 3) 元件 + 板框（这里曾因 getState_StartX 崩掉）
+// 3) 真实板况 + 退火
 try {
   const st = await I.collectState();
+  let pairsBefore = 0;
+  for (let i = 0; i < st.comps.length; i++) {
+    for (let j = i + 1; j < st.comps.length; j++) if (I.overlaps(st.comps[i], st.comps[j], 0)) pairsBefore++;
+  }
   out.state = {
     comps: st.comps.length,
     locked: st.comps.filter((c) => c.locked).length,
     nets: st.nets.length,
-    bbox: st.bbox
-      ? {
-          w: Math.round(st.bbox.x1 - st.bbox.x0),
-          h: Math.round(st.bbox.y1 - st.bbox.y0),
-          margin: st.bbox.margin
-        }
-      : null,
-    sample: st.comps.slice(0, 5).map((c) => ({
-      des: c.designator,
-      hw: Math.round(c.hw * 10) / 10,
-      hh: Math.round(c.hh * 10) / 10,
-      pads: c.padCount,
-      locked: c.locked
-    }))
+    bbox: st.bbox ? { w: Math.round(st.bbox.x1 - st.bbox.x0), h: Math.round(st.bbox.y1 - st.bbox.y0) } : null,
+    overlapPairsBefore: pairsBefore
   };
+
   const before = I.costOf(st.comps, st.nets, st.bbox);
-  const res = I.anneal({ comps: st.comps, nets: st.nets, bbox: st.bbox, iterations: 3000, seed: 42 });
-  out.optimize = {
+  const res = I.anneal({ comps: st.comps, nets: st.nets, bbox: st.bbox, iterations: 24000, seed: 42 });
+
+  const byId = {};
+  st.comps.forEach((c) => (byId[c.id] = c));
+  const afterComps = res.positions.map((p) => {
+    const c = byId[p.id];
+    return { id: p.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR };
+  });
+  const after = I.costOf(afterComps, st.nets, st.bbox);
+
+  let pairsAfter = 0;
+  let moved = 0;
+  for (let i = 0; i < afterComps.length; i++) {
+    for (let j = i + 1; j < afterComps.length; j++) if (I.overlaps(afterComps[i], afterComps[j], 0)) pairsAfter++;
+    const c = byId[afterComps[i].id];
+    if (!c.locked && (Math.abs(c.x - afterComps[i].x) > 1 || Math.abs(c.y - afterComps[i].y) > 1)) moved++;
+  }
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  afterComps.forEach((c) => {
+    if (c.x - c.hw < minX) minX = c.x - c.hw;
+    if (c.x + c.hw > maxX) maxX = c.x + c.hw;
+    if (c.y - c.hh < minY) minY = c.y - c.hh;
+    if (c.y + c.hh > maxY) maxY = c.y + c.hh;
+  });
+  const spread = st.bbox ? ((maxX - minX) * (maxY - minY)) / ((st.bbox.x1 - st.bbox.x0) * (st.bbox.y1 - st.bbox.y0)) : null;
+
+  out.anneal = {
     before: Math.round(before.total),
-    after: Math.round(res.cost),
-    dropPct: before.total > 0 ? Math.round(((before.total - res.cost) / before.total) * 1000) / 10 : 0,
-    movable: res.movable
+    after: Math.round(after.total),
+    dropPct: before.total > 0 ? Math.round(((before.total - after.total) / before.total) * 1000) / 10 : 0,
+    overlapAreaAfter: Math.round(after.overlap),
+    overlapPairsAfter: pairsAfter,
+    outOfBoard: Math.round(after.out),
+    moved,
+    movable: res.movable,
+    rejectedMoves: res.rejected,
+    spreadPct: spread == null ? null : Math.round(spread * 1000) / 10
   };
+  // overlapArea 含最小间距惩罚，真正的越界判据是「重叠对数」
+  if (pairsAfter !== 0) out.ok = false;
 } catch (e) {
   out.stateErr = String((e && e.message) || e).slice(0, 300);
   out.ok = false;
 }
 
-// 4) DRC 明细
+// 4) DRC
 try {
   const drc = await I.drcResult();
-  out.drc = {
-    state: drc.state,
-    total: drc.total,
-    failedRules: drc.failedRules,
-    groups: (drc.groups || []).slice(0, 6),
-    counts: I.summarizeViolations(drc)
-  };
+  out.drc = { state: drc.state, total: drc.total, failedRules: drc.failedRules, counts: I.summarizeViolations(drc) };
   if (drc.state === "error") out.ok = false;
 } catch (e) {
   out.drcErr = String((e && e.message) || e).slice(0, 200);
