@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+/**
+ * 直接在 Node 里跑扩展入口，验证纯算法与数据读取逻辑。
+ * 入口文件里的 eda.* 调用都封在函数内部，加载阶段不触碰编辑器。
+ */
+const src = fs.readFileSync(new URL('../extension/js/index.js', import.meta.url), 'utf8');
+const api = new Function(src + '\n;return edaEsbuildExportName;')();
+const I = api._internal;
+
+test('扩展：导出四个菜单入口 + 内部算法', () => {
+  for (const fn of ['openPanel', 'showStackupPlan', 'runLayoutOptimize', 'runHealthCheck']) {
+    assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
+  }
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'stackContext']) {
+    assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
+  }
+});
+
+test('层压库：结构与厚度自洽', () => {
+  const lib = I.lib;
+  assert.ok(lib.stackups.length >= 20, `层压结构应 >= 20，实际 ${lib.stackups.length}`);
+  for (const s of lib.stackups) {
+    const sum = s.layers.reduce((n, l) => n + l.mm, 0);
+    assert.ok(Math.abs(sum - s.finishedMm) < 0.002, `${s.id} 厚度合计 ${sum.toFixed(4)} 与 ${s.finishedMm} 不符`);
+    const copper = s.layers.filter((l) => l.kind === 'copper').length;
+    assert.equal(copper, s.copperLayers, `${s.id} 铜层数不符`);
+    for (const l of s.layers) {
+      if (l.kind !== 'copper') assert.ok(l.dk, `${s.id} ${l.label} 缺 dk`);
+    }
+  }
+});
+
+test('层压库：JLC04161H-7628 外层介质与 Er', () => {
+  const ctx = I.stackContext(I.findStackup('JLC04161H-7628'));
+  assert.ok(Math.abs(ctx.hMil - 8.28) < 0.05, `h 应约 8.28mil，实际 ${ctx.hMil}`);
+  assert.ok(Math.abs(ctx.er - 4.4) < 0.01, `Er 应约 4.4，实际 ${ctx.er}`);
+  assert.equal(ctx.copperLayers, 4);
+});
+
+test('层压库：双层板 50Ω 线宽宽到不可布线（这正是要提示的结论）', () => {
+  const ctx = I.stackContext(I.findStackup('JLC02161H'));
+  const plan = I.planStackup(ctx, { single: [{ name: '50Ω', targetZ0: 50 }] });
+  assert.ok(plan.singles[0].widthMil > 60, `双面板 50Ω 线宽应 > 60mil，实际 ${plan.singles[0].widthMil}`);
+  assert.equal(plan.singles[0].practical, false);
+});
+
+test('阻抗：1080 叠层 50Ω 线宽落在 4~6mil', () => {
+  const ctx = I.stackContext(I.findStackup('JLC04161H-1080'));
+  const plan = I.planStackup(ctx, { single: [{ name: '50Ω', targetZ0: 50 }] });
+  const s = plan.singles[0];
+  assert.ok(s.widthMil > 3.5 && s.widthMil < 7, `线宽应 4~6mil，实际 ${s.widthMil}`);
+  assert.ok(s.errorPct < 1, `反算误差应 < 1%，实际 ${s.errorPct}%`);
+  assert.equal(s.practical, true);
+});
+
+test('阻抗：差分反算误差 < 1%', () => {
+  const ctx = I.stackContext(I.findStackup('JLC04161H-7628'));
+  const plan = I.planStackup(ctx, { single: [], diff: [{ name: 'USB', targetZ0: 90, gapMil: 6 }] });
+  const d = plan.diffs[0];
+  assert.ok(d.errorPct < 1, `差分反算误差应 < 1%，实际 ${d.errorPct}%`);
+  assert.ok(d.widthMil > 0);
+});
+
+test('板框：折线轮廓解析成点集', () => {
+  // 实测 getState_Polygon().getSource() 的返回值格式
+  const pts = I.polygonPoints([420, 60, 'L', 420, 1540, 2020, 1540, 2020, 60, 420, 60]);
+  assert.equal(pts.length, 5, `应解析出 5 个点，实际 ${pts.length}`);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  assert.equal(Math.min(...xs), 420);
+  assert.equal(Math.max(...xs), 2020);
+  assert.equal(Math.min(...ys), 60);
+  assert.equal(Math.max(...ys), 1540);
+});
+
+test('布局：锁定元件不动，代价下降', () => {
+  const comps = [
+    { id: 'a', x: 0, y: 0, hw: 20, hh: 20, locked: true },
+    { id: 'b', x: 300, y: 0, hw: 20, hh: 20 },
+    { id: 'c', x: 0, y: 300, hw: 20, hh: 20 },
+    { id: 'd', x: 300, y: 300, hw: 20, hh: 20 }
+  ];
+  const nets = [{ net: 'N1', pins: ['a', 'b', 'c', 'd'] }];
+  const bbox = { x0: -100, x1: 400, y0: -100, y1: 400, margin: 10 };
+  const before = I.costOf(comps, nets, bbox);
+  const res = I.anneal({ comps, nets, bbox, iterations: 3000, seed: 42 });
+  assert.ok(res.cost <= before.total, `cost 应下降：${before.total} → ${res.cost}`);
+  assert.equal(res.movable, 3, '可动元件应为 3 个');
+  const lockedPos = res.positions.find((p) => p.id === 'a');
+  assert.equal(lockedPos.x, 0, '锁定元件 X 不应变化');
+  assert.equal(lockedPos.y, 0, '锁定元件 Y 不应变化');
+});
+
+test('布局：全部锁定时不动', () => {
+  const comps = [
+    { id: 'a', x: 0, y: 0, hw: 20, hh: 20, locked: true },
+    { id: 'b', x: 300, y: 0, hw: 20, hh: 20, locked: true }
+  ];
+  const res = I.anneal({ comps, nets: [], bbox: null, iterations: 100, seed: 1 });
+  assert.equal(res.movable, 0);
+  assert.deepEqual(res.positions.map((p) => p.x), [0, 300]);
+});

@@ -1,9 +1,11 @@
 /**
- * 校验：面板里内联的 JLC_STACKUPS 与 data/stackups.json 是否一致。
+ * 校验层压库数据本身（代码副本一致性由 dev/sync-stackups.js --check 负责）。
  *
- * 背景：iframe 面板必须单文件内联（内置扩展的 iframe 都是内联 script，不引外部 src），
- * 所以层叠数据在 data/stackups.json 与 iframe/index.html 里各有一份。
- * 本脚本用来防止两份漂移。
+ * 逐条检查：
+ *   1. 各层厚度合计 == finishedMm（±0.002mm，官方标称值有两位小数舍入）
+ *   2. 铜层数与 kind=copper 的层数一致
+ *   3. 每层介质都带 dk，且落在 FR4 合理区间
+ *   4. 外层参考介质厚度 > 0 且 < 40mil（太厚就没法用微带控阻抗）
  *
  * 用法：node extension/dev/check-stackups.js
  */
@@ -14,87 +16,61 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
+const data = JSON.parse(fs.readFileSync(path.join(root, "data", "stackups.json"), "utf8"));
 
-const jsonPath = path.join(root, "data", "stackups.json");
-const htmlPath = path.join(root, "iframe", "index.html");
-
-const data = JSON.parse(fs.readFileSync(jsonPath, "utf8"));
-const html = fs.readFileSync(htmlPath, "utf8");
-
-// 从 HTML 里抠出 `var JLC_STACKUPS = [ ... ];` 的数组字面量
-const marker = "var JLC_STACKUPS =";
-const start = html.indexOf(marker);
-if (start < 0) {
-  console.error("✗ 面板里找不到 JLC_STACKUPS");
-  process.exit(1);
-}
-const arrStart = html.indexOf("[", start);
-let depth = 0;
-let end = -1;
-let inStr = false;
-let quote = "";
-for (let i = arrStart; i < html.length; i++) {
-  const ch = html[i];
-  const prev = html[i - 1];
-  if (inStr) {
-    if (ch === quote && prev !== "\\") inStr = false;
-    continue;
-  }
-  if (ch === '"' || ch === "'") { inStr = true; quote = ch; continue; }
-  if (ch === "[") depth++;
-  else if (ch === "]") {
-    depth--;
-    if (depth === 0) { end = i; break; }
-  }
-}
-if (end < 0) {
-  console.error("✗ 面板里的 JLC_STACKUPS 数组未闭合");
-  process.exit(1);
-}
-
-const literal = html.slice(arrStart, end + 1);
-let embedded;
-try {
-  embedded = JSON.parse(literal.replace(/,\s*([\]}])/g, "$1"));
-} catch (e) {
-  // 允许 JS 字面量里有无引号 key 等，再兜底一次
-  embedded = new Function("return " + literal)();
-}
-
+const MM2MIL = 39.370078740157;
 const problems = [];
-const byId = new Map(embedded.map((s) => [s.id, s]));
+const warnings = [];
+const ids = new Set();
+const rows = [];
 
-if (embedded.length !== data.stackups.length) {
-  problems.push(`数量不一致：JSON ${data.stackups.length} 条，面板 ${embedded.length} 条`);
+for (const s of data.stackups) {
+  if (ids.has(s.id)) problems.push(`${s.id}：id 重复`);
+  ids.add(s.id);
+
+  const total = s.layers.reduce((n, l) => n + l.mm, 0);
+  if (Math.abs(total - s.finishedMm) > 0.002) {
+    problems.push(`${s.id}：层厚合计 ${total.toFixed(4)}mm 与 finishedMm ${s.finishedMm} 不符（差 ${(total - s.finishedMm).toFixed(4)}mm）`);
+  }
+
+  const copper = s.layers.filter((l) => l.kind === "copper").length;
+  if (copper !== s.copperLayers) problems.push(`${s.id}：copperLayers=${s.copperLayers} 但铜层有 ${copper} 层`);
+
+  for (const l of s.layers) {
+    if (l.kind === "copper") continue;
+    if (l.dk == null) problems.push(`${s.id}：${l.label} 缺 dk`);
+    else if (l.dk < 3 || l.dk > 5.5) problems.push(`${s.id}：${l.label} 的 dk=${l.dk} 不在 FR4 合理区间`);
+  }
+
+  let seen = 0;
+  let hMm = 0;
+  for (const l of s.layers) {
+    if (l.kind === "copper") { seen++; continue; }
+    if (seen === 1) hMm += l.mm;
+  }
+  const hMil = hMm * MM2MIL;
+  if (hMil <= 0) problems.push(`${s.id}：外层参考介质厚度为 0`);
+  if (hMil > 40) warnings.push(`${s.id}：外层参考介质 ${hMil.toFixed(1)}mil 偏厚，50Ω 线宽会宽到不好布线`);
+
+  rows.push({ id: s.id, layers: s.copperLayers, total, hMil, group: s.group });
 }
 
-for (const want of data.stackups) {
-  const got = byId.get(want.id);
-  if (!got) { problems.push(`面板缺少 ${want.id}`); continue; }
-  for (const key of ["kind", "copperLayers", "finishedThicknessMm", "tolerance", "dk"]) {
-    if (got[key] !== want[key]) problems.push(`${want.id}.${key}：JSON=${want[key]}，面板=${got[key]}`);
-  }
-  if (!Array.isArray(got.layers) || got.layers.length !== want.layers.length) {
-    problems.push(`${want.id}.layers 层数不一致`);
-    continue;
-  }
-  for (let i = 0; i < want.layers.length; i++) {
-    const a = want.layers[i];
-    const b = got.layers[i];
-    if (a.kind !== b.kind) problems.push(`${want.id} 第 ${i} 层 kind：${a.kind} vs ${b.kind}`);
-    if (Math.abs(a.mm - b.mm) > 1e-6) problems.push(`${want.id} 第 ${i} 层 mm：${a.mm} vs ${b.mm}`);
-    if (a.label !== b.label) problems.push(`${want.id} 第 ${i} 层 label 不一致`);
-  }
+if (warnings.length) {
+  console.warn("△ 提醒（不影响校验通过）：");
+  for (const w of warnings) console.warn("  -", w);
 }
 
 if (problems.length) {
-  console.error("✗ 层叠数据不一致：");
+  console.error("✗ 层压库数据有问题：");
   for (const p of problems) console.error("  -", p);
   process.exit(1);
 }
 
-console.log(`✓ 层叠数据一致：${data.stackups.length} 个结构，共 ${data.stackups.reduce((n, s) => n + s.layers.length, 0)} 层`);
-for (const s of data.stackups) {
-  const totalMm = s.layers.reduce((n, l) => n + l.mm, 0);
-  console.log(`  ${s.id}  ${s.copperLayers} 层  成品 ${s.finishedThicknessMm}mm（叠层合计 ${totalMm.toFixed(3)}mm）  Er≈${s.dk}`);
+console.log(`✓ 层压库数据自洽：${data.stackups.length} 个结构 / ${data.stackups.reduce((n, s) => n + s.layers.length, 0)} 层`);
+const groups = {};
+for (const s of data.stackups) groups[s.group] = (groups[s.group] || 0) + 1;
+for (const g of Object.keys(groups)) console.log(`  ${g}：${groups[g]} 个`);
+console.log("");
+for (const r of rows) {
+  console.log(`  ${r.id.padEnd(22)} ${r.layers}L  合计 ${r.total.toFixed(3)}mm  外层介质 ${r.hMil.toFixed(2)}mil`);
 }

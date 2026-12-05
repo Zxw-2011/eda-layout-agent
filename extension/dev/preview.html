@@ -9,6 +9,7 @@
     --bg: #f5f5f7;
     --card: #ffffff;
     --line: #e3e3e6;
+    --line-soft: #f0f0f2;
     --text: #1d1d1f;
     --sub: #6e6e73;
     --accent: #2b6b8f;
@@ -37,59 +38,69 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px 10px;
+    gap: 10px;
+    padding: 11px 14px 10px;
     border-bottom: 1px solid var(--line);
     background: var(--card);
     flex: 0 0 auto;
   }
-  .brand { display: flex; flex-direction: column; gap: 2px; }
+  header button { flex: 0 0 auto; }
+  .brand { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
   .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .2px; }
-  .brand span { font-size: 11px; color: var(--sub); }
+  .brand span { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  main { flex: 1 1 auto; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  main { flex: 1 1 auto; overflow-y: auto; padding: 12px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
 
   .card {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 10px;
-    padding: 12px 13px;
+    padding: 11px 12px;
   }
   .card h2 {
     margin: 0 0 9px;
     font-size: 12px;
     font-weight: 600;
     color: var(--sub);
-    text-transform: none;
-    letter-spacing: .3px;
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
   }
+  .card h2 .hint { font-weight: 400; font-size: 11px; }
 
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; }
-  .kv { display: flex; flex-direction: column; gap: 1px; }
+  .kv { display: flex; flex-direction: column; gap: 0; min-width: 0; }
   .kv .k { font-size: 11px; color: var(--sub); }
-  .kv .v { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; word-break: break-all; }
+  .kv .v { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  th, td { text-align: left; padding: 4px 0; border-bottom: 1px solid var(--line-soft); font-size: 12px; }
   th { color: var(--sub); font-weight: 500; }
   tr:last-child td { border-bottom: none; }
-  td.num { text-align: right; }
+  td.num, th.num { text-align: right; }
+  tr.copper td { font-weight: 500; }
+  tr.diel td { color: var(--sub); }
 
-  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .row + .row { margin-top: 8px; }
 
-  label.field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
+  label.field { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--sub); }
   input[type="number"] {
-    width: 68px; padding: 5px 7px;
+    width: 62px; padding: 4px 6px;
     border: 1px solid var(--line); border-radius: 7px;
     font: inherit; font-size: 12px; color: var(--text); background: #fff;
     font-variant-numeric: tabular-nums;
   }
   input[type="number"]:focus { outline: none; border-color: var(--accent); }
 
+  select {
+    width: 100%; padding: 5px 7px;
+    border: 1px solid var(--line); border-radius: 7px;
+    font: inherit; font-size: 12px; background: #fff; color: var(--text);
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+
   button {
     font: inherit; font-size: 12px; font-weight: 500;
-    padding: 6px 12px; border-radius: 7px;
+    padding: 5px 11px; border-radius: 7px;
     border: 1px solid var(--line); background: #fff; color: var(--text);
     cursor: pointer; transition: background .15s, border-color .15s, opacity .15s;
     white-space: nowrap;
@@ -98,12 +109,12 @@
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
   button:disabled { opacity: .45; cursor: default; }
-  button.small { padding: 4px 9px; font-size: 11px; }
+  button.small { padding: 3px 9px; font-size: 11px; }
 
   .note {
-    margin-top: 9px; padding: 8px 10px; border-radius: 8px;
+    margin-top: 9px; padding: 7px 9px; border-radius: 8px;
     background: var(--warn-bg); border: 1px solid var(--warn-line);
-    color: var(--warn-text); font-size: 11.5px;
+    color: var(--warn-text); font-size: 11.5px; line-height: 1.5;
   }
   .note.ok { background: #f2f8f4; border-color: #d5e6dc; color: var(--ok); }
   .note.err { background: #fdf2f1; border-color: #ecd6d4; color: var(--err); }
@@ -112,13 +123,13 @@
 
   footer {
     flex: 0 0 auto;
-    padding: 8px 14px;
+    padding: 7px 14px;
     border-top: 1px solid var(--line);
     background: var(--card);
     font-size: 11.5px;
     color: var(--sub);
     display: flex; align-items: center; gap: 6px;
-    min-height: 32px;
+    min-height: 30px;
   }
   footer .dot { width: 6px; height: 6px; border-radius: 50%; background: #c7c7cc; flex: 0 0 auto; }
   footer .dot.busy { background: var(--accent); animation: pulse 1s infinite ease-in-out; }
@@ -127,53 +138,110 @@
   @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
 
   .hidden { display: none !important; }
+  .scroll { max-height: 208px; overflow-y: auto; }
 </style>
 </head>
 <body>
+<!-- 由 dev/make-preview.js 生成，请勿手改；改面板请改 iframe/index.html -->
+<div style="position:fixed;right:10px;bottom:10px;z-index:99;font:11px/1.4 -apple-system,Segoe UI,sans-serif;color:#8a5a1a;background:#fdf6ec;border:1px solid #eddfc6;border-radius:6px;padding:3px 7px">预览用 mock 数据</div>
 <script>
-/* === 仅预览用 mock eda（不打包进 .eext） === */
+/**
+ * 预览用的 mock eda（不打包进 .eext）
+ *
+ * 只实现面板真正会调到的那几个接口，字段形状按 4.1.126 实测结果给：
+ *   · pcb_Layer.getStackup()               → { layers[{layerName,layerType,kind,thickness,permittivity,material}], totalThickness, unit }
+ *   · pcb_PrimitivePolyline.getAll()[i]    → getState_Layer() / getState_Polygon().getSource()
+ *   · getAllPinsByPrimitiveId(id)[i]       → getState_X/Y/Rotation/Net / getState_Pad() -> ["RECT",w,h,rot]
+ *   · pcb_Drc.checkDetailed()              → { state, totalCount, failedItems, groups[{name,count}], violations[] }
+ *
+ * 由 dev/make-preview.js 内联进 preview.html。
+ */
 (function () {
-  var comps = [
-    ["BT1",766.1,896.2],["C1",1030.3,745.8],["C2",1745.1,670.6],["C3",1830.9,670.6],
-    ["D1",1163.6,1046.0],["D2",1163.6,1130.8],["D3",1195.9,498.9],["J1",1140.2,1400.1],
-    ["Q1",1352.0,525.2],["R1",1061.0,636.8],["R2",1061.0,403.7],["R3",1061.0,326.0],
-    ["R4",1061.0,481.4],["R5",1061.0,248.3],["R6",1061.0,559.1],["U1",1262.9,829.5],
-    ["U2",771.5,615.8],["U3",1590.0,863.9]
-  ].map(function (c) {
-    return {
-      getState_PrimitiveId: function () { return "p_" + c[0]; },
-      getState_Designator: function () { return c[0]; },
-      getState_X: function () { return c[1]; },
-      getState_Y: function () { return c[2]; }
-    };
-  });
+  "use strict";
 
-  var netsOf = {
-    "p_BT1": ["BAT+","BAT-"], "p_C1": ["THRES","GND"], "p_C2": ["CONT","GND"], "p_C3": ["VBUS","GND"],
-    "p_D1": ["CHRG","VBUS"], "p_D2": ["STDBY","VBUS"], "p_D3": ["LED_A","GND"],
-    "p_J1": ["VBUS","GND","CC1","CC2"], "p_Q1": ["OD","BAT-"], "p_R1": ["CC1","GND"],
-    "p_R2": ["CC2","GND"], "p_R3": ["PROG","GND"], "p_R4": ["DISCH","THRES"], "p_R5": ["OUT","DISCH"],
-    "p_R6": ["OUT","LED_A"], "p_U1": ["VBUS","BAT+","PROG","CHRG","STDBY","GND"],
-    "p_U2": ["OC","OD","BAT-"], "p_U3": ["THRES","CONT","OUT","DISCH","GND"]
+  // 18 个元件：位号 / 中心坐标，取自真实 555 呼吸灯板
+  var RAW = [
+    ["BT1", 766.1, 896.2, 4], ["C1", 1030.3, 745.8, 2], ["C2", 1745.1, 670.6, 2], ["C3", 1830.9, 670.6, 2],
+    ["D1", 1163.6, 1046.0, 2], ["D2", 1163.6, 1130.8, 2], ["D3", 1195.9, 498.9, 2], ["J1", 1140.2, 1400.1, 4],
+    ["Q1", 1352.0, 525.2, 3], ["R1", 1061.0, 636.8, 2], ["R2", 1061.0, 403.7, 2], ["R3", 1061.0, 326.0, 2],
+    ["R4", 1061.0, 481.4, 2], ["R5", 1061.0, 248.3, 2], ["R6", 1061.0, 559.1, 2], ["U1", 1262.9, 829.5, 8],
+    ["U2", 771.5, 615.8, 3], ["U3", 1590.0, 863.9, 8]
+  ];
+
+  var NETS = {
+    BT1: ["BAT+", "BAT-"], C1: ["THRES", "GND"], C2: ["CONT", "GND"], C3: ["VBUS", "GND"],
+    D1: ["CHRG", "VBUS"], D2: ["STDBY", "VBUS"], D3: ["LED_A", "GND"],
+    J1: ["VBUS", "GND", "CC1", "CC2"], Q1: ["OD", "BAT-", "GND"],
+    R1: ["CC1", "GND"], R2: ["CC2", "GND"], R3: ["PROG", "GND"], R4: ["DISCH", "THRES"],
+    R5: ["OUT", "DISCH"], R6: ["OUT", "LED_A"],
+    U1: ["VBUS", "BAT+", "PROG", "CHRG", "STDBY", "GND", "VBUS", "GND"],
+    U2: ["OC", "OD", "BAT-"], U3: ["THRES", "CONT", "OUT", "DISCH", "GND", "OUT", "THRES", "GND"]
   };
 
-  var PTS = [[420, 60], [2020, 60], [2020, 1540], [420, 1540]];
+  var PAD_SHAPE = {
+    Q1: ["RECT", 39.4, 39.4, 0],
+    U1: ["RECT", 31.5, 31.5, 0],
+    U3: ["RECT", 31.5, 31.5, 0],
+    J1: ["RECT", 27.6, 39.4, 0],
+    BT1: ["RECT", 51.2, 177.2, 0]
+  };
+
+  var OUTLINE = { layer: 11, source: [420, 60, "L", 420, 1540, 2020, 1540, 2020, 60, 420, 60] };
+
+  function makeComp(row) {
+    var des = row[0], cx = row[1], cy = row[2], n = row[3];
+    var nets = NETS[des] || [];
+    var shape = PAD_SHAPE[des] || ["RECT", 47.2, 31.5, 0];
+    return {
+      getState_PrimitiveId: function () { return "p_" + des; },
+      getState_Designator: function () { return des; },
+      getState_X: function () { return cx; },
+      getState_Y: function () { return cy; },
+      getState_Rotation: function () { return 0; },
+      getState_PrimitiveLock: function () { return des === "J1"; },
+      _pads: (function () {
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          // 沿 X 均分排布，够算包围盒；每个焊盘用闭包固定自己的编号与网络
+          out.push((function (idx) {
+            var px = cx + (idx - (n - 1) / 2) * 60;
+            return {
+              getState_X: function () { return px; },
+              getState_Y: function () { return cy; },
+              getState_Rotation: function () { return 0; },
+              getState_Net: function () { return nets[idx] || null; },
+              getState_Pad: function () { return shape; }
+            };
+          })(i));
+        }
+        return out;
+      })()
+    };
+  }
+
+  var comps = RAW.map(makeComp);
+  var byDes = {};
+  comps.forEach(function (c) { byDes[c.getState_Designator()] = c; });
 
   window.eda = {
     dmt_Project: {
       getCurrentProjectInfo: async function () {
-        return { name: "/Li555 Breathing LED", data: [{ name: "Board1", pcb: { uuid: "pcb1", name: "PCB1" }, schematic: { uuid: "sch1", name: "Schematic1" } }] };
+        return {
+          name: "/Li555 Breathing LED",
+          data: [{ name: "Li555", pcb: { uuid: "pcb1", name: "PCB1" }, schematic: { uuid: "sch1", name: "Schematic1" } }]
+        };
       }
     },
     dmt_EditorControl: { openDocument: async function () { return "tab1"; } },
     pcb_Layer: {
       getStackup: async function () {
         return {
-          totalThickness: 62.99, unit: "mil",
+          totalThickness: 62.993,
+          unit: "mil",
           layers: [
-            { layerName: "Top Layer", kind: "copper", thickness: 1.379, permittivity: null },
-            { layerName: "Dielectric1", kind: "dielectric", thickness: 59.45, permittivity: 4.5 },
-            { layerName: "Bottom Layer", kind: "copper", thickness: 1.378, permittivity: null }
+            { layerName: "Top Layer", layerType: "TOP", kind: "copper", material: null, thickness: 1.379, permittivity: null },
+            { layerName: "Dielectric1", layerType: "SUBSTRATE", kind: "dielectric", material: "FR4", thickness: 59.449, permittivity: 4.5 },
+            { layerName: "Bottom Layer", layerType: "BOTTOM", kind: "copper", material: null, thickness: 1.378, permittivity: null }
           ]
         };
       }
@@ -181,26 +249,21 @@
     pcb_PrimitiveComponent: {
       getAll: async function () { return comps; },
       getAllPinsByPrimitiveId: async function (id) {
-        return (netsOf[id] || []).map(function (n) {
-          return { getState_Net: function () { return n; } };
-        });
+        var des = String(id).replace(/^p_/, "");
+        var c = byDes[des];
+        return c ? c._pads : [];
       },
-      modify: async function () { return true; }
+      modify: async function () { return {}; }
     },
     pcb_PrimitivePolyline: {
       getAll: async function () {
-        var out = [];
-        PTS.forEach(function (a, i) {
-          var b = PTS[(i + 1) % PTS.length];
-          out.push({
-            getState_Layer: function () { return 11; },
-            getState_StartX: function () { return a[0]; },
-            getState_StartY: function () { return a[1]; },
-            getState_EndX: function () { return b[0]; },
-            getState_EndY: function () { return b[1]; }
-          });
-        });
-        return out;
+        return [{
+          getState_Layer: function () { return OUTLINE.layer; },
+          getState_LineWidth: function () { return 10; },
+          getState_Polygon: function () {
+            return { getSource: function () { return OUTLINE.source; } };
+          }
+        }];
       }
     },
     pcb_Document: {
@@ -210,34 +273,43 @@
       save: async function () { return true; }
     },
     pcb_Drc: {
-      check: async function () {
-        return [{ name: "Clearance Error", list: [
-          { errorType: "Clearance Error", errorObjType: "Track to Track" },
-          { errorType: "Clearance Error", errorObjType: "Track to Track" },
-          { errorType: "Connection Error", errorObjType: "SMD Pad" }
-        ]}];
+      checkDetailed: async function () {
+        return {
+          state: "failed",
+          totalCount: 3,
+          failedItems: 0,
+          groups: [
+            { name: "Clearance Error", count: 2 },
+            { name: "Connection Error", count: 1 },
+            { name: "Physical Error", count: 0 }
+          ],
+          violations: []
+        };
       }
-    }
+    },
+    sys_Dialog: { showInformationMessage: function (m) { console.log("[mock dialog]", m); } }
   };
 })();
+
 </script>
+
 
 <header>
   <div class="brand">
     <h1>AI 布局助手</h1>
-    <span id="projectName">正在读取工程…</span>
+    <span id="projectName">正在连接 EDA…</span>
   </div>
   <button id="btnRefresh" class="small">刷新</button>
 </header>
 
 <main>
-  <!-- 概览 -->
+  <!-- 板况 -->
   <section class="card">
     <h2>当前板况</h2>
     <div class="grid">
       <div class="kv"><span class="k">PCB 文档</span><span class="v" id="pcbName">—</span></div>
       <div class="kv"><span class="k">板框尺寸</span><span class="v" id="boardSize">—</span></div>
-      <div class="kv"><span class="k">元件数</span><span class="v" id="compCount">—</span></div>
+      <div class="kv"><span class="k">元件（锁定）</span><span class="v" id="compCount">—</span></div>
       <div class="kv"><span class="k">网络数</span><span class="v" id="netCount">—</span></div>
     </div>
     <div class="note hidden" id="stateNote"></div>
@@ -245,34 +317,36 @@
 
   <!-- 叠层与阻抗 -->
   <section class="card">
-    <h2>叠层与阻抗</h2>
-    <div class="row" style="margin-bottom:9px">
-      <label class="field" style="flex:1;min-width:0">
-        <select id="stackupPick" style="flex:1;min-width:0;padding:5px 7px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:12px;background:#fff;color:var(--text)">
-          <option value="__board__">当前板（读取实际叠层）</option>
-        </select>
-      </label>
-    </div>
-    <div class="grid">
+    <h2>叠层与阻抗 <span class="hint" id="stackSource"></span></h2>
+    <select id="stackupPick">
+      <option value="__board__">当前板实际叠层（从 EDA 读取）</option>
+    </select>
+    <div class="grid" style="margin-top:9px">
       <div class="kv"><span class="k">铜层数</span><span class="v" id="stLayers">—</span></div>
-      <div class="kv"><span class="k">板厚</span><span class="v" id="stThick">—</span></div>
-      <div class="kv"><span class="k">表层介质厚</span><span class="v" id="stH">—</span></div>
+      <div class="kv"><span class="k">成品板厚</span><span class="v" id="stThick">—</span></div>
+      <div class="kv"><span class="k">外层参考介质</span><span class="v" id="stH">—</span></div>
       <div class="kv"><span class="k">介电常数 Er</span><span class="v" id="stEr">—</span></div>
     </div>
-    <div id="stackTable" class="hidden" style="margin-top:10px">
-      <table>
-        <thead><tr><th>层</th><th>材料</th><th class="num">厚(mm)</th><th class="num">厚(mil)</th></tr></thead>
-        <tbody id="stackBody"></tbody>
-      </table>
+
+    <div id="stackTableWrap" class="hidden" style="margin-top:9px">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>层</th><th>材料</th><th class="num">mm</th><th class="num">mil</th><th class="num">dk</th></tr></thead>
+          <tbody id="stackBody"></tbody>
+        </table>
+      </div>
       <div class="note hidden" id="stackNote"></div>
     </div>
+
     <div class="row" style="margin-top:10px">
-      <label class="field">目标阻抗 <input type="number" id="targetZ0" value="50" min="20" max="120" step="1" /> Ω</label>
-      <button id="btnCalc" class="primary">计算线宽</button>
+      <label class="field">单端 <input type="number" id="targetZ0" value="50" min="20" max="140" step="1" /> Ω</label>
+      <label class="field">差分 <input type="number" id="targetDiff" value="90" min="40" max="200" step="5" /> Ω</label>
+      <label class="field">间距 <input type="number" id="gapMil" value="6" min="3" max="60" step="1" /> mil</label>
+      <button id="btnCalc" class="primary small">计算</button>
     </div>
-    <div id="calcResult" class="hidden">
+    <div id="calcResult" class="hidden" style="margin-top:9px">
       <table>
-        <thead><tr><th>目标</th><th class="num">线宽</th><th class="num">反算阻抗</th><th class="num">误差</th></tr></thead>
+        <thead><tr><th>目标</th><th class="num">线宽 mil</th><th class="num">线宽 mm</th><th class="num">反算</th></tr></thead>
         <tbody id="calcBody"></tbody>
       </table>
       <div class="note hidden" id="calcNote"></div>
@@ -283,26 +357,24 @@
   <section class="card">
     <h2>布局优化 <span class="hint" id="optCost">—</span></h2>
     <div class="row">
-      <label class="field">迭代次数 <input type="number" id="iterations" value="4000" min="500" max="30000" step="500" /></label>
-      <button id="btnPreview">预览优化</button>
-      <button id="btnApply" class="primary" disabled>应用布局</button>
+      <label class="field">迭代 <input type="number" id="iterations" value="4000" min="500" max="30000" step="500" /></label>
+      <button id="btnPreview">预览</button>
+      <button id="btnApply" class="primary" disabled>应用</button>
     </div>
-    <div id="optResult" class="hidden">
-      <table>
-        <tbody id="optBody"></tbody>
-      </table>
+    <div id="optResult" class="hidden" style="margin-top:9px">
+      <table><tbody id="optBody"></tbody></table>
       <div class="note hidden" id="optNote"></div>
     </div>
   </section>
 
-  <!-- 体检 -->
+  <!-- DRC -->
   <section class="card">
-    <h2>DRC 体检</h2>
+    <h2>DRC 体检 <span class="hint" id="drcStamp"></span></h2>
     <div class="row">
-      <button id="btnDrc" class="primary">运行 DRC</button>
-      <span class="hint" id="drcStamp"></span>
+      <button id="btnDrc" class="primary small">运行 DRC</button>
+      <span class="hint" id="drcState"></span>
     </div>
-    <div id="drcResult" class="hidden">
+    <div id="drcResult" class="hidden" style="margin-top:9px">
       <table>
         <thead><tr><th>违规类型</th><th class="num">数量</th></tr></thead>
         <tbody id="drcBody"></tbody>
@@ -347,24 +419,34 @@
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+  var MM2MIL = 39.370078740157;
+
   // ---------------------------------------------------------------- 纯算法
-  // 微带线特征阻抗（IPC-2141 简化式），单位 mil
   function microstripZ0(er, h, w, t) {
     var eff = 0.8 * w + (t || 1.4);
     if (eff <= 0 || h <= 0) return 0;
     return (87 / Math.sqrt(er + 1.41)) * Math.log((5.98 * h) / eff);
   }
-  // 由目标阻抗反解线宽（二分）
   function widthForZ0(er, h, t, target) {
-    var lo = 3, hi = 300;
-    for (var i = 0; i < 60; i++) {
+    var lo = 2, hi = 400;
+    for (var i = 0; i < 80; i++) {
       var mid = (lo + hi) / 2;
       if (microstripZ0(er, h, mid, t) > target) lo = mid; else hi = mid;
     }
     return Math.round(((lo + hi) / 2) * 10) / 10;
   }
+  function diffZ0(er, h, w, s, t) {
+    return 2 * microstripZ0(er, h, w, t) * (1 - 0.48 * Math.exp(-0.96 * s / h));
+  }
+  function widthForDiffZ0(er, h, s, t, target) {
+    var lo = 2, hi = 400;
+    for (var i = 0; i < 80; i++) {
+      var mid = (lo + hi) / 2;
+      if (diffZ0(er, h, mid, s, t) > target) lo = mid; else hi = mid;
+    }
+    return Math.round(((lo + hi) / 2) * 10) / 10;
+  }
 
-  // 布局代价：总线长（网络包围盒半周长）+ 重叠惩罚 + 出框惩罚
   function costOf(comps, nets, bbox) {
     var byId = {}, i, j;
     for (i = 0; i < comps.length; i++) byId[comps[i].id] = comps[i];
@@ -388,19 +470,22 @@
       for (j = i + 1; j < comps.length; j++) {
         var dx = Math.abs(comps[i].x - comps[j].x);
         var dy = Math.abs(comps[i].y - comps[j].y);
-        var minDx = (comps[i].hw || 60) + (comps[j].hw || 60);
-        var minDy = (comps[i].hh || 60) + (comps[j].hh || 60);
+        var minDx = (comps[i].hw || 25) + (comps[j].hw || 25);
+        var minDy = (comps[i].hh || 25) + (comps[j].hh || 25);
         if (dx < minDx && dy < minDy) overlap += (minDx - dx) + (minDy - dy);
       }
     }
     var out = 0;
     if (bbox) {
+      var m = bbox.margin || 0;
       for (i = 0; i < comps.length; i++) {
         var cc = comps[i];
-        if (cc.x < bbox.x0) out += bbox.x0 - cc.x;
-        if (cc.x > bbox.x1) out += cc.x - bbox.x1;
-        if (cc.y < bbox.y0) out += bbox.y0 - cc.y;
-        if (cc.y > bbox.y1) out += cc.y - bbox.y1;
+        var left = bbox.x0 + m + (cc.hw || 0), right = bbox.x1 - m - (cc.hw || 0);
+        var bottom = bbox.y0 + m + (cc.hh || 0), top = bbox.y1 - m - (cc.hh || 0);
+        if (cc.x < left) out += left - cc.x;
+        if (cc.x > right) out += cc.x - right;
+        if (cc.y < bottom) out += bottom - cc.y;
+        if (cc.y > top) out += cc.y - top;
       }
     }
     return { total: wl + 6 * overlap + 12 * out, wl: wl, overlap: overlap, out: out };
@@ -416,19 +501,23 @@
   }
 
   function anneal(opts) {
-    var comps = opts.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh }; });
+    var comps = opts.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh, locked: !!c.locked }; });
+    var movable = [];
+    for (var mi = 0; mi < comps.length; mi++) if (!comps[mi].locked) movable.push(mi);
     var nets = opts.nets, bbox = opts.bbox;
     var iters = opts.iterations || 4000;
     var rand = mulberry32(opts.seed == null ? 42 : opts.seed);
     var cur = costOf(comps, nets, bbox).total;
     var best = cur;
     var bestPos = comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+    if (!movable.length) return { cost: best, positions: bestPos, movable: 0 };
+
     var T0 = Math.max(1, cur * 0.02), T1 = 0.01;
     var span = bbox ? Math.min(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) : 400;
 
     for (var i = 0; i < iters; i++) {
       var T = T0 * Math.pow(T1 / T0, i / iters);
-      var idx = Math.floor(rand() * comps.length);
+      var idx = movable[Math.floor(rand() * movable.length)];
       var c = comps[idx];
       var ox = c.x, oy = c.y;
       var step = span * 0.06 * (0.3 + T / T0);
@@ -444,149 +533,1620 @@
         }
       } else { c.x = ox; c.y = oy; }
     }
-    return { cost: best, positions: bestPos };
+    return { cost: best, positions: bestPos, movable: movable.length };
   }
 
-  // ---------------------------------------------------------------- 嘉立创层压结构库
-  // 数据与 extension/data/stackups.json 保持一致（dev/check-stackups.js 会校验）
-  // 命名规则：JLC + 层数(2位) + 板厚(1.6mm 记 16) + 1H - PP型号
-  var MM2MIL = 39.3700787;
-  var JLC_STACKUPS = [
-    {
-      id: "JLC04161H-7628", kind: "通用", copperLayers: 4,
-      finishedThicknessMm: 1.59, tolerance: "±10%", dk: 4.5,
-      layers: [
-        { name: "L1", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 },
-        { name: "PP", kind: "pp", label: "PP 7628 RC49%", mm: 0.2104 },
-        { name: "L2", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
-        { name: "CORE", kind: "core", label: "芯板 1.1mm H/HOZ 含铜", mm: 1.065 },
-        { name: "L3", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
-        { name: "PP", kind: "pp", label: "PP 7628 RC49%", mm: 0.2104 },
-        { name: "L4", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 }
-      ]
+  // ---------------------------------------------------------------- 嘉立创层压库
+  // 数据源 extension/data/stackups.json，由 dev/sync-stackups.js 生成，勿手改
+  /* <<STACKUPS>> */
+  var JLC_LIB = {
+    "dkTable": {
+      "PP7628": 4.4,
+      "PP3313": 4.1,
+      "PP1080": 3.91,
+      "PP2116": 4.16,
+      "CORE": 4.6,
+      "SOLDER_MASK": 3.8
     },
-    {
-      id: "JLC04161H-3313", kind: "通用", copperLayers: 4,
-      finishedThicknessMm: 1.56, tolerance: "±10%", dk: 4.3,
-      layers: [
-        { name: "L1", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 },
-        { name: "PP", kind: "pp", label: "PP 3313 RC57%", mm: 0.0994 },
-        { name: "L2", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
-        { name: "CORE", kind: "core", label: "芯板 1.3mm H/HOZ 含铜", mm: 1.265 },
-        { name: "L3", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
-        { name: "PP", kind: "pp", label: "PP 3313 RC57%", mm: 0.0994 },
-        { name: "L4", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 }
-      ]
+    "copper": {
+      "outer1ozMm": 0.035,
+      "inner05ozMm": 0.0152
     },
-    {
-      id: "JLC04161H-1080", kind: "通用", copperLayers: 4,
-      finishedThicknessMm: 1.52, tolerance: "±10%", dk: 4.2,
-      layers: [
-        { name: "L1", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 },
-        { name: "PP", kind: "pp", label: "PP 1080 RC67%", mm: 0.0838 },
-        { name: "L2", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
-        { name: "CORE", kind: "core", label: "芯板 1.3mm H/HOZ 含铜", mm: 1.265 },
-        { name: "L3", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
-        { name: "PP", kind: "pp", label: "PP 1080 RC67%", mm: 0.0838 },
-        { name: "L4", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 }
-      ]
-    }
-  ];
+    "stackups": [
+      {
+        "id": "JLC02161H",
+        "group": "双层 1.6mm",
+        "note": "双面板只有一层介质，参考面是底层；嘉立创对双面不做阻抗管控，按 1.6mm 芯板推算",
+        "copperLayers": 2,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.53mm（FR4 含铜）",
+            "mm": 1.53,
+            "dk": 4.6
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "最通用的四层结构，表层介质 0.2104mm，50Ω 单端约 13.7mil（0.35mm）",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5862,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC49%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC49%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628A",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "7628 + 1080 组合，表层介质更薄，线宽更窄",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5542,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.9mm H/HOZ 含铜",
+            "mm": 0.865,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628B",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "两层 7628 + 2116 叠压，介质偏厚，耐压与低损耗兼顾",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6052,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ 不含铜",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628C",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "薄芯板 0.15mm，两侧各三层 7628",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5432,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.15mm H/HOZ 不含铜",
+            "mm": 0.15,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628E",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "0.6mm 芯板 + 双 7628",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5572,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628F",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "0.25mm 薄芯板 + 三层 7628，介质厚、线宽偏宽",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6432,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.25mm H/HOZ 不含铜",
+            "mm": 0.25,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628G",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "0.5mm 芯板 + 三层 7628，总厚 1.63mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6252,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.5mm H/HOZ 不含铜",
+            "mm": 0.5,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-3313",
+        "group": "四层 1.6mm · 3313 系",
+        "note": "表层介质 0.0994mm，50Ω 线宽约 5.8mil，密集布线友好",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5642,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.3mm H/HOZ 含铜",
+            "mm": 1.265,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-3313A",
+        "group": "四层 1.6mm · 3313 系",
+        "note": "双层 3313 叠压，表层介质 0.107mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5782,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-1080",
+        "group": "四层 1.6mm · 1080 系",
+        "note": "表层介质最薄 0.0764mm，50Ω 线宽约 4.6mil，USB/差分首选",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5182,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.3mm H/HOZ 含铜",
+            "mm": 1.265,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-1080A",
+        "group": "四层 1.6mm · 1080 系",
+        "note": "0.084 + 0.0764 双层 1080，表层介质 0.084mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.4862,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "表层介质 0.1164mm，线宽介于 7628 与 3313 之间",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5982,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.3mm H/HOZ 含铜",
+            "mm": 1.265,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116A",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "2116 + 7628 组合，0.6mm 芯板",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6172,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116B",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "2116 + 7628，0.9mm 芯板",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6342,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.9mm H/HOZ 含铜",
+            "mm": 0.865,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116C",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "2116 + 1080，表层介质 0.124mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5662,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313",
+        "group": "六层 1.6mm",
+        "note": "六层对称结构，L2/L5 为地平面，表层介质 0.0994mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5384,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1088,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-7628",
+        "group": "六层 1.6mm",
+        "note": "0.4mm 薄芯板，L2/L5 地平面",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5544,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ 不含铜",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2028,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ 不含铜",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-7628D",
+        "group": "六层 1.6mm",
+        "note": "0.2mm 超薄芯板 + 双层 7628",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5904,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.2mm H/HOZ 不含铜",
+            "mm": 0.2,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2028,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.2mm H/HOZ 不含铜",
+            "mm": 0.2,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-1080",
+        "group": "六层 1.6mm",
+        "note": "表层 1080 最薄，L2/L5 地平面，高速信号首选",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.594,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-1080A",
+        "group": "六层 1.6mm",
+        "note": "0.6mm 芯板 + 3313 中隔层",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.583,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      }
+    ]
+  };
+  /* <</STACKUPS>> */
 
-  /** 找 L1 之后的第一层介质（PP），即外层微带的参考厚度 */
-  function outerDielectricMil(st) {
-    for (var i = 0; i < st.layers.length; i++) {
-      if (st.layers[i].kind === "pp") return st.layers[i].mm * MM2MIL;
+  /** 一条层压结构 → 外层微带上下文 */
+  function stackContext(rec) {
+    var layers = (rec && rec.layers) || [];
+    var totalMm = 0, seenCopper = 0, hMm = 0, dkW = 0;
+    for (var i = 0; i < layers.length; i++) {
+      var L = layers[i];
+      totalMm += Number(L.mm) || 0;
+      if (L.kind === "copper") { seenCopper++; continue; }
+      if (seenCopper === 1) {
+        var mm = Number(L.mm) || 0;
+        hMm += mm;
+        dkW += mm * (Number(L.dk) || JLC_LIB.dkTable.CORE || 4.6);
+      }
     }
-    return null;
-  }
-
-  /** 解析嘉立创层压代号：JLC04161H-7628 → 4 层 / 1.6mm / PP 7628 */
-  function parseJlcName(name) {
-    var m = /^JLC(\d{2})(\d{2})(\d)?H-?(.*)$/.exec(String(name || ""));
-    if (!m) return null;
     return {
-      copperLayers: parseInt(m[1], 10),
-      boardThicknessMm: parseInt(m[2], 10) / 10,
-      outerOz: m[3] ? parseInt(m[3], 10) : 1,
-      pp: m[4] || ""
+      id: rec && rec.id,
+      group: rec && rec.group,
+      note: rec && rec.note,
+      copperLayers: (rec && rec.copperLayers) || 2,
+      totalMil: totalMm * MM2MIL,
+      hMil: hMm * MM2MIL,
+      er: hMm > 0 ? dkW / hMm : (JLC_LIB.dkTable.CORE || 4.6),
+      layers: layers
     };
-  }
-
-  /** 面板当前使用的叠层参数：{copperLayers,total,h,er,source,label} */
-  var activeStack = null;
-
-  function useBoardStack() {
-    if (!ctx.boardStack) return;
-    activeStack = {
-      copperLayers: ctx.boardStack.copperLayers,
-      total: ctx.boardStack.total,
-      h: ctx.boardStack.h,
-      er: ctx.boardStack.er,
-      source: "board"
-    };
-    hide($("stackTable"));
-    renderStackNumbers();
-  }
-
-  function usePresetStack(id) {
-    var st = null;
-    for (var i = 0; i < JLC_STACKUPS.length; i++) if (JLC_STACKUPS[i].id === id) st = JLC_STACKUPS[i];
-    if (!st) { useBoardStack(); return; }
-    var hMil = outerDielectricMil(st);
-    activeStack = {
-      copperLayers: st.copperLayers,
-      total: st.finishedThicknessMm * MM2MIL,
-      h: hMil == null ? 8 : hMil,
-      er: st.dk,
-      source: "preset",
-      label: st.id
-    };
-    renderStackNumbers();
-    renderStackTable(st);
-  }
-
-  function renderStackNumbers() {
-    if (!activeStack) return;
-    $("stLayers").textContent = activeStack.copperLayers + " 层";
-    $("stThick").textContent = num(activeStack.total, 1) + " mil";
-    $("stH").textContent = num(activeStack.h, 1) + " mil";
-    $("stEr").textContent = num(activeStack.er, 2);
-  }
-
-  function renderStackTable(st) {
-    var body = $("stackBody");
-    body.innerHTML = "";
-    for (var i = 0; i < st.layers.length; i++) {
-      var L = st.layers[i];
-      var tr = document.createElement("tr");
-      tr.innerHTML =
-        '<td>' + L.name + '</td>' +
-        '<td>' + L.label + '</td>' +
-        '<td class="num">' + L.mm.toFixed(4) + '</td>' +
-        '<td class="num">' + (L.mm * MM2MIL).toFixed(1) + '</td>';
-      if (L.kind === "pp" || L.kind === "core") tr.style.background = "#fbfbfc";
-      body.appendChild(tr);
-    }
-    show($("stackTable"));
-    showNote($("stackNote"),
-      st.id + " · " + st.kind + " · 成品板厚 " + st.finishedThicknessMm + "mm" + st.tolerance +
-      " · 外层参考介质 " + num(activeStack.h, 1) + " mil · Er " + num(st.dk, 2) +
-      "（Er 为工程近似，精确值请以嘉立创阻抗神器为准）");
   }
 
   function fillStackupOptions() {
     var sel = $("stackupPick");
-    for (var i = 0; i < JLC_STACKUPS.length; i++) {
-      var o = document.createElement("option");
-      o.value = JLC_STACKUPS[i].id;
-      o.textContent = JLC_STACKUPS[i].id + "（" + JLC_STACKUPS[i].kind + "）";
-      sel.appendChild(o);
+    var groups = {}, order = [];
+    for (var i = 0; i < JLC_LIB.stackups.length; i++) {
+      var s = JLC_LIB.stackups[i];
+      if (!groups[s.group]) { groups[s.group] = []; order.push(s.group); }
+      groups[s.group].push(s);
+    }
+    for (var g = 0; g < order.length; g++) {
+      var og = document.createElement("optgroup");
+      og.label = order[g];
+      var items = groups[order[g]];
+      for (var k = 0; k < items.length; k++) {
+        var o = document.createElement("option");
+        o.value = items[k].id;
+        o.textContent = items[k].id;
+        og.appendChild(o);
+      }
+      sel.appendChild(og);
     }
   }
 
-  // ---------------------------------------------------------------- 编辑器读写
-  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null, boardStack: null };
+  function findRec(id) {
+    for (var i = 0; i < JLC_LIB.stackups.length; i++) if (JLC_LIB.stackups[i].id === id) return JLC_LIB.stackups[i];
+    return null;
+  }
+
+  // ---------------------------------------------------------------- 状态
+  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null };
+  var activeStack = null;
+  var pendingMoves = null;
+
+  function edaReady() {
+    return typeof eda !== "undefined" && eda && eda.dmt_Project;
+  }
+
+  // ---------------------------------------------------------------- 编辑器读取
+  function polygonPoints(src) {
+    var pts = [];
+    if (!src || !src.length) return pts;
+    if (typeof src[0] === "number" && typeof src[1] === "number") pts.push([src[0], src[1]]);
+    for (var i = 3; i + 1 < src.length; i += 2) {
+      if (typeof src[i] === "number" && typeof src[i + 1] === "number") pts.push([src[i], src[i + 1]]);
+    }
+    return pts;
+  }
 
   async function loadBoard() {
     var p = await eda.dmt_Project.getCurrentProjectInfo();
@@ -598,23 +2158,32 @@
     return board;
   }
 
-  async function readStackup() {
-    var out = { copperLayers: 2, total: 63, h: 31.5, er: 4.4 };
+  async function readBoardStack() {
+    var out = { id: "board", group: "当前板实际叠层", copperLayers: 2, totalMil: 63, hMil: 31.5, er: 4.4, layers: [] };
     try {
       var st = await eda.pcb_Layer.getStackup();
       if (!st || !st.layers) return out;
-      var copper = 0, diel = [];
+      var copper = 0, seenCopper = 0, h = 0, dkW = 0;
+      out.totalMil = Number(st.totalThickness) || out.totalMil;
       for (var i = 0; i < st.layers.length; i++) {
-        if (st.layers[i].kind === "copper") copper++;
-        if (st.layers[i].kind === "dielectric") diel.push(st.layers[i]);
+        var L = st.layers[i];
+        var th = Number(L.thickness) || 0;
+        out.layers.push({
+          name: L.layerName,
+          kind: L.kind === "copper" ? "copper" : L.kind === "dielectric" ? "core" : "other",
+          label: (L.material ? L.material + " · " : "") + (L.layerType || ""),
+          mm: th / MM2MIL,
+          dk: L.permittivity || null
+        });
+        if (L.kind === "copper") { copper++; seenCopper++; continue; }
+        if (L.kind === "dielectric" && seenCopper === 1) {
+          h += th;
+          dkW += th * (Number(L.permittivity) || 4.4);
+        }
       }
       out.copperLayers = copper || 2;
-      out.total = st.totalThickness || out.total;
-      if (diel.length) {
-        out.h = diel[0].thickness || out.h;
-        if (diel[0].permittivity > 1) out.er = diel[0].permittivity;
-      }
-      if (/mm/i.test(st.unit || "")) { out.h *= 39.3701; out.total *= 39.3701; }
+      if (h > 0) { out.hMil = h; out.er = dkW / h; }
+      if (st.unit && /mm/i.test(st.unit)) { out.totalMil *= MM2MIL; out.hMil *= MM2MIL; }
     } catch (e) {}
     return out;
   }
@@ -627,14 +2196,40 @@
       var id = c.getState_PrimitiveId();
       var des = c.getState_Designator();
       if (!des) continue;
-      list.push({ id: id, des: des, x: c.getState_X(), y: c.getState_Y(), hw: 60, hh: 60 });
-      var pins = await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id);
-      for (var k = 0; k < (pins || []).length; k++) {
+
+      var locked = false;
+      try { locked = !!c.getState_PrimitiveLock(); } catch (e0) {}
+
+      var pins = [];
+      try { pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id)) || []; } catch (e1) {}
+
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (var k = 0; k < pins.length; k++) {
+        var px = pins[k].getState_X(), py = pins[k].getState_Y();
+        var shape = pins[k].getState_Pad ? pins[k].getState_Pad() : null;
+        var rot = pins[k].getState_Rotation ? pins[k].getState_Rotation() : 0;
+        var pw = 0, ph = 0;
+        if (shape && shape.length >= 3) { pw = Number(shape[1]) || 0; ph = Number(shape[2]) || 0; }
+        var rad = (Number(rot) || 0) * Math.PI / 180;
+        var hw = (pw * Math.abs(Math.cos(rad)) + ph * Math.abs(Math.sin(rad))) / 2;
+        var hh = (pw * Math.abs(Math.sin(rad)) + ph * Math.abs(Math.cos(rad))) / 2;
+        if (px - hw < minX) minX = px - hw;
+        if (px + hw > maxX) maxX = px + hw;
+        if (py - hh < minY) minY = py - hh;
+        if (py + hh > maxY) maxY = py + hh;
+
         var net = pins[k].getState_Net && pins[k].getState_Net();
         if (!net) continue;
         if (!netMap[net]) netMap[net] = { net: net, pins: [] };
         if (netMap[net].pins.indexOf(id) < 0) netMap[net].pins.push(id);
       }
+
+      list.push({
+        id: id, des: des, x: c.getState_X(), y: c.getState_Y(),
+        hw: isFinite(minX) ? Math.max((maxX - minX) / 2, 12) : 25,
+        hh: isFinite(minY) ? Math.max((maxY - minY) / 2, 12) : 25,
+        locked: locked
+      });
     }
     return { list: list, nets: Object.keys(netMap).map(function (n) { return netMap[n]; }) };
   }
@@ -645,16 +2240,149 @@
       var xs = [], ys = [];
       for (var i = 0; i < (lines || []).length; i++) {
         if (Number(lines[i].getState_Layer()) !== 11) continue;
-        xs.push(lines[i].getState_StartX(), lines[i].getState_EndX());
-        ys.push(lines[i].getState_StartY(), lines[i].getState_EndY());
+        var poly = lines[i].getState_Polygon();
+        var src = poly && poly.getSource ? poly.getSource() : null;
+        var pts = polygonPoints(src);
+        for (var k = 0; k < pts.length; k++) { xs.push(pts[k][0]); ys.push(pts[k][1]); }
       }
       if (!xs.length) return null;
-      return { x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs), y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys) };
+      return {
+        x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs),
+        y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys),
+        margin: 15
+      };
     } catch (e) { return null; }
+  }
+
+  // ---------------------------------------------------------------- 渲染：叠层
+  function renderStack() {
+    if (!activeStack) return;
+    $("stLayers").textContent = activeStack.copperLayers + " 层";
+    $("stThick").textContent = num(activeStack.totalMil, 1) + " mil";
+    $("stH").textContent = num(activeStack.hMil, 1) + " mil";
+    $("stEr").textContent = num(activeStack.er, 2);
+    $("stackSource").textContent = activeStack.source === "preset" ? activeStack.id : "实时读取";
+
+    var body = $("stackBody");
+    body.innerHTML = "";
+    var layers = activeStack.layers || [];
+    if (!layers.length) {
+      hide($("stackTableWrap"));
+      return;
+    }
+    for (var i = 0; i < layers.length; i++) {
+      var L = layers[i];
+      var tr = document.createElement("tr");
+      tr.className = L.kind === "copper" ? "copper" : "diel";
+      var mm = Number(L.mm) || 0;
+      tr.innerHTML =
+        "<td>" + (L.name || "") + "</td>" +
+        "<td>" + (L.label || "") + "</td>" +
+        '<td class="num">' + mm.toFixed(4) + "</td>" +
+        '<td class="num">' + (mm * MM2MIL).toFixed(1) + "</td>" +
+        '<td class="num">' + (L.dk ? Number(L.dk).toFixed(2) : "—") + "</td>";
+      body.appendChild(tr);
+    }
+    show($("stackTableWrap"));
+
+    if (activeStack.source === "preset") {
+      var rec = findRec(activeStack.id);
+      showNote($("stackNote"),
+        activeStack.id + " · 成品板厚 " + num(rec ? rec.finishedMm : activeStack.totalMil / MM2MIL, 2) + "mm" +
+        (rec ? rec.tolerance : "") + " · " + (rec && rec.note ? rec.note : ""));
+    } else {
+      showNote($("stackNote"), "数据来自当前 PCB 的物理叠层（pcb_Layer.getStackup）。Er 取紧邻 L1 的介质。");
+    }
+  }
+
+  function usePresetStack(id) {
+    var rec = findRec(id);
+    if (!rec) { useBoardStack(); return; }
+    var c = stackContext(rec);
+    activeStack = {
+      id: rec.id, copperLayers: c.copperLayers, totalMil: c.totalMil, hMil: c.hMil,
+      er: c.er, layers: c.layers, source: "preset", note: rec.note
+    };
+    renderStack();
+    calcImp(true);
+  }
+
+  function useBoardStack() {
+    if (!ctx.boardStack) return;
+    var b = ctx.boardStack;
+    activeStack = {
+      id: "board", copperLayers: b.copperLayers, totalMil: b.totalMil, hMil: b.hMil,
+      er: b.er, layers: b.layers, source: "board"
+    };
+    renderStack();
+    calcImp(true);
+  }
+
+  // ---------------------------------------------------------------- 阻抗计算
+  function calcImp(silent) {
+    if (!activeStack) { if (!silent) fail("请先刷新板况"); return; }
+    var z = Number($("targetZ0").value);
+    var zd = Number($("targetDiff").value);
+    var gap = Number($("gapMil").value);
+    if (!isFinite(z) || z <= 0) { fail("单端目标阻抗无效"); return; }
+
+    var w = widthForZ0(activeStack.er, activeStack.hMil, 1.4, z);
+    var own = microstripZ0(activeStack.er, activeStack.hMil, w, 1.4);
+
+    var rows = [{
+      label: "单端 " + num(z) + " Ω",
+      w: w, z: own,
+      err: Math.abs(own - z) / z * 100
+    }];
+
+    if (isFinite(zd) && zd > 0 && isFinite(gap) && gap > 0) {
+      var wd = widthForDiffZ0(activeStack.er, activeStack.hMil, gap, 1.4, zd);
+      var ownD = diffZ0(activeStack.er, activeStack.hMil, wd, gap, 1.4);
+      rows.push({
+        label: "差分 " + num(zd) + " Ω / " + num(gap) + " mil",
+        w: wd, z: ownD,
+        err: Math.abs(ownD - zd) / zd * 100
+      });
+    }
+
+    var body = $("calcBody");
+    body.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td>" + r.label + "</td>" +
+        '<td class="num">' + num(r.w, 1) + "</td>" +
+        '<td class="num">' + num(r.w / MM2MIL, 3) + "</td>" +
+        '<td class="num">' + num(r.z, 1) + " Ω</td>";
+      body.appendChild(tr);
+    });
+    show($("calcResult"));
+
+    var maxW = Math.max.apply(null, rows.map(function (r) { return r.w; }));
+    var minW = Math.min.apply(null, rows.map(function (r) { return r.w; }));
+    var tip;
+    if (maxW > 60) {
+      tip = "最宽 " + num(maxW, 1) + " mil — 介质太厚，密集板上布不下。换更薄的 PP 结构（如 JLC04161H-1080）能把线宽压到 5mil 以内。";
+      showNote($("calcNote"), tip);
+    } else if (minW < 3.5) {
+      tip = "最窄 " + num(minW, 1) + " mil — 已接近嘉立创 3.5mil 工艺下限，注意蚀刻公差。";
+      showNote($("calcNote"), tip);
+    } else {
+      showNote($("calcNote"),
+        "线宽 " + num(minW, 1) + "~" + num(maxW, 1) + " mil 在常规工艺内。外层走线下方参考面必须完整铺地，不要跨分割。",
+        "ok");
+    }
+    if (!silent) done("阻抗计算完成");
   }
 
   // ---------------------------------------------------------------- 概览
   async function refresh() {
+    if (!edaReady()) {
+      fail("未连接到 EDA");
+      showNote($("stateNote"), "请在嘉立创 EDA 里通过菜单「AI 布局助手 → 打开面板」打开本面板。", "err");
+      $("projectName").textContent = "独立打开（无 EDA 上下文）";
+      return;
+    }
     busy("读取板况…");
     hide($("stateNote"));
     try {
@@ -663,96 +2391,62 @@
       $("pcbName").textContent = board.pcb.name;
 
       await eda.dmt_EditorControl.openDocument(ctx.pcbUuid);
-      await wait(2200);
+      await wait(1800);
 
-      ctx.boardStack = await readStackup();
+      ctx.boardStack = await readBoardStack();
       var picked = $("stackupPick").value;
       if (picked && picked !== "__board__") usePresetStack(picked);
       else useBoardStack();
 
       var r = await readComponents();
       ctx.comps = r.list; ctx.nets = r.nets;
-      $("compCount").textContent = String(ctx.comps.length);
+      var locked = ctx.comps.filter(function (c) { return c.locked; }).length;
+      $("compCount").textContent = ctx.comps.length + " 个" + (locked ? "（锁定 " + locked + "）" : "");
       $("netCount").textContent = String(ctx.nets.length);
 
       ctx.bbox = await readBBox();
       if (ctx.bbox) {
         $("boardSize").textContent = num(ctx.bbox.x1 - ctx.bbox.x0) + " × " + num(ctx.bbox.y1 - ctx.bbox.y0) + " mil";
       } else {
-        $("boardSize").textContent = "未定义板框";
-        showNote($("stateNote"), "未检测到板框（图层 11）。优化时不会施加出框约束。");
+        $("boardSize").textContent = "未定义";
+        showNote($("stateNote"), "未检测到板框（图层 11）。布局优化时不会施加出框约束，请先画板框。");
       }
 
-      var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
-      $("optCost").textContent = "当前代价 " + num(before.total);
+      $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
       $("btnApply").disabled = true;
       hide($("optResult"));
 
       done("板况已刷新：" + ctx.comps.length + " 元件 / " + ctx.nets.length + " 网络");
     } catch (e) {
-      fail("读取失败：" + String(e && e.message || e));
-      showNote($("stateNote"), String(e && e.message || e), "err");
+      fail("读取失败：" + String((e && e.message) || e));
+      showNote($("stateNote"), String((e && e.message) || e), "err");
     }
-  }
-
-  // ---------------------------------------------------------------- 阻抗计算
-  function calcImp() {
-    if (!activeStack) { fail("请先刷新板况"); return; }
-    var target = Number($("targetZ0").value);
-    if (!isFinite(target) || target <= 0) { fail("目标阻抗无效"); return; }
-
-    var w = widthForZ0(activeStack.er, activeStack.h, 1.4, target);
-    var achieved = microstripZ0(activeStack.er, activeStack.h, w, 1.4);
-    var errPct = Math.abs(achieved - target) / target * 100;
-
-    var body = $("calcBody");
-    body.innerHTML = "";
-    var tr = document.createElement("tr");
-    tr.innerHTML = '<td>' + num(target) + ' Ω</td><td class="num">' + num(w, 1) + ' mil</td><td class="num">' +
-      num(achieved, 2) + '</td><td class="num">' + num(errPct, 2) + '%</td>';
-    body.appendChild(tr);
-    show($("calcResult"));
-
-    if (w > 60) {
-      showNote($("calcNote"),
-        "线宽 " + num(w, 1) + " mil 偏宽，密集板上难以布线。当前 " + activeStack.copperLayers +
-        " 层、介质 " + num(activeStack.h, 1) + " mil" +
-        (activeStack.source === "preset" ? "（" + activeStack.label + "）" : "") +
-        " 的叠层做不了该阻抗，建议改用 PP 更薄的四层结构（如 JLC04161H-1080）把参考面拉近。");
-    } else if (w < 4) {
-      showNote($("calcNote"), "线宽 " + num(w, 1) + " mil 偏窄，注意蚀刻公差与载流能力。");
-    } else {
-      showNote($("calcNote"), "线宽 " + num(w, 1) + " mil 在常规工艺范围内可布线。", "ok");
-    }
-    done("阻抗计算完成");
   }
 
   // ---------------------------------------------------------------- 布局优化
-  var pendingMoves = null;
-
   function previewOptimize() {
     if (!ctx.comps.length) { fail("没有元件，请先刷新板况"); return; }
     var iters = Number($("iterations").value) || 4000;
-    busy("正在计算布局（" + iters + " 次迭代）…");
+    var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
+    if (!movable) { fail("所有元件都已锁定"); return; }
+    busy("计算中（" + iters + " 次迭代）…");
 
     setTimeout(function () {
       try {
         var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
         var res = anneal({ comps: ctx.comps, nets: ctx.nets, bbox: ctx.bbox, iterations: iters, seed: 42 });
-        var after = costOf(
-          ctx.comps.map(function (c) {
-            var p = null;
-            for (var i = 0; i < res.positions.length; i++) if (res.positions[i].id === c.id) p = res.positions[i];
-            return p ? { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh } : c;
-          }),
-          ctx.nets, ctx.bbox
-        );
+        var afterComps = ctx.comps.map(function (c) {
+          var p = null;
+          for (var i = 0; i < res.positions.length; i++) if (res.positions[i].id === c.id) p = res.positions[i];
+          return p ? { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, locked: c.locked } : c;
+        });
+        var after = costOf(afterComps, ctx.nets, ctx.bbox);
 
         var moves = [];
         for (var i = 0; i < res.positions.length; i++) {
           var pos = res.positions[i], cur = null;
           for (var j = 0; j < ctx.comps.length; j++) if (ctx.comps[j].id === pos.id) cur = ctx.comps[j];
-          if (!cur) continue;
+          if (!cur || cur.locked) continue;
           if (Math.abs(cur.x - pos.x) < 0.5 && Math.abs(cur.y - pos.y) < 0.5) continue;
           moves.push({ id: pos.id, des: cur.des, x: pos.x, y: pos.y });
         }
@@ -760,16 +2454,15 @@
 
         var body = $("optBody");
         body.innerHTML = "";
-        var rows = [
+        [
           ["综合代价", num(before.total), num(after.total)],
           ["总线长 (mil)", num(before.wl), num(after.wl)],
           ["重叠量", num(before.overlap), num(after.overlap)],
           ["出框量", num(before.out), num(after.out)],
-          ["待移动元件", "—", moves.length + " 个"]
-        ];
-        rows.forEach(function (r) {
+          ["待移动", "—", moves.length + " 个"]
+        ].forEach(function (r) {
           var tr = document.createElement("tr");
-          tr.innerHTML = '<td>' + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + '</td>';
+          tr.innerHTML = "<td>" + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + "</td>";
           body.appendChild(tr);
         });
         show($("optResult"));
@@ -785,10 +2478,10 @@
           showNote($("optNote"), "代价下降 " + num(pct, 1) + "%。应用后已有走线会失效，需重新布线。");
           $("btnApply").disabled = false;
         }
-        done("布局预览完成，代价下降 " + num(pct, 1) + "%");
+        done("预览完成，代价下降 " + num(pct, 1) + "%");
       } catch (e) {
-        fail("优化失败：" + String(e && e.message || e));
-        showNote($("optNote"), String(e && e.message || e), "err");
+        fail("优化失败：" + String((e && e.message) || e));
+        showNote($("optNote"), String((e && e.message) || e), "err");
         show($("optResult"));
       }
     }, 30);
@@ -797,21 +2490,19 @@
   async function applyLayout() {
     if (!pendingMoves || !pendingMoves.length) { fail("没有待应用的布局"); return; }
     $("btnApply").disabled = true;
-    busy("正在应用 " + pendingMoves.length + " 个元件位置…");
+    busy("应用 " + pendingMoves.length + " 个元件位置…");
 
     var groupId = null;
     try {
       var g = await eda.pcb_Document.beginCommandGroup("AI布局优化");
       groupId = g && g.groupId;
       for (var i = 0; i < pendingMoves.length; i++) {
-        var m = pendingMoves[i];
-        await eda.pcb_PrimitiveComponent.modify(m.id, { x: m.x, y: m.y });
+        await eda.pcb_PrimitiveComponent.modify(pendingMoves[i].id, { x: pendingMoves[i].x, y: pendingMoves[i].y });
       }
       if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
       groupId = null;
       await eda.pcb_Document.save();
 
-      // 重新读取，保证界面与实际一致
       var r = await readComponents();
       ctx.comps = r.list; ctx.nets = r.nets;
       $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
@@ -819,11 +2510,10 @@
       pendingMoves = null;
       hide($("optResult"));
 
-      done("已应用 " + appliedCount + " 个元件位置，可 Ctrl+Z 撤销");
-      setStatus("布局已更新，可 Ctrl+Z 整组撤销。请重新布线后再跑 DRC。", "ok");
+      setStatus("已应用 " + appliedCount + " 个位置，可 Ctrl+Z 整组撤销。请重新布线后再跑 DRC。", "ok");
     } catch (e) {
       if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
-      fail("应用失败已回滚：" + String(e && e.message || e));
+      fail("应用失败已回滚：" + String((e && e.message) || e));
       $("btnApply").disabled = false;
     }
   }
@@ -832,14 +2522,35 @@
   async function runDrc() {
     busy("正在跑 DRC…");
     try {
-      var v = await eda.pcb_Drc.check(true, false, true);
-      var txt = JSON.stringify(v || []);
-      var matches = txt.match(/"errorType":"([^"]+)"/g) || [];
-      var counts = {};
-      for (var i = 0; i < matches.length; i++) {
-        var k = matches[i].replace(/"errorType":"|"/g, "");
-        counts[k] = (counts[k] || 0) + 1;
+      var res;
+      if (eda.pcb_Drc.checkDetailed) {
+        var raw = await eda.pcb_Drc.checkDetailed({ includeGroups: true });
+        res = {
+          state: (raw && raw.state) || "unknown",
+          total: Number(raw && raw.totalCount) || 0,
+          failedRules: Number(raw && raw.failedItems) || 0,
+          groups: (raw && raw.groups) || [],
+          violations: (raw && raw.violations) || []
+        };
+      } else {
+        var v = await eda.pcb_Drc.check(true, false, true);
+        var arr = Array.isArray(v) ? v : [];
+        res = { state: arr.length ? "failed" : "passed", total: arr.length, failedRules: 0, groups: [], violations: arr };
       }
+
+      var counts = {};
+      if (res.groups.length) {
+        res.groups.forEach(function (g) {
+          var c = Number(g.count) || 0;
+          if (c > 0) counts[g.name || "未分类"] = c;
+        });
+      } else {
+        res.violations.forEach(function (v) {
+          var k = (v && (v.ruleName || v.errorType)) || (typeof v === "string" ? v : "未分类");
+          counts[k] = (counts[k] || 0) + 1;
+        });
+      }
+
       var body = $("drcBody");
       body.innerHTML = "";
       var keys = Object.keys(counts);
@@ -851,22 +2562,25 @@
       } else {
         keys.forEach(function (k) {
           var tr = document.createElement("tr");
-          tr.innerHTML = '<td>' + k + '</td><td class="num">' + counts[k] + '</td>';
+          tr.innerHTML = "<td>" + k + '</td><td class="num">' + counts[k] + "</td>";
           body.appendChild(tr);
         });
-        showNote($("drcNote"), "共 " + matches.length + " 条违规，按类型归类见上表。");
+        if (res.failedRules > 0) showNote($("drcNote"), "有 " + res.failedRules + " 条规则检查失败，结果可能不完整。");
+        else showNote($("drcNote"), "共 " + res.total + " 条违规，按类型归类见上表。");
       }
       show($("drcResult"));
       $("drcStamp").textContent = new Date().toLocaleTimeString();
-      done("DRC 完成：" + (matches.length ? matches.length + " 条违规" : "无违规"));
+      $("drcState").textContent = res.state;
+      done("DRC 完成：" + (res.total ? res.total + " 条违规" : "无违规"));
     } catch (e) {
-      fail("DRC 执行失败：" + String(e && e.message || e));
+      fail("DRC 执行失败：" + String((e && e.message) || e));
       $("drcStamp").textContent = "";
     }
   }
 
   // ---------------------------------------------------------------- 绑定
   fillStackupOptions();
+
   $("stackupPick").addEventListener("change", function () {
     var v = $("stackupPick").value;
     if (v === "__board__") { useBoardStack(); done("已切回当前板实际叠层"); }
@@ -874,57 +2588,13 @@
   });
 
   $("btnRefresh").addEventListener("click", refresh);
-  $("btnCalc").addEventListener("click", calcImp);
+  $("btnCalc").addEventListener("click", function () { calcImp(false); });
   $("btnPreview").addEventListener("click", previewOptimize);
   $("btnApply").addEventListener("click", applyLayout);
   $("btnDrc").addEventListener("click", runDrc);
 
-  // 首次进入自动读一次
   setStatus("就绪");
   refresh();
-})();
-</script>
-
-<script>
-/* 预览自检：依次操作，结果写进标题 */
-(function () {
-  function txt(id) { var e = document.getElementById(id); return e ? e.textContent.replace(/\s+/g, " ").trim() : "MISSING"; }
-  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-
-  setTimeout(async function () {
-    var out = [];
-    out.push("A[board]=" + txt("boardSize") + " " + txt("compCount") + "/" + txt("netCount"));
-    out.push("A[stack]=" + txt("stLayers") + "," + txt("stH") + ",Er" + txt("stEr"));
-
-    // 切到 JLC04161H-1080
-    var sel = document.getElementById("stackupPick");
-    out.push("B[options]=" + sel.options.length);
-    sel.value = "JLC04161H-1080";
-    sel.dispatchEvent(new Event("change"));
-    await sleep(300);
-    out.push("B[stack]=" + txt("stLayers") + "," + txt("stThick") + "," + txt("stH") + ",Er" + txt("stEr"));
-    out.push("B[table]=" + txt("stackBody"));
-    out.push("B[note]=" + txt("stackNote"));
-
-    // 阻抗
-    document.getElementById("btnCalc").click();
-    await sleep(250);
-    out.push("C[calc]=" + txt("calcBody"));
-    out.push("C[note]=" + txt("calcNote"));
-
-    // 优化预览
-    document.getElementById("btnPreview").click();
-    await sleep(2600);
-    out.push("D[opt]=" + txt("optBody"));
-    out.push("D[apply]=" + document.getElementById("btnApply").disabled);
-
-    // DRC
-    document.getElementById("btnDrc").click();
-    await sleep(1200);
-    out.push("E[drc]=" + txt("drcBody"));
-
-    document.title = "PROBE::" + out.join(" || ");
-  }, 3200);
 })();
 </script>
 </body>

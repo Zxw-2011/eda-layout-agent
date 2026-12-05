@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<title>面板自动验收</title>
+<style>
+  body { margin: 0; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #fff; }
+  iframe { width: 460px; height: 940px; border: 0; float: left; }
+  pre { margin: 0; padding: 8px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<iframe id="panel" src="./preview.html"></iframe>
+<pre id="probe">PROBE::pending</pre>
+<script>
+(function () {
+  "use strict";
+  var out = [];
+  var frame = document.getElementById("panel");
+
+  function log(k, v) { out.push(k + "=" + v); }
+
+  function click(el) { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+
+  function flush() {
+    document.getElementById("probe").textContent = "PROBE::" + out.join(" | ");
+  }
+
+  setTimeout(function () {
+    try {
+      var d = frame.contentDocument;
+      log("title", d.title);
+      log("project", d.getElementById("projectName").textContent.trim());
+      log("board", d.getElementById("boardSize").textContent.trim());
+      log("comps", d.getElementById("compCount").textContent.trim());
+      log("nets", d.getElementById("netCount").textContent.trim());
+      log("stackLayers", d.getElementById("stLayers").textContent.trim());
+      log("stackH", d.getElementById("stH").textContent.trim());
+      log("stackEr", d.getElementById("stEr").textContent.trim());
+      log("calcRows", d.querySelectorAll("#calcBody tr").length);
+      log("calcFirst", (d.querySelector("#calcBody tr") || { textContent: "none" }).textContent.replace(/\s+/g, " ").trim());
+      log("optCost", d.getElementById("optCost").textContent.trim());
+      log("status", d.getElementById("statusText").textContent.trim());
+      log("hdrBtnWidth", Math.round(d.querySelector("header button").getBoundingClientRect().width));
+      log("bodyScrollW", d.documentElement.scrollWidth);
+      var hb=d.querySelector("header button").getBoundingClientRect();
+      var hd=d.querySelector("header").getBoundingClientRect();
+      log("btnRect", Math.round(hb.left)+"-"+Math.round(hb.right));
+      log("hdrRect", Math.round(hd.left)+"-"+Math.round(hd.right));
+      log("innerW", frame.contentWindow.innerWidth);
+      log("bodyW", Math.round(d.body.getBoundingClientRect().width));
+      log("mainW", Math.round(d.querySelector("main").getBoundingClientRect().width));
+      log("scrollW2", d.body.scrollWidth);
+      flush();
+    } catch (e) {
+      log("ERR", String(e && e.message || e));
+      flush();
+    }
+
+    // 1) 切一个预设叠层
+    setTimeout(function () {
+      try {
+        var d = frame.contentDocument;
+        var sel = d.getElementById("stackupPick");
+        sel.value = "JLC04161H-1080";
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        setTimeout(function () {
+          log("presetLayers", d.getElementById("stLayers").textContent.trim());
+          log("presetH", d.getElementById("stH").textContent.trim());
+          log("presetEr", d.getElementById("stEr").textContent.trim());
+          log("presetRows", d.querySelectorAll("#stackBody tr").length);
+          log("presetCalc", (d.querySelector("#calcBody tr") || { textContent: "none" }).textContent.replace(/\s+/g, " ").trim());
+
+          // 2) 预览布局
+          d.getElementById("iterations").value = "1500";
+          click(d.getElementById("btnPreview"));
+          setTimeout(function () {
+            log("optRows", d.querySelectorAll("#optBody tr").length);
+            log("optNote", d.getElementById("optNote").textContent.trim().slice(0, 40));
+            log("applyDisabled", d.getElementById("btnApply").disabled);
+
+            // 3) DRC
+            click(d.getElementById("btnDrc"));
+            setTimeout(function () {
+              log("drcRows", d.querySelectorAll("#drcBody tr").length);
+              log("drcBody", (d.getElementById("drcBody").textContent || "").replace(/\s+/g, " ").trim());
+              log("drcState", d.getElementById("drcState").textContent.trim());
+              log("statusEnd", d.getElementById("statusText").textContent.trim());
+              flush();
+            }, 900);
+          }, 1500);
+        }, 400);
+      } catch (e) {
+        log("ERR2", String(e && e.message || e));
+        flush();
+      }
+    }, 1200);
+  }, 2600);
+})();
+</script>
+</body>
+</html>

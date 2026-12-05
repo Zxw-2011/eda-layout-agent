@@ -92,7 +92,7 @@
 git clone <your-repo-url> eda-layout-agent
 cd eda-layout-agent
 npm install          # 当前无外部依赖，此步仅校验
-npm test             # 运行 3 个测试案例（Mock 模式，无需 EDA 客户端）
+npm test             # 18 个用例（Mock 模式，无需 EDA 客户端）
 ```
 
 ### 两种运行模式
@@ -117,13 +117,14 @@ lceda-pro doc api --class-name PCB_Document --help
 
 ## 四、测试案例
 
-详见 [docs/验收表.md](docs/验收表.md)。三个可运行测试：
+详见 [docs/验收表.md](docs/验收表.md)。四组可运行测试，共 18 个用例：
 
 | 案例 | 命令 | 预期结果 |
 |---|---|---|
 | 1 规划器 | `npm test -- --test-name-pattern=planner` | 阻抗计算误差 < 5%，层序满足奇偶对称约束 |
 | 2 优化器 | `npm test -- --test-name-pattern=optimizer` | 优化后目标函数显著下降，且结果可复现（固定随机种子） |
 | 3 事务 | `npm test -- --test-name-pattern=transaction` | 注入失败后状态回滚到基线，无半成品 |
+| 4 扩展内部 | `npm test -- --test-name-pattern=扩展` | 21 个层压结构厚度自洽、板框解析正确、锁定元件不动 |
 
 ---
 
@@ -151,10 +152,11 @@ eda-layout-agent/
 │   ├── extension.json          # 扩展清单（uuid / entry / headerMenus）
 │   ├── js/index.js             # 入口：菜单注册 + 打开面板
 │   ├── iframe/index.html       # 交互面板（板况/阻抗/优化/DRC）
+│   ├── data/stackups.json      # 嘉立创官方层压结构库（21 个结构）
 │   ├── locales/
-│   ├── dev/                    # CLI harness + 离线预览页（不打包）
+│   ├── dev/                    # harness / mock / 同步与校验脚本（不打包）
 │   └── README.md               # 安装与 CLI 验证方法
-├── eda-layout-agent-0.4.0.eext # 可直接导入编辑器的扩展包
+├── eda-layout-agent-0.5.0.eext # 可直接导入编辑器的扩展包
 └── docs/
     ├── 立项解析.md        # 完整立项解析
     ├── 验收表.md          # 目标验收表
@@ -165,17 +167,21 @@ eda-layout-agent/
 
 ## 七、编辑器扩展（插件）
 
-除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.4.0.eext`，
+除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.5.0.eext`，
 把「板况 / 叠层阻抗 / 布局优化 / DRC 体检」做成一个可点的交互面板，挂到 PCB 环境顶部菜单。
 
 | 面板区块 | 作用 | 是否改数据 |
 | --- | --- | --- |
-| 当前板况 | 工程名、板框尺寸、元件数、网络数 | 只读 |
-| 叠层与阻抗 | 内置嘉立创标准层压结构库（JLC04161H-7628/3313/1080，沿用嘉立创代号），读真实叠层或选结构后反解目标阻抗线宽，给出工艺可行性结论 | 只读 |
-| 布局优化 | 总线长 + 重叠 + 出框 三项目标退火；先预览，确认后才应用 | 改坐标（可撤销） |
-| DRC 体检 | 违规按类型归类 | 只读 |
+| 当前板况 | 工程名、板框尺寸、元件数（含锁定数）、网络数 | 只读 |
+| 叠层与阻抗 | 内置 21 个嘉立创官方层压结构（2/4/6 层，`JLC04161H-7628` 这一套代号），按逐层压合厚度与官方 dk 反解单端/差分线宽，给出工艺可行性结论 | 只读 |
+| 布局优化 | 总线长 + 真实占位重叠 + 出框 三项目标退火，锁定元件不动；先预览，确认后才应用 | 改坐标（可撤销） |
+| DRC 体检 | `checkDetailed` 分组统计，只列 count>0 的类 | 只读 |
 
-不装扩展也能看界面：`extension/dev/preview.html` 注入了 mock 数据，用静态服务器打开即可点。
+层压库只有 `extension/data/stackups.json` 一个数据源，`node extension/dev/sync-stackups.js` 生成扩展内联副本并回写 md5，
+`--check` 模式可用于 CI 防漂移。
+
+不装扩展也能看界面：`node extension/dev/make-preview.js` 生成 `extension/dev/preview.html`（真实面板 + mock 数据），
+`extension/dev/autotest.html` 会自动点按钮并把读数写进 DOM，可无头验收。
 
 安装与验证方法见 [extension/README.md](extension/README.md)。
 

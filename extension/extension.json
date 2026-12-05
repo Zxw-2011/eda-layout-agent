@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "叠层感知的规划-布局联合优化：内置嘉立创标准层压结构库，面板里选结构算阻抗线宽、预览并应用退火布局、跑 DRC，全部可整组撤销",
-    "version": "0.4.0",
+    "description": "叠层感知的规划-布局联合优化：内置 21 种嘉立创官方层压结构，按真实介质厚度与 dk 算单端/差分线宽，退火布局（锁定元件不动），DRC 明细，全部可整组撤销",
+    "version": "0.5.0",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -68,9 +68,9 @@
         ]
     },
     "files": {
-        "/js/index.js": "41f173870452a60193e061a31902dd17",
-        "/iframe/index.html": "d8913ea7437f96680a0b3efbc669bdf8",
-        "/data/stackups.json": "49c488e9516aed1a928f5670304e38ef",
+        "/js/index.js": "6dace80e66459dbd4e755f3171707079",
+        "/iframe/index.html": "20eda66dc87705f5e28893c02f0286cc",
+        "/data/stackups.json": "83fe9b6911c1f87080463632883cd700",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"
     }
