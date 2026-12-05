@@ -92,6 +92,35 @@ python -c "import hashlib,json,os,zipfile; c=json.load(open('extension.json',enc
 
 > 找不到菜单时检查：①扩展是否已启用；②是否已开启外部交互权限；③当前是否在 PCB 环境（原理图环境也有菜单，但板况读取需要 PCB 文档）。
 
+## 安装后自检
+
+装完跑一条命令就知道成没成：
+
+```bash
+L="C:/Users/<user>/AppData/Local/Programs/lceda-pro/lceda-pro.exe"
+SID=$("$L" session list | python -c "import sys,json;print([x['sessionId'] for x in json.load(sys.stdin)['value'] if x.get('status')=='alive'][0])")
+
+# 1) 扩展是否注册成功（列表里应出现 4f3c8a2e... 这个 uuid）
+"$L" functions "$SID" | python -c "import sys,json;print([e['uuid'] for e in json.load(sys.stdin)['value']])"
+
+# 2) 面板能否打开（期望 opened=true、exists=true）
+"$L" invoke --session "$SID" --ext-uuid 4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51 \
+  --code-file extension/dev/verify-live.js
+```
+
+判读：
+
+| 现象 | 含义 |
+| --- | --- |
+| `invoke` 报 extension not found | 扩展没装上，或 uuid 不一致 |
+| `opened=false` | 装上了但没开「允许外部交互」 |
+| `opened=true` 但 `exists=false` | HTML 路径没打进去（检查包里是否有 `iframe/index.html`） |
+| `stack` 为空 | 当前没打开 PCB 文档 |
+
+## 一个已知限制
+
+`openIFrame` 的路径是相对**调用方扩展的包**解析的。所以不能用 `invoke --ext-uuid eda` 去开这个面板——实测会返回 `false` 或挂到超时。面板只能由已安装的本扩展打开。
+
 ## 本地预览面板（不用装扩展）
 
 `dev/preview.html` 注入了一套 mock `eda`（含真实工程 `Li555 Breathing LED` 的 18 个元件坐标与网络表），
