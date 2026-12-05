@@ -1,0 +1,83 @@
+{
+  "_readme": [
+    "嘉立创标准层压结构库。数据来源：嘉立创阻抗计算神器 / 层压结构页（tools.jlc.com）。",
+    "命名规则（嘉立创代号）：JLC + 层数(2位) + 板厚(1.6mm 记作 16) + 1H + '-' + PP 型号 + 可选变体后缀。",
+    "例：JLC04161H-7628 → 4 层、1.6mm 板厚、外层 PP 用 7628。",
+    "厚度单位以 mm 为准（嘉立创标注的实际压合厚度），mil 由 mm/0.0254 换算，避免标称值/压合值混淆。",
+    "dk 为工程近似值：嘉立创阻抗神器的 DK 随材料与树脂含量变化，实际计算请以神器结果为准，面板允许覆盖。"
+  ],
+  "source": "https://tools.jlc.com/jlcTools/  (嘉立创阻抗计算神器 · 层压结构)",
+  "updatedAt": "2026-12-06",
+  "stackups": [
+    {
+      "id": "JLC04161H-7628",
+      "name": "JLC04161H-7628",
+      "kind": "通用",
+      "copperLayers": 4,
+      "boardThicknessMm": 1.6,
+      "finishedThicknessMm": 1.59,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "dk": 4.5,
+      "layers": [
+        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
+        { "name": "PP", "kind": "pp", "label": "PP 7628 RC49%", "mm": 0.2104 },
+        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
+        { "name": "CORE", "kind": "core", "label": "芯板 1.1mm H/HOZ 含铜", "mm": 1.065 },
+        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
+        { "name": "PP", "kind": "pp", "label": "PP 7628 RC49%", "mm": 0.2104 },
+        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+      ]
+    },
+    {
+      "id": "JLC04161H-3313",
+      "name": "JLC04161H-3313",
+      "kind": "通用",
+      "copperLayers": 4,
+      "boardThicknessMm": 1.6,
+      "finishedThicknessMm": 1.56,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "dk": 4.3,
+      "layers": [
+        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
+        { "name": "PP", "kind": "pp", "label": "PP 3313 RC57%", "mm": 0.0994 },
+        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
+        { "name": "CORE", "kind": "core", "label": "芯板 1.3mm H/HOZ 含铜", "mm": 1.265 },
+        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
+        { "name": "PP", "kind": "pp", "label": "PP 3313 RC57%", "mm": 0.0994 },
+        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+      ]
+    },
+    {
+      "id": "JLC04161H-1080",
+      "name": "JLC04161H-1080",
+      "kind": "通用",
+      "copperLayers": 4,
+      "boardThicknessMm": 1.6,
+      "finishedThicknessMm": 1.52,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "dk": 4.2,
+      "layers": [
+        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
+        { "name": "PP", "kind": "pp", "label": "PP 1080 RC67%", "mm": 0.0838, "nominalMil": 3.3 },
+        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
+        { "name": "CORE", "kind": "core", "label": "芯板 1.3mm H/HOZ 含铜", "mm": 1.265 },
+        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
+        { "name": "PP", "kind": "pp", "label": "PP 1080 RC67%", "mm": 0.0838, "nominalMil": 3.3 },
+        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+      ]
+    }
+  ],
+  "knownNotIncluded": [
+    "JLC04161H-7628G / 7628A / 7628B / 7628D（7628 的芯板或压合变体）",
+    "JLC04161H-3313A",
+    "JLC04161H-2116A / 2116B / 2116C",
+    "JLC04161H-1080A / 1080B",
+    "二层板 JLC02xxxx 系列、六层及以上结构"
+  ]
+}

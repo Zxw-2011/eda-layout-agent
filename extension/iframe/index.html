@@ -155,11 +155,25 @@
   <!-- 叠层与阻抗 -->
   <section class="card">
     <h2>叠层与阻抗</h2>
+    <div class="row" style="margin-bottom:9px">
+      <label class="field" style="flex:1;min-width:0">
+        <select id="stackupPick" style="flex:1;min-width:0;padding:5px 7px;border:1px solid var(--line);border-radius:7px;font:inherit;font-size:12px;background:#fff;color:var(--text)">
+          <option value="__board__">当前板（读取实际叠层）</option>
+        </select>
+      </label>
+    </div>
     <div class="grid">
       <div class="kv"><span class="k">铜层数</span><span class="v" id="stLayers">—</span></div>
       <div class="kv"><span class="k">板厚</span><span class="v" id="stThick">—</span></div>
       <div class="kv"><span class="k">表层介质厚</span><span class="v" id="stH">—</span></div>
       <div class="kv"><span class="k">介电常数 Er</span><span class="v" id="stEr">—</span></div>
+    </div>
+    <div id="stackTable" class="hidden" style="margin-top:10px">
+      <table>
+        <thead><tr><th>层</th><th>材料</th><th class="num">厚(mm)</th><th class="num">厚(mil)</th></tr></thead>
+        <tbody id="stackBody"></tbody>
+      </table>
+      <div class="note hidden" id="stackNote"></div>
     </div>
     <div class="row" style="margin-top:10px">
       <label class="field">目标阻抗 <input type="number" id="targetZ0" value="50" min="20" max="120" step="1" /> Ω</label>
@@ -342,8 +356,146 @@
     return { cost: best, positions: bestPos };
   }
 
+  // ---------------------------------------------------------------- 嘉立创层压结构库
+  // 数据与 extension/data/stackups.json 保持一致（dev/check-stackups.js 会校验）
+  // 命名规则：JLC + 层数(2位) + 板厚(1.6mm 记 16) + 1H - PP型号
+  var MM2MIL = 39.3700787;
+  var JLC_STACKUPS = [
+    {
+      id: "JLC04161H-7628", kind: "通用", copperLayers: 4,
+      finishedThicknessMm: 1.59, tolerance: "±10%", dk: 4.5,
+      layers: [
+        { name: "L1", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 },
+        { name: "PP", kind: "pp", label: "PP 7628 RC49%", mm: 0.2104 },
+        { name: "L2", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
+        { name: "CORE", kind: "core", label: "芯板 1.1mm H/HOZ 含铜", mm: 1.065 },
+        { name: "L3", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
+        { name: "PP", kind: "pp", label: "PP 7628 RC49%", mm: 0.2104 },
+        { name: "L4", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 }
+      ]
+    },
+    {
+      id: "JLC04161H-3313", kind: "通用", copperLayers: 4,
+      finishedThicknessMm: 1.56, tolerance: "±10%", dk: 4.3,
+      layers: [
+        { name: "L1", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 },
+        { name: "PP", kind: "pp", label: "PP 3313 RC57%", mm: 0.0994 },
+        { name: "L2", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
+        { name: "CORE", kind: "core", label: "芯板 1.3mm H/HOZ 含铜", mm: 1.265 },
+        { name: "L3", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
+        { name: "PP", kind: "pp", label: "PP 3313 RC57%", mm: 0.0994 },
+        { name: "L4", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 }
+      ]
+    },
+    {
+      id: "JLC04161H-1080", kind: "通用", copperLayers: 4,
+      finishedThicknessMm: 1.52, tolerance: "±10%", dk: 4.2,
+      layers: [
+        { name: "L1", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 },
+        { name: "PP", kind: "pp", label: "PP 1080 RC67%", mm: 0.0838 },
+        { name: "L2", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
+        { name: "CORE", kind: "core", label: "芯板 1.3mm H/HOZ 含铜", mm: 1.265 },
+        { name: "L3", kind: "copper", label: "内层铜厚 0.5oz", mm: 0.0152 },
+        { name: "PP", kind: "pp", label: "PP 1080 RC67%", mm: 0.0838 },
+        { name: "L4", kind: "copper", label: "外层铜厚 1oz", mm: 0.035 }
+      ]
+    }
+  ];
+
+  /** 找 L1 之后的第一层介质（PP），即外层微带的参考厚度 */
+  function outerDielectricMil(st) {
+    for (var i = 0; i < st.layers.length; i++) {
+      if (st.layers[i].kind === "pp") return st.layers[i].mm * MM2MIL;
+    }
+    return null;
+  }
+
+  /** 解析嘉立创层压代号：JLC04161H-7628 → 4 层 / 1.6mm / PP 7628 */
+  function parseJlcName(name) {
+    var m = /^JLC(\d{2})(\d{2})(\d)?H-?(.*)$/.exec(String(name || ""));
+    if (!m) return null;
+    return {
+      copperLayers: parseInt(m[1], 10),
+      boardThicknessMm: parseInt(m[2], 10) / 10,
+      outerOz: m[3] ? parseInt(m[3], 10) : 1,
+      pp: m[4] || ""
+    };
+  }
+
+  /** 面板当前使用的叠层参数：{copperLayers,total,h,er,source,label} */
+  var activeStack = null;
+
+  function useBoardStack() {
+    if (!ctx.boardStack) return;
+    activeStack = {
+      copperLayers: ctx.boardStack.copperLayers,
+      total: ctx.boardStack.total,
+      h: ctx.boardStack.h,
+      er: ctx.boardStack.er,
+      source: "board"
+    };
+    hide($("stackTable"));
+    renderStackNumbers();
+  }
+
+  function usePresetStack(id) {
+    var st = null;
+    for (var i = 0; i < JLC_STACKUPS.length; i++) if (JLC_STACKUPS[i].id === id) st = JLC_STACKUPS[i];
+    if (!st) { useBoardStack(); return; }
+    var hMil = outerDielectricMil(st);
+    activeStack = {
+      copperLayers: st.copperLayers,
+      total: st.finishedThicknessMm * MM2MIL,
+      h: hMil == null ? 8 : hMil,
+      er: st.dk,
+      source: "preset",
+      label: st.id
+    };
+    renderStackNumbers();
+    renderStackTable(st);
+  }
+
+  function renderStackNumbers() {
+    if (!activeStack) return;
+    $("stLayers").textContent = activeStack.copperLayers + " 层";
+    $("stThick").textContent = num(activeStack.total, 1) + " mil";
+    $("stH").textContent = num(activeStack.h, 1) + " mil";
+    $("stEr").textContent = num(activeStack.er, 2);
+  }
+
+  function renderStackTable(st) {
+    var body = $("stackBody");
+    body.innerHTML = "";
+    for (var i = 0; i < st.layers.length; i++) {
+      var L = st.layers[i];
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        '<td>' + L.name + '</td>' +
+        '<td>' + L.label + '</td>' +
+        '<td class="num">' + L.mm.toFixed(4) + '</td>' +
+        '<td class="num">' + (L.mm * MM2MIL).toFixed(1) + '</td>';
+      if (L.kind === "pp" || L.kind === "core") tr.style.background = "#fbfbfc";
+      body.appendChild(tr);
+    }
+    show($("stackTable"));
+    showNote($("stackNote"),
+      st.id + " · " + st.kind + " · 成品板厚 " + st.finishedThicknessMm + "mm" + st.tolerance +
+      " · 外层参考介质 " + num(activeStack.h, 1) + " mil · Er " + num(st.dk, 2) +
+      "（Er 为工程近似，精确值请以嘉立创阻抗神器为准）");
+  }
+
+  function fillStackupOptions() {
+    var sel = $("stackupPick");
+    for (var i = 0; i < JLC_STACKUPS.length; i++) {
+      var o = document.createElement("option");
+      o.value = JLC_STACKUPS[i].id;
+      o.textContent = JLC_STACKUPS[i].id + "（" + JLC_STACKUPS[i].kind + "）";
+      sel.appendChild(o);
+    }
+  }
+
   // ---------------------------------------------------------------- 编辑器读写
-  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null, stackup: null };
+  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null, boardStack: null };
 
   async function loadBoard() {
     var p = await eda.dmt_Project.getCurrentProjectInfo();
@@ -422,11 +574,10 @@
       await eda.dmt_EditorControl.openDocument(ctx.pcbUuid);
       await wait(2200);
 
-      ctx.stackup = await readStackup();
-      $("stLayers").textContent = ctx.stackup.copperLayers + " 层";
-      $("stThick").textContent = num(ctx.stackup.total, 1) + " mil";
-      $("stH").textContent = num(ctx.stackup.h, 1) + " mil";
-      $("stEr").textContent = num(ctx.stackup.er, 2);
+      ctx.boardStack = await readStackup();
+      var picked = $("stackupPick").value;
+      if (picked && picked !== "__board__") usePresetStack(picked);
+      else useBoardStack();
 
       var r = await readComponents();
       ctx.comps = r.list; ctx.nets = r.nets;
@@ -455,12 +606,12 @@
 
   // ---------------------------------------------------------------- 阻抗计算
   function calcImp() {
-    if (!ctx.stackup) { fail("请先刷新板况"); return; }
+    if (!activeStack) { fail("请先刷新板况"); return; }
     var target = Number($("targetZ0").value);
     if (!isFinite(target) || target <= 0) { fail("目标阻抗无效"); return; }
 
-    var w = widthForZ0(ctx.stackup.er, ctx.stackup.h, 1.4, target);
-    var achieved = microstripZ0(ctx.stackup.er, ctx.stackup.h, w, 1.4);
+    var w = widthForZ0(activeStack.er, activeStack.h, 1.4, target);
+    var achieved = microstripZ0(activeStack.er, activeStack.h, w, 1.4);
     var errPct = Math.abs(achieved - target) / target * 100;
 
     var body = $("calcBody");
@@ -473,8 +624,10 @@
 
     if (w > 60) {
       showNote($("calcNote"),
-        "线宽 " + num(w, 1) + " mil 偏宽，密集板上难以布线。当前 " + ctx.stackup.copperLayers +
-        " 层、介质 " + num(ctx.stackup.h, 1) + " mil 的叠层做不了该阻抗，建议改四层把参考面拉近。");
+        "线宽 " + num(w, 1) + " mil 偏宽，密集板上难以布线。当前 " + activeStack.copperLayers +
+        " 层、介质 " + num(activeStack.h, 1) + " mil" +
+        (activeStack.source === "preset" ? "（" + activeStack.label + "）" : "") +
+        " 的叠层做不了该阻抗，建议改用 PP 更薄的四层结构（如 JLC04161H-1080）把参考面拉近。");
     } else if (w < 4) {
       showNote($("calcNote"), "线宽 " + num(w, 1) + " mil 偏窄，注意蚀刻公差与载流能力。");
     } else {
@@ -622,6 +775,13 @@
   }
 
   // ---------------------------------------------------------------- 绑定
+  fillStackupOptions();
+  $("stackupPick").addEventListener("change", function () {
+    var v = $("stackupPick").value;
+    if (v === "__board__") { useBoardStack(); done("已切回当前板实际叠层"); }
+    else { usePresetStack(v); done("已切换层压结构：" + v); }
+  });
+
   $("btnRefresh").addEventListener("click", refresh);
   $("btnCalc").addEventListener("click", calcImp);
   $("btnPreview").addEventListener("click", previewOptimize);
