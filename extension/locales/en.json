@@ -1,0 +1,6 @@
+{
+  "menu.root": "AI Layout Agent",
+  "menu.stackup": "Stackup & Impedance Plan",
+  "menu.optimize": "Optimize Placement (undoable)",
+  "menu.check": "Health Check (DRC + Connectivity)"
+}

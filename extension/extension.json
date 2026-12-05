@@ -1,0 +1,58 @@
+{
+    "name": "eda-layout-agent",
+    "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
+    "displayName": "AI 布局助手",
+    "description": "叠层感知的规划-布局联合优化：先求解层序/线宽/阻抗，再做模拟退火布局，全部操作可整组撤销",
+    "version": "0.2.0",
+    "publisher": "Zxw-2011",
+    "categories": "layout",
+    "keywords": ["layout", "stackup", "impedance", "ai", "agent", "placement"],
+    "images": {},
+    "activationEvents": {
+        "onStartupFinished": true
+    },
+    "entry": "js/index.js",
+    "headerMenus": {
+        "pcb": [
+            {
+                "id": "aiLayoutAgent",
+                "title": "AI 布局助手",
+                "menuItems": [
+                    {
+                        "id": "aiLayoutAgentStackup",
+                        "title": "叠层与阻抗规划",
+                        "registerFn": "showStackupPlan"
+                    },
+                    {
+                        "id": "aiLayoutAgentOptimize",
+                        "title": "布局优化（可撤销）",
+                        "registerFn": "runLayoutOptimize"
+                    },
+                    {
+                        "id": "aiLayoutAgentCheck",
+                        "title": "一键体检（DRC + 连通性）",
+                        "registerFn": "runHealthCheck"
+                    }
+                ]
+            }
+        ],
+        "sch": [
+            {
+                "id": "aiLayoutAgentSch",
+                "title": "AI 布局助手",
+                "menuItems": [
+                    {
+                        "id": "aiLayoutAgentSchStackup",
+                        "title": "叠层与阻抗规划",
+                        "registerFn": "showStackupPlan"
+                    }
+                ]
+            }
+        ]
+    },
+    "files": {
+        "/js/index.js": "ab7042987681266d3f0591916ac10c28",
+        "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
+        "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"
+    }
+}
