@@ -1985,7 +1985,11 @@ var edaEsbuildExportName = (function () {
 
   /**
    * 合法化：把任意坐标（AI 给的、或外部导入的）变成可落地布局
-   * 1) 锁定件先占位 2) 逐个夹进板框 3) 冲突则螺旋外推找最近空位
+   * 1) 锁定件先占位 2) 逐个夹进板框 3) 冲突则螺旋外推 / 沿分离轴推开
+   * 4) 推不开就**原地不动**，绝不把元件堆到别人身上
+   *
+   * 返回的 positions 只含"确实要动且不冲突"的元件；
+   * frozen 的（原来就在这、或解不开的）不返回，调用方应保持其原位。
    */
   function legalize(positions, comps, bbox, gap) {
     var g = gap == null ? MIN_GAP : gap;
@@ -2011,35 +2015,66 @@ var edaEsbuildExportName = (function () {
     var given = {};
     for (i = 0; i < positions.length; i++) given[positions[i].id] = true;
 
-    // 锁定件 + 本次没给坐标的元件都当固定障碍，否则微调会把元件推到别人身上
+    // 锁定件 + 本次没给坐标的元件都当固定障碍，且不进入返回值（免得被误移）
     for (i = 0; i < comps.length; i++) {
-      if (comps[i].locked || !given[comps[i].id]) placed.push(byId[comps[i].id]);
+      if (comps[i].locked || !given[comps[i].id]) {
+        byId[comps[i].id].frozen = true;
+        placed.push(byId[comps[i].id]);
+      }
     }
 
     for (i = 0; i < positions.length; i++) {
       var p = positions[i];
       var c = byId[p.id];
       if (!c || c.locked) continue;
+
       var cand = {
         id: c.id, x: p.x, y: p.y,
         hw: c.hw, hh: c.hh,
         hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT
       };
       clampInto(cand, bbox);
-      if (!collides(cand, placed, -1, g)) placed.push(cand);
-      else {
-        var found = spiralFree(cand, placed, bbox, g);
-        if (!found) found = pushOut(cand, placed, bbox, g);
-        // 实在解不开也要占位，否则后面的元件会压到它身上
-        if (found) placed.push(found);
-        else { placed.push(cand); unresolved.push(c.id); }
+
+      if (!collides(cand, placed, -1, g)) { placed.push(cand); continue; }
+
+      var found = spiralFree(cand, placed, bbox, g);
+      if (!found) {
+        // pushOut 是就地修改，失败时必须还原，否则会把焊盘推到别人身上
+        var bx = cand.x, by = cand.y;
+        found = pushOut(cand, placed, bbox, g);
+        if (!found) { cand.x = bx; cand.y = by; }
+      }
+
+      if (found) {
+        placed.push(found);
+      } else {
+        // 解不开：保持原位当障碍，不写进返回值
+        unresolved.push(c.id);
+        var stay = byId[c.id];
+        stay.frozen = true;
+        placed.push(stay);
       }
     }
 
-    return {
-      positions: placed.map(function (c) { return { id: c.id, x: c.x, y: c.y }; }),
-      unresolved: unresolved
-    };
+    // 终检：万一还有内部重叠（浮点/网格吸附），把后来者剔除，保证输出干净
+    for (i = 1; i < placed.length; i++) {
+      var cur = placed[i];
+      if (cur.frozen) continue;
+      for (var j = 0; j < i; j++) {
+        if (overlaps(cur, placed[j], g)) {
+          cur.frozen = true;
+          unresolved.push(cur.id);
+          break;
+        }
+      }
+    }
+
+    var out = [];
+    for (i = 0; i < placed.length; i++) {
+      if (placed[i].frozen) continue;
+      out.push({ id: placed[i].id, x: placed[i].x, y: placed[i].y });
+    }
+    return { positions: out, unresolved: unresolved };
   }
 
   /** 螺旋外推找最近的不冲突位置（固定小步长，避免跳过近处空当） */
@@ -2232,8 +2267,9 @@ var edaEsbuildExportName = (function () {
   // ---------------------------------------------------------------------------
   // 丝印占位：只按焊盘算间距会把位号丝印压在一起，必须把丝印也算进占地
   // ---------------------------------------------------------------------------
-  var SILK_FONT = 32;    // 0.8mm ≈ 31.5mil，嘉立创默认丝印字高
-  var SILK_MAX_EXT = 90; // 相对元件原点的单侧外扩上限，防止孤立文字把占位撑爆
+  var SILK_FONT = 40;     // 1.0mm ≈ 39.4mil，嘉立创常用丝印字高（0.8mm 偏小会压字）
+  var SILK_MAX_EXT = 120; // 相对元件原点的单侧外扩上限，防止孤立文字把占位撑爆
+  var SILK_GAP = 10;      // 丝印之间额外留的安全间距（mil），0 时只剩元件最小间距
 
   /**
    * 读 PCB 丝印文字（位号/值）。不同版本 getter 命名不一致，逐个试探；
@@ -2285,9 +2321,9 @@ var edaEsbuildExportName = (function () {
       if (!(fs > 0)) fs = SILK_FONT;
       try { rot = Number(t.getState_Rotation ? t.getState_Rotation() : 0) || 0; } catch (e6) {}
 
-      // 文字外框：字宽约 0.62 字高，行高 1.15 字高；旋转后取轴对齐包络
-      var w = txt.length * fs * 0.62;
-      var h = fs * 1.15;
+      // 文字外框：字宽约 0.72 字高，行高 1.3 字高（笔画粗细也算进去）；旋转后取轴对齐包络
+      var w = txt.length * fs * 0.72;
+      var h = fs * 1.3;
       var rad = (rot * Math.PI) / 180;
       out.push({
         text: txt,
@@ -2306,9 +2342,25 @@ var edaEsbuildExportName = (function () {
    * 四向而不是对称：位号只放在元件下方时，上方不该被凭空占用。
    * 幂等：焊盘尺寸只存一次，重复调用不会越滚越大。
    */
+  /** 位号与文字内容是否匹配：整串相等，或按分隔符切开后含该位号（避免 R1 误配 R10） */
+  function silkMatches(designator, text) {
+    var d = String(designator || "").trim().toUpperCase();
+    var t = String(text || "").trim().toUpperCase();
+    if (!d || !t) return false;
+    if (d === t) return true;
+    var tokens = t.split(/[\s=:_,;|/\\()\[\]]+/);
+    for (var i = 0; i < tokens.length; i++) if (tokens[i] === d) return true;
+    return false;
+  }
+
+  /**
+   * 把丝印归属到元件，记录"含丝印"的四向占地。
+   * 四向而不是对称：位号只放在元件下方时，上方不该被凭空占用。
+   * 幂等：焊盘尺寸只存一次，重复调用不会越滚越大。
+   */
   function markSilk(comps, marks) {
     var i, k;
-    var info = { marks: (marks || []).length, owned: 0, estimated: 0 };
+    var info = { marks: (marks || []).length, owned: 0, estimated: 0, unowned: [] };
 
     for (i = 0; i < comps.length; i++) {
       var c0 = comps[i];
@@ -2327,17 +2379,18 @@ var edaEsbuildExportName = (function () {
       if (!m) continue;
       var owner = null;
       for (i = 0; i < comps.length; i++) {
-        if (String(comps[i].designator).toUpperCase() === String(m.text).trim().toUpperCase()) { owner = comps[i]; break; }
+        if (silkMatches(comps[i].designator, m.text)) { owner = comps[i]; break; }
       }
       if (!owner) {
+        // 内容认不出位号时，归给 200mil 内最近的元件；再远就是板级注释，单独当障碍
         var best = 1e9;
         for (i = 0; i < comps.length; i++) {
           var dx0 = m.x - comps[i].x, dy0 = m.y - comps[i].y;
           var d = Math.sqrt(dx0 * dx0 + dy0 * dy0);
-          if (d < best && d < 120) { best = d; owner = comps[i]; }
+          if (d < best && d < 200) { best = d; owner = comps[i]; }
         }
       }
-      if (!owner) continue;
+      if (!owner) { info.unowned.push(m); continue; }
 
       // 文字外框相对元件原点的四向距离；负值说明在另一侧，忽略该侧
       var sL = owner.x - (m.x - m.hw);
@@ -2359,24 +2412,52 @@ var edaEsbuildExportName = (function () {
     for (i = 0; i < comps.length; i++) {
       var c = comps[i];
       if (c.silkL > 0 || c.silkR > 0) continue;
-      // 没读到真实文字：按位号长度估一个最小书写空间（默认字宽 0.62 字高）
-      var est = (String(c.designator).length * SILK_FONT * 0.62) / 2;
-      var w = Math.min(est, c.padL + 40);
+      // 没读到真实文字：按位号长度估一个最小书写空间（字宽 0.72 字高）
+      var est = (String(c.designator).length * SILK_FONT * 0.72) / 2;
+      var w = Math.min(est, c.padL + 48);
       c.silkL = Math.max(w, c.padL);
       c.silkR = Math.max(w, c.padR);
-      c.silkB = Math.max(SILK_FONT * 0.6, c.padB);
-      c.silkT = Math.max(SILK_FONT * 0.6, c.padT);
+      c.silkB = Math.max(SILK_FONT * 0.65, c.padB);
+      c.silkT = Math.max(SILK_FONT * 0.65, c.padT);
       info.estimated++;
     }
     return info;
   }
 
   /**
-   * 按密度折算占地：占位 = 焊盘 + (含丝印 - 焊盘) × factor
-   * factor 0 = 只看焊盘（极密）/ 0.5 = 丝印折半（紧凑）/ 1 = 完整留出丝印（标准、宽松）
+   * 未归属的文字（板级注释、没有位号的丝印）不能直接丢掉 ——
+   * 它们照样占地方，做成不可移动的障碍件，布局时绕开。
    */
-  function applySilkFactor(comps, factor) {
+  function buildSilkObstacles(unowned) {
+    var out = [];
+    for (var i = 0; i < (unowned || []).length; i++) {
+      var m = unowned[i];
+      if (!m) continue;
+      out.push({
+        id: "silk_" + i,
+        designator: "",
+        silkText: m.text,
+        virtual: true,
+        locked: true,
+        anchorR: null,
+        x: m.x, y: m.y,
+        hw: m.hw, hh: m.hh,
+        hwL: m.hw, hwR: m.hw, hhB: m.hh, hhT: m.hh,
+        padL: m.hw, padR: m.hw, padB: m.hh, padT: m.hh,
+        silkL: m.hw, silkR: m.hw, silkB: m.hh, silkT: m.hh
+      });
+    }
+    return out;
+  }
+
+  /**
+   * 按密度折算占地：占位 = 焊盘 + (含丝印 + 安全间距 - 焊盘) × factor
+   * factor 0 = 只看焊盘（极密）/ 0.5 = 丝印折半（紧凑）/ 1 = 完整留出丝印（标准、宽松）
+   * silkGap：丝印之间额外留的间距，避免两个位号"刚好贴着"
+   */
+  function applySilkFactor(comps, factor, silkGap) {
     var f = factor == null ? 1 : Math.max(0, Math.min(1, factor));
+    var sg = silkGap == null ? SILK_GAP : Math.max(0, Number(silkGap) || 0);
     for (var i = 0; i < comps.length; i++) {
       var c = comps[i];
       if (c.padL == null) {
@@ -2386,10 +2467,15 @@ var edaEsbuildExportName = (function () {
         c.padT = c.hhT == null ? c.hh : c.hhT;
       }
       if (c.silkL == null) { c.silkL = c.padL; c.silkR = c.padR; c.silkB = c.padB; c.silkT = c.padT; }
-      c.hwL = c.padL + Math.max(0, c.silkL - c.padL) * f;
-      c.hwR = c.padR + Math.max(0, c.silkR - c.padR) * f;
-      c.hhB = c.padB + Math.max(0, c.silkB - c.padB) * f;
-      c.hhT = c.padT + Math.max(0, c.silkT - c.padT) * f;
+      // 安全间距只加在"有丝印外扩"的那一侧，纯焊盘侧不额外膨胀
+      var gL = c.silkL > c.padL ? sg : 0;
+      var gR = c.silkR > c.padR ? sg : 0;
+      var gB = c.silkB > c.padB ? sg : 0;
+      var gT = c.silkT > c.padT ? sg : 0;
+      c.hwL = c.padL + Math.max(0, c.silkL + gL - c.padL) * f;
+      c.hwR = c.padR + Math.max(0, c.silkR + gR - c.padR) * f;
+      c.hhB = c.padB + Math.max(0, c.silkB + gB - c.padB) * f;
+      c.hhT = c.padT + Math.max(0, c.silkT + gT - c.padT) * f;
       c.hw = (c.hwL + c.hwR) / 2;
       c.hh = (c.hhB + c.hhT) / 2;
     }
@@ -2496,10 +2582,14 @@ var edaEsbuildExportName = (function () {
     var silkMarks = await readSilkTexts();
     var silkInfo = markSilk(list, silkMarks);
     applySilkFactor(list, 1);
+    // 认不出位号的丝印同样占地，做成不可移动的障碍
+    var obstacles = buildSilkObstacles(silkInfo.unowned);
+    applySilkFactor(obstacles, 1, 0);
 
     return {
       ctx: ctx,
       comps: list,
+      obstacles: obstacles,
       nets: Object.keys(netMap).map(function (n) { return netMap[n]; }),
       bbox: await readBBox(),
       silk: silkInfo,
@@ -2615,11 +2705,16 @@ var edaEsbuildExportName = (function () {
 
       var cfg = await readCfg();
       var dens = resolveDensity(cfg.density, cfg.minGap, cfg.silkOn);
-      applySilkFactor(state.comps, dens.silk);
+      var silkGap = cfg.silkGap == null ? SILK_GAP : Math.max(0, Number(cfg.silkGap) || 0);
+      applySilkFactor(state.comps, dens.silk, silkGap);
+      var obstacles = state.obstacles || [];
+      applySilkFactor(obstacles, 1, 0);
 
-      var before = costOf(state.comps, state.nets, state.bbox, dens.gap);
+      // 认不出位号的丝印也当障碍参与布局
+      var all = state.comps.concat(obstacles);
+      var before = costOf(all, state.nets, state.bbox, dens.gap);
       var result = anneal({
-        comps: state.comps,
+        comps: all,
         nets: state.nets,
         bbox: state.bbox,
         iterations: 24000,
@@ -2628,9 +2723,9 @@ var edaEsbuildExportName = (function () {
         gap: dens.gap
       });
 
-      // 历史遗留的重叠也一并合法化
-      var legal = legalize(result.positions, state.comps, state.bbox, dens.gap);
-      var finalPos = legal.positions.length ? legal.positions : result.positions;
+      // 历史遗留的重叠也一并合法化；解不开的元件原地不动
+      var legal = legalize(result.positions, all, state.bbox, dens.gap);
+      var finalPos = legal.positions;
 
       var moves = [];
       for (var i = 0; i < finalPos.length; i++) {
@@ -2642,28 +2737,43 @@ var edaEsbuildExportName = (function () {
         moves.push({ id: p.id, designator: old.designator, x: p.x, y: p.y });
       }
       if (!moves.length) {
-        await toast("当前布局已在最优附近，无需调整。");
+        await toast("当前布局在「" + dens.label + "」密度下已无安全位移可做。\n" +
+          (legal.unresolved.length ? "有 " + legal.unresolved.length + " 个元件因板面拥挤解不开，可把密度调「紧凑」或「极密」再试。" : ""));
         return;
       }
 
-      var after = costOf(
-        state.comps.map(function (c) {
-          var mv = null;
-          for (var k = 0; k < moves.length; k++) if (moves[k].id === c.id) mv = moves[k];
-          return mv ? { id: c.id, x: mv.x, y: mv.y, hw: c.hw, hh: c.hh, locked: c.locked } : c;
-        }),
-        state.nets,
-        state.bbox,
-        dens.gap
-      );
+      // 应用后全量几何：未动的保持原位 + 要动的换新位
+      var moveById = {};
+      for (var q = 0; q < moves.length; q++) moveById[moves[q].id] = moves[q];
+      var afterAll = all.map(function (c) {
+        var mv = moveById[c.id];
+        if (!mv) return c;
+        return {
+          id: c.id, x: mv.x, y: mv.y,
+          hw: c.hw, hh: c.hh,
+          hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
+          locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR
+        };
+      });
+      var after = costOf(afterAll, state.nets, state.bbox, dens.gap);
+
+      // 应用前再数一遍重叠，确认不会把焊盘/丝印压上
+      var pairsAfter = 0;
+      for (var a1 = 0; a1 < afterAll.length; a1++) {
+        for (var b1 = a1 + 1; b1 < afterAll.length; b1++) {
+          if (overlaps(afterAll[a1], afterAll[b1], 0)) pairsAfter++;
+        }
+      }
 
       var ok = await confirm(
         "本地求解结果：\n" +
         "· 综合代价 " + before.total.toFixed(0) + " → " + after.total.toFixed(0) + "\n" +
         "· 总线长 " + before.wl.toFixed(0) + " → " + after.wl.toFixed(0) + " mil\n" +
-        "· 元件重叠面积 " + before.overlap.toFixed(0) + " → " + after.overlap.toFixed(0) + " mil²（0 = 无重叠）\n" +
-        "· 摆放密度 " + dens.label + "：最小间距 " + dens.gap + " mil，丝印折算 " + Math.round(dens.silk * 100) + "%\n" +
-        "· 移动 " + moves.length + " 个，锁定 " + (state.comps.length - movable) + " 个\n\n" +
+        "· 元件重叠面积 " + before.overlap.toFixed(0) + " → " + after.overlap.toFixed(0) + " mil²\n" +
+        "· 应用后重叠 " + pairsAfter + " 对（含丝印，0 = 完全不压）\n" +
+        "· 摆放密度 " + dens.label + "：间距 " + dens.gap + " mil、丝印 " + Math.round(dens.silk * 100) + "%、丝印安全距 " + silkGap + " mil\n" +
+        "· 移动 " + moves.length + " 个" + (legal.unresolved.length ? "，另有 " + legal.unresolved.length + " 个解不开保持原位" : "") +
+        "，锁定 " + (state.comps.length - movable) + " 个\n\n" +
         "移动后已有走线会失效，需重新布线。是否应用？（可 Ctrl+Z 整组撤销）"
       );
       if (!ok) { await toast("已取消。"); return; }
@@ -2807,7 +2917,11 @@ var edaEsbuildExportName = (function () {
       padExtent: padExtent,
       readSilkTexts: readSilkTexts,
       markSilk: markSilk,
+      silkMatches: silkMatches,
+      buildSilkObstacles: buildSilkObstacles,
       applySilkFactor: applySilkFactor,
+      SILK_FONT: SILK_FONT,
+      SILK_GAP: SILK_GAP,
       resolveDensity: resolveDensity,
       DENSITY_PRESETS: DENSITY_PRESETS,
       collectState: collectState,

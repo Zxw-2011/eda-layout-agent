@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "叠层与丝印双约束的布局优化：位号丝印按四向包络占位，摆放密度四档可调；一句话目标 → 本地受约束优化 → 自动布线 → DRC → 大模型审核微调 → 复验，收敛才汇报、全程可回滚；支持 DeepSeek/OpenAI/Claude/Gemini/通义/智谱/Kimi/火山/Ollama 等，温度等参数交回厂商默认；内置 21 种嘉立创层压结构算阻抗",
-    "version": "0.7.0",
+    "description": "丝印硬约束的布局优化：位号按四向包络占位并留安全间距，解不开原地不动绝不压焊盘；摆放密度四档 + 丝印字高/间距可调；一句话目标 → 本地受约束优化 → 自动布线 → DRC → 大模型审核微调 → 复验，收敛才汇报、全程可回滚；支持 11 家模型，温度等参数交回厂商默认；内置 21 种嘉立创层压结构",
+    "version": "0.8.0",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -79,8 +79,8 @@
         ]
     },
     "files": {
-        "/js/index.js": "6614c248d5b36a4c8b3db974ee8aa8ae",
-        "/iframe/index.html": "80f87b1e7db3684e08e67c32c98f4b54",
+        "/js/index.js": "14eef9304276877af31df76d80ff6296",
+        "/iframe/index.html": "eb374d2481a86b1b4e41e4234aa85825",
         "/data/stackups.json": "83fe9b6911c1f87080463632883cd700",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"

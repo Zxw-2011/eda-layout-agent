@@ -228,3 +228,64 @@ test('几何：四向包络按 AABB 判重叠，不用对称半宽', () => {
   const c = { x: 0, y: 75, hw: 50, hh: 60, hwL: 50, hwR: 50, hhB: 60, hhT: 20 };
   assert.equal(I.overlaps(a, c, 0), true, 'b 下移到 55 以内应判重叠');
 });
+
+test('位号匹配：R1 不能吃掉 R10 的丝印', () => {
+  assert.equal(I.silkMatches('R1', 'R1'), true);
+  assert.equal(I.silkMatches('R1', 'R10'), false);
+  assert.equal(I.silkMatches('R1', 'R1 10K'), true);
+  assert.equal(I.silkMatches('U1', 'u1'), true);
+  assert.equal(I.silkMatches('C2', 'C21'), false);
+});
+
+test('丝印安全间距：多留的间距随折算系数缩放', () => {
+  const mk = () => {
+    const c = makeChip('R1', 0, 0);
+    I.markSilk([c], [{ text: 'R1', x: 0, y: -37.75, hw: 20, hh: 20 }]);
+    return c;
+  };
+  const a = mk(), b = mk();
+  I.applySilkFactor([a], 1, 0);
+  I.applySilkFactor([b], 1, 12);
+  assert.ok(Math.abs((b.hhB - a.hhB) - 12) < 0.01, `安全间距应多留 12mil，实际 ${(b.hhB - a.hhB).toFixed(2)}`);
+  // 极密档（factor 0）不该被安全间距撑开
+  const c = mk();
+  I.applySilkFactor([c], 0, 12);
+  assert.ok(Math.abs(c.hhB - c.padB) < 0.01);
+});
+
+test('未归属丝印：做成不可移动障碍，而不是丢掉', () => {
+  const comps = [makeChip('R1', 0, 0)];
+  const marks = [
+    { text: 'R1', x: 0, y: -37.75, hw: 20, hh: 20 },
+    { text: 'REV 1.2', x: 400, y: 400, hw: 60, hh: 12 }
+  ];
+  const info = I.markSilk(comps, marks);
+  assert.equal(info.owned, 1);
+  assert.equal(info.unowned.length, 1, '远处那条注释应归为未归属');
+  const obs = I.buildSilkObstacles(info.unowned);
+  assert.equal(obs.length, 1);
+  assert.equal(obs[0].locked, true, '障碍必须锁定');
+  assert.ok(obs[0].hwL > 0 && obs[0].hhB > 0, '障碍应带占位尺寸');
+});
+
+test('合法化：解不开的元件不写进结果，绝不输出重叠位置', () => {
+  // 板只有 140×140，放不下两个 120×120 的件
+  const comps = [0, 1].map((i) => ({
+    id: 'c' + i, x: 100, y: 100, hw: 60, hh: 60,
+    hwL: 60, hwR: 60, hhB: 60, hhT: 60, locked: false
+  }));
+  const bbox = { x0: 0, y0: 0, x1: 140, y1: 140, margin: 0 };
+  const positions = comps.map((c) => ({ id: c.id, x: c.x, y: c.y }));
+  const res = I.legalize(positions, comps, bbox, 10);
+
+  const out = res.positions.map((p) => {
+    const c = comps.find((q) => q.id === p.id);
+    return { id: c.id, x: p.x, y: p.y, hw: c.hw, hh: c.hh, hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT };
+  });
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      assert.equal(I.overlaps(out[i], out[j], 0), false, `${out[i].id} 与 ${out[j].id} 不该重叠`);
+    }
+  }
+  assert.ok(res.unresolved.length > 0, '放不下时应有 unresolved，而不是硬塞');
+});

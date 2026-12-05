@@ -192,6 +192,11 @@
       <label class="field">最小间距 <input type="number" id="minGap" value="20" min="0" max="200" step="1" style="width:48px" /> mil</label>
       <label class="field"><input type="checkbox" id="silkOn" checked /> 丝印占位</label>
     </div>
+    <div class="row">
+      <label class="field">丝印字高 <input type="number" id="silkFont" value="40" min="20" max="120" step="2" style="width:48px" /> mil</label>
+      <label class="field">丝印间距 <input type="number" id="silkGap" value="10" min="0" max="60" step="1" style="width:44px" /> mil</label>
+      <span class="hint">位号之间额外留白</span>
+    </div>
 
     <div class="row">
       <label class="field"><input type="checkbox" id="aiReroute" checked /> 自动重新布线</label>
@@ -310,16 +315,17 @@
   var GRID = 5;
   // 当前生效的最小间距(mil)：由「摆放密度」档位改写，几何函数都读这里
   var MIN_GAP = 20;
-  var DENSITY = { key: "normal", label: "标准", gap: 20, silk: 1 };
+  var DENSITY = { key: "normal", label: "标准", gap: 20, silk: 1, silkGap: 10 };
   var DENSITY_PRESETS = {
     loose: { label: "宽松", gap: 36, silk: 1 },
     normal: { label: "标准", gap: 20, silk: 1 },
     dense: { label: "紧凑", gap: 10, silk: 0.5 },
     tight: { label: "极密", gap: 4, silk: 0 }
   };
-  // 丝印本体参数：0.8mm 字高、字宽 ≈0.62 字高、行高 1.15 字高
-  var SILK_FONT = 32;
-  var SILK_MAX_EXT = 90;
+  // 丝印本体参数：1.0mm 字高（0.8mm 偏小会压字）、字宽 ≈0.72 字高、行高 1.3 字高
+  var SILK_FONT = 40;
+  var SILK_MAX_EXT = 120;
+  var SILK_GAP = 10;   // 丝印之间额外安全间距
 
   function setStatus(text, kind) {
     statusText.textContent = text;
@@ -344,7 +350,7 @@
     });
   }
 
-  var ctx = { project: null, board: null, pcbUuid: null, comps: [], nets: [], bbox: null, boardStack: null };
+  var ctx = { project: null, board: null, pcbUuid: null, comps: [], obstacles: [], nets: [], bbox: null, boardStack: null };
 
   function edaReady() {
     return typeof eda !== "undefined" && eda && eda.dmt_Project;
@@ -523,6 +529,11 @@
     }
     return null;
   }
+  /**
+   * 合法化：任意坐标 → 可落地布局
+   * 冲突先螺旋外推，再沿分离轴推开；推不开就原地不动，绝不把元件堆到别人身上
+   * 返回的 positions 只含"确实要动且不冲突"的元件，frozen（锁定/静置/解不开）不返回
+   */
   function legalize(positions, comps, bbox) {
     var byId = {}, i;
     for (i = 0; i < comps.length; i++) {
@@ -536,30 +547,66 @@
     var placed = [], unresolved = [];
     var given = {};
     for (i = 0; i < positions.length; i++) given[positions[i].id] = true;
-    // 锁定件 + 本次没给坐标的元件都当固定障碍
+
+    // 锁定件 + 本次没给坐标的元件都当固定障碍，且不进返回值（避免被误移）
     for (i = 0; i < comps.length; i++) {
-      if (comps[i].locked || !given[comps[i].id]) placed.push(byId[comps[i].id]);
+      if (comps[i].locked || !given[comps[i].id]) {
+        byId[comps[i].id].frozen = true;
+        placed.push(byId[comps[i].id]);
+      }
     }
+
     for (i = 0; i < positions.length; i++) {
       var p = positions[i], c = byId[p.id];
       if (!c || c.locked) continue;
+
       var cand = {
         id: c.id, x: p.x, y: p.y,
         hw: c.hw, hh: c.hh,
         hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT
       };
       clampInto(cand, bbox);
-      if (!collides(cand, placed)) placed.push(cand);
+      if (!collides(cand, placed)) { placed.push(cand); continue; }
+
+      var found = spiralFree(cand, placed, bbox);
+      if (!found) {
+        // pushOut 就地改坐标，失败必须还原，否则会把焊盘推到别人身上
+        var bx = cand.x, by = cand.y;
+        found = pushOut(cand, placed, bbox);
+        if (!found) { cand.x = bx; cand.y = by; }
+      }
+
+      if (found) placed.push(found);
       else {
-        var found = spiralFree(cand, placed, bbox);
-        if (!found) found = pushOut(cand, placed, bbox);
-        // 实在解不开也要占位，否则后面的元件会压到它身上
-        if (found) placed.push(found);
-        else { placed.push(cand); unresolved.push(c.id); }
+        // 解不开：原地不动当障碍，不写进结果
+        unresolved.push(c.id);
+        var stay = byId[c.id];
+        stay.frozen = true;
+        placed.push(stay);
       }
     }
-    return { positions: placed.map(function (c) { return { id: c.id, x: c.x, y: c.y }; }), unresolved: unresolved };
+
+    // 终检：浮点/网格吸附若还留下重叠，把后来者剔除
+    for (i = 1; i < placed.length; i++) {
+      var cur = placed[i];
+      if (cur.frozen) continue;
+      for (var j = 0; j < i; j++) {
+        if (overlaps(cur, placed[j], MIN_GAP)) {
+          cur.frozen = true;
+          unresolved.push(cur.id);
+          break;
+        }
+      }
+    }
+
+    var out = [];
+    for (i = 0; i < placed.length; i++) {
+      if (placed[i].frozen) continue;
+      out.push({ id: placed[i].id, x: placed[i].x, y: placed[i].y });
+    }
+    return { positions: out, unresolved: unresolved };
   }
+
   function mulberry32(a) {
     return function () {
       a |= 0; a = (a + 0x6d2b79f5) | 0;
@@ -2379,7 +2426,8 @@
         if (!(fs > 0)) fs = SILK_FONT;
         try { rot = Number(t.getState_Rotation ? t.getState_Rotation() : 0) || 0; } catch (e6) {}
 
-        var w = txt.length * fs * 0.62, h = fs * 1.15;
+        // 笔画粗细也算进外框：字宽 0.72、行高 1.3
+        var w = txt.length * fs * 0.72, h = fs * 1.3;
         var rad = (rot * Math.PI) / 180;
         out.push({
           text: txt, layer: layer, x: x, y: y,
@@ -2391,13 +2439,24 @@
     return out;
   }
 
+  /** 位号与文字内容是否匹配：整串相等，或按分隔符切开后含该位号（R1 不吃 R10） */
+  function silkMatches(designator, text) {
+    var d = String(designator || "").trim().toUpperCase();
+    var t = String(text || "").trim().toUpperCase();
+    if (!d || !t) return false;
+    if (d === t) return true;
+    var tokens = t.split(/[\s=:_,;|/\\(\)\[\]]+/);
+    for (var i = 0; i < tokens.length; i++) if (tokens[i] === d) return true;
+    return false;
+  }
+
   /**
-   * 丝印归属到元件（位号内容优先，其次 120mil 内最近），记录含丝印的四向占地。
+   * 丝印归属到元件，记录含丝印的四向占地。
    * 四向而不是对称：位号只放在元件下方时，上方不该被凭空占用。
    */
   function markSilk(comps, marks) {
     var i, k;
-    var info = { marks: (marks || []).length, owned: 0, estimated: 0 };
+    var info = { marks: (marks || []).length, owned: 0, estimated: 0, unowned: [] };
 
     for (i = 0; i < comps.length; i++) {
       var c0 = comps[i];
@@ -2416,17 +2475,18 @@
       if (!m) continue;
       var owner = null;
       for (i = 0; i < comps.length; i++) {
-        if (String(comps[i].designator).toUpperCase() === String(m.text).trim().toUpperCase()) { owner = comps[i]; break; }
+        if (silkMatches(comps[i].designator, m.text)) { owner = comps[i]; break; }
       }
       if (!owner) {
+        // 内容认不出位号时归给 200mil 内最近的元件；再远就是板级注释
         var best = 1e9;
         for (i = 0; i < comps.length; i++) {
           var dx0 = m.x - comps[i].x, dy0 = m.y - comps[i].y;
           var d = Math.sqrt(dx0 * dx0 + dy0 * dy0);
-          if (d < best && d < 120) { best = d; owner = comps[i]; }
+          if (d < best && d < 200) { best = d; owner = comps[i]; }
         }
       }
-      if (!owner) continue;
+      if (!owner) { info.unowned.push(m); continue; }
 
       // 文字外框相对元件原点的四向距离；负值说明在另一侧，忽略该侧
       var sL = owner.x - (m.x - m.hw);
@@ -2448,22 +2508,45 @@
     for (i = 0; i < comps.length; i++) {
       var c = comps[i];
       if (c.silkL > 0 || c.silkR > 0) continue;
-      // 没读到真实文字：按位号长度估一个最小书写空间（字宽 ≈0.62 字高）
-      var est = (String(c.designator).length * SILK_FONT * 0.62) / 2;
-      var w = Math.min(est, c.padL + 40);
+      // 没读到真实文字：按位号长度估一个最小书写空间（字宽 0.72 字高）
+      var est = (String(c.designator).length * SILK_FONT * 0.72) / 2;
+      var w = Math.min(est, c.padL + 48);
       c.silkL = Math.max(w, c.padL);
       c.silkR = Math.max(w, c.padR);
-      c.silkB = Math.max(SILK_FONT * 0.6, c.padB);
-      c.silkT = Math.max(SILK_FONT * 0.6, c.padT);
+      c.silkB = Math.max(SILK_FONT * 0.65, c.padB);
+      c.silkT = Math.max(SILK_FONT * 0.65, c.padT);
       info.estimated++;
     }
     return info;
   }
 
-  /** 占位 = 焊盘 + (含丝印 - 焊盘) × factor，四向分别折算 */
-  function applySilkFactor(comps, f) {
+  /** 认不出位号的丝印同样占地，做成不可移动障碍 */
+  function buildSilkObstacles(unowned) {
+    var out = [];
+    for (var i = 0; i < (unowned || []).length; i++) {
+      var m = unowned[i];
+      if (!m) continue;
+      out.push({
+        id: "silk_" + i, designator: "", silkText: m.text,
+        virtual: true, locked: true, anchorR: null,
+        x: m.x, y: m.y,
+        hw: m.hw, hh: m.hh,
+        hwL: m.hw, hwR: m.hw, hhB: m.hh, hhT: m.hh,
+        padL: m.hw, padR: m.hw, padB: m.hh, padT: m.hh,
+        silkL: m.hw, silkR: m.hw, silkB: m.hh, silkT: m.hh
+      });
+    }
+    return out;
+  }
+
+  /**
+   * 占位 = 焊盘 + (含丝印 + 安全间距 - 焊盘) × factor，四向分别折算
+   * silkGap 只加在"有丝印外扩"的那一侧
+   */
+  function applySilkFactor(comps, f, silkGap) {
     if (f == null) f = DENSITY.silk;
     f = Math.max(0, Math.min(1, f));
+    var sg = silkGap == null ? SILK_GAP : Math.max(0, Number(silkGap) || 0);
     for (var i = 0; i < comps.length; i++) {
       var c = comps[i];
       if (c.padL == null) {
@@ -2473,10 +2556,14 @@
         c.padT = c.hhT == null ? c.hh : c.hhT;
       }
       if (c.silkL == null) { c.silkL = c.padL; c.silkR = c.padR; c.silkB = c.padB; c.silkT = c.padT; }
-      c.hwL = c.padL + Math.max(0, c.silkL - c.padL) * f;
-      c.hwR = c.padR + Math.max(0, c.silkR - c.padR) * f;
-      c.hhB = c.padB + Math.max(0, c.silkB - c.padB) * f;
-      c.hhT = c.padT + Math.max(0, c.silkT - c.padT) * f;
+      var gL = c.silkL > c.padL ? sg : 0;
+      var gR = c.silkR > c.padR ? sg : 0;
+      var gB = c.silkB > c.padB ? sg : 0;
+      var gT = c.silkT > c.padT ? sg : 0;
+      c.hwL = c.padL + Math.max(0, c.silkL + gL - c.padL) * f;
+      c.hwR = c.padR + Math.max(0, c.silkR + gR - c.padR) * f;
+      c.hhB = c.padB + Math.max(0, c.silkB + gB - c.padB) * f;
+      c.hhT = c.padT + Math.max(0, c.silkT + gT - c.padT) * f;
       c.hw = (c.hwL + c.hwR) / 2;
       c.hh = (c.hhB + c.hhT) / 2;
     }
@@ -2484,14 +2571,16 @@
   }
 
   /** 切换密度档位：改写 MIN_GAP 与丝印折算，并对当前元件生效 */
-  function applyDensity(key, customGap, silkOn, comps) {
+  function applyDensity(key, customGap, silkOn, comps, silkGap) {
     var p = DENSITY_PRESETS[key] || DENSITY_PRESETS.normal;
     var label = DENSITY_PRESETS[key] ? p.label : key === "custom" ? "自定义" : p.label;
     var gap = Number(customGap);
     if (!isFinite(gap) || gap < 0) gap = p.gap;
-    DENSITY = { key: key || "normal", label: label, gap: gap, silk: silkOn === false ? 0 : p.silk };
+    var sg = silkGap == null ? SILK_GAP : Math.max(0, Number(silkGap) || 0);
+    DENSITY = { key: key || "normal", label: label, gap: gap, silk: silkOn === false ? 0 : p.silk, silkGap: sg };
     MIN_GAP = DENSITY.gap;
-    if (comps && comps.length) applySilkFactor(comps, DENSITY.silk);
+    SILK_GAP = sg;
+    if (comps && comps.length) applySilkFactor(comps, DENSITY.silk, sg);
     return DENSITY;
   }
 
@@ -2499,7 +2588,7 @@
     var el = $("densityInfo");
     if (!el) return;
     el.textContent = DENSITY.label + " · " + DENSITY.gap + "mil · 丝印 " +
-      Math.round(DENSITY.silk * 100) + "%" + (estimated ? "（估算）" : "");
+      Math.round(DENSITY.silk * 100) + "% · +" + (DENSITY.silkGap || 0) + "mil" + (estimated ? "（估算）" : "");
   }
   async function readComponents() {
     var comps = await eda.pcb_PrimitiveComponent.getAll();
@@ -2562,10 +2651,14 @@
     // 丝印（位号）也要占地，否则只按焊盘算间距必然压字
     var silkMarks = await readSilkTexts();
     var silkInfo = markSilk(list, silkMarks);
-    applySilkFactor(list, DENSITY.silk);
+    applySilkFactor(list, DENSITY.silk, DENSITY.silkGap);
+    // 认不出位号的丝印同样占地，做成不可移动障碍
+    var obstacles = buildSilkObstacles(silkInfo.unowned);
+    applySilkFactor(obstacles, 1, 0);
 
     return {
       list: list,
+      obstacles: obstacles,
       nets: Object.keys(netMap).map(function (n) { return netMap[n]; }),
       silk: silkInfo,
       silkMarks: silkMarks
@@ -2591,17 +2684,24 @@
   }
 
   function overlapPairList() {
+    // 障碍（未归属丝印）也算进去，否则会漏报"元件压住板级注释"
+    var all = ctx.comps.concat(ctx.obstacles || []);
     var list = [];
-    for (var i = 0; i < ctx.comps.length; i++) {
-      for (var j = i + 1; j < ctx.comps.length; j++) {
-        if (overlaps(ctx.comps[i], ctx.comps[j], 0)) {
-          list.push(ctx.comps[i].designator + "×" + ctx.comps[j].designator);
+    for (var i = 0; i < all.length; i++) {
+      for (var j = i + 1; j < all.length; j++) {
+        if (overlaps(all[i], all[j], 0)) {
+          list.push((all[i].designator || all[i].silkText || "丝印") + "×" +
+            (all[j].designator || all[j].silkText || "丝印"));
         }
       }
     }
     return list;
   }
   function countOverlapPairs() { return overlapPairList().length; }
+  /** 全量代价：元件 + 丝印障碍，口径与统计一致 */
+  function fullCost() {
+    return costOf(ctx.comps.concat(ctx.obstacles || []), ctx.nets, ctx.bbox);
+  }
 
   async function refresh() {
     if (!edaReady()) {
@@ -2626,7 +2726,7 @@
       else useBoardStack();
 
       var r = await readComponents();
-      ctx.comps = r.list; ctx.nets = r.nets;
+      ctx.comps = r.list; ctx.nets = r.nets; ctx.obstacles = r.obstacles || [];
       var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
       $("compCount").textContent = movable + " / " + (ctx.comps.length - movable);
       $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
@@ -2640,7 +2740,7 @@
         showNote($("stateNote"), "未检测到板框（图层 11）。没有板框时无法约束在板内，请先画板框。");
       }
 
-      $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
+      $("optCost").textContent = "当前代价 " + num(fullCost().total);
       $("btnApply").disabled = true;
       pendingLocal = null;
       hide($("optResult"));
@@ -2683,7 +2783,9 @@
     reroute: true,
     density: "normal",
     minGap: 20,
-    silkOn: true
+    silkOn: true,
+    silkGap: 10,
+    silkFont: 40
   };
   var cfg = Object.assign({}, DEFAULT_CFG);
 
@@ -2719,7 +2821,10 @@
     $("density").value = cfg.density || "normal";
     $("minGap").value = cfg.minGap == null ? 20 : cfg.minGap;
     $("silkOn").checked = cfg.silkOn !== false;
-    applyDensity(cfg.density || "normal", cfg.minGap, $("silkOn").checked, null);
+    $("silkGap").value = cfg.silkGap == null ? 10 : cfg.silkGap;
+    $("silkFont").value = cfg.silkFont == null ? 40 : cfg.silkFont;
+    if (cfg.silkFont) SILK_FONT = Number(cfg.silkFont) || SILK_FONT;
+    applyDensity(cfg.density || "normal", cfg.minGap, $("silkOn").checked, null, Number($("silkGap").value));
     updateDensityText();
     updateBackendText();
   }
@@ -2739,6 +2844,9 @@
     cfg.minGap = Number($("minGap").value);
     if (!isFinite(cfg.minGap) || cfg.minGap < 0) cfg.minGap = DENSITY_PRESETS[cfg.density] ? DENSITY_PRESETS[cfg.density].gap : 20;
     cfg.silkOn = $("silkOn").checked;
+    cfg.silkGap = Number($("silkGap").value);
+    if (!isFinite(cfg.silkGap) || cfg.silkGap < 0) cfg.silkGap = 10;
+    cfg.silkFont = Number($("silkFont").value) || 40;
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
     try { if (eda && eda.sys_Storage) eda.sys_Storage.setExtensionUserConfig(CFG_KEY, cfg); } catch (e) {}
     updateBackendText();
@@ -2969,9 +3077,11 @@
 
   /** 本地约束优化：只做小幅位移，产出变更清单 */
   function localPass(maxShift) {
-    var before = costOf(ctx.comps, ctx.nets, ctx.bbox);
+    // 认不出位号的丝印也当障碍，一起参与布局
+    var all = ctx.comps.concat(ctx.obstacles || []);
+    var before = costOf(all, ctx.nets, ctx.bbox);
     var res = anneal({
-      comps: ctx.comps,
+      comps: all,
       nets: ctx.nets,
       bbox: ctx.bbox,
       iterations: Number($("iterations").value) || 24000,
@@ -2979,40 +3089,54 @@
       maxShift: maxShift
     });
     var byId = {};
-    ctx.comps.forEach(function (c) { byId[c.id] = c; });
+    all.forEach(function (c) { byId[c.id] = c; });
 
-    // 连"本来就重叠"的元件一起合法化，否则历史遗留的挤压会一直存在
-    var legal = legalize(res.positions, ctx.comps, ctx.bbox);
-    var finalPos = legal.positions.length ? legal.positions : res.positions;
+    // 历史遗留的重叠一并合法化；解不开的元件原地不动（不会出现在 positions 里）
+    var legal = legalize(res.positions, all, ctx.bbox);
+    var finalPos = legal.positions;
 
-    var afterComps = finalPos.map(function (p) {
-      var c = byId[p.id];
+    var moveById = {};
+    finalPos.forEach(function (p) { moveById[p.id] = p; });
+
+    // 应用后全量几何：未动的保持原位 + 要动的换新位
+    var afterAll = all.map(function (c) {
+      var p = moveById[c.id];
+      if (!p) return c;
       return {
-        id: p.id, x: p.x, y: p.y,
+        id: c.id, x: p.x, y: p.y,
         hw: c.hw, hh: c.hh,
         hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
         locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR
       };
     });
-    // 自检：用与界面同一判据再数一遍，防止"算法认为没重叠、界面报重叠"
+
+    // 自检：用与界面同一判据数一遍，防止"算法认为没重叠、界面报重叠"
     var pairAfter = 0;
-    for (var a1 = 0; a1 < afterComps.length; a1++) {
-      for (var b1 = a1 + 1; b1 < afterComps.length; b1++) {
-        if (overlaps(afterComps[a1], afterComps[b1], 0)) pairAfter++;
+    for (var a1 = 0; a1 < afterAll.length; a1++) {
+      for (var b1 = a1 + 1; b1 < afterAll.length; b1++) {
+        if (overlaps(afterAll[a1], afterAll[b1], 0)) pairAfter++;
       }
     }
-    var after = costOf(afterComps, ctx.nets, ctx.bbox);
+    var after = costOf(afterAll, ctx.nets, ctx.bbox);
 
     var moves = [];
     finalPos.forEach(function (p) {
       var c = byId[p.id];
-      if (!c || c.locked) return;
+      if (!c || c.locked || c.virtual) return;
       var dx = p.x - c.x, dy = p.y - c.y;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
       moves.push({ id: p.id, designator: c.designator, x: p.x, y: p.y, dx: dx, dy: dy });
     });
 
-    return { positions: finalPos, moves: moves, before: before, after: after, rejected: res.rejected, unresolved: legal.unresolved.length, pairAfter: pairAfter };
+    return {
+      positions: finalPos,
+      moves: moves,
+      before: before,
+      after: after,
+      rejected: res.rejected,
+      unresolved: legal.unresolved.length,
+      pairAfter: pairAfter
+    };
   }
 
   function buildReviewPayload(goal, moves, drc) {
@@ -3072,11 +3196,15 @@
     });
 
     if (!wanted.length) return { positions: [], skipped: skipped, unresolved: 0 };
-    var legal = legalize(wanted.map(function (w) { return { id: w.id, x: w.x, y: w.y }; }), ctx.comps, ctx.bbox);
+    var legal = legalize(
+      wanted.map(function (w) { return { id: w.id, x: w.x, y: w.y }; }),
+      ctx.comps.concat(ctx.obstacles || []),
+      ctx.bbox
+    );
     return { positions: legal.positions, skipped: skipped, unresolved: legal.unresolved.length };
   }
 
-  function renderMetrics(before, after) {
+  function renderMetrics(before, after, unresolved) {
     var m = $("aiMetrics");
     m.innerHTML = "";
     show(m);
@@ -3092,6 +3220,7 @@
     metric("变化", (delta >= 0 ? "-" : "+") + num(Math.abs(delta), 1) + "%", delta >= 0 ? "good" : "bad");
     var pairs = countOverlapPairs();
     metric("含丝印重叠", pairs + " 对", pairs === 0 ? "good" : "bad");
+    if (unresolved) metric("解不开", unresolved + " 个", "bad");
   }
 
   function renderChanges(moves) {
@@ -3132,7 +3261,7 @@
     if (!baseline) baseline = ctx.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
     $("btnRollback").disabled = false;
 
-    var beforeCost = costOf(ctx.comps, ctx.nets, ctx.bbox);
+    var beforeCost = fullCost();
     var drc = { state: "unknown", total: -1, counts: {} };
     logLine("① 本地约束优化（位移 ≤" + maxShift + " mil，密度 " + DENSITY.label +
       "：间距 " + DENSITY.gap + " mil、丝印占位 " + Math.round(DENSITY.silk * 100) + "%，重叠为硬约束）");
@@ -3141,7 +3270,7 @@
       var local = localPass(maxShift);
       if (!local.moves.length) {
         logLine("  没有可改进的位移，收工。");
-        renderMetrics(beforeCost, local.after);
+        renderMetrics(beforeCost, local.after, local.unresolved);
         done("当前布局已接近局部最优，无需调整");
         return;
       }
@@ -3152,7 +3281,7 @@
       if (route) logLine("  自动布线 " + (route.error ? "失败：" + route.error : route.routed + "/" + route.total + " 网"));
 
       var r = await readComponents();
-      ctx.comps = r.list; ctx.nets = r.nets;
+      ctx.comps = r.list; ctx.nets = r.nets; ctx.obstacles = r.obstacles || [];
       logLine("  应用后：含丝印重叠 " + countOverlapPairs() + " 对，未解 " + (local.unresolved || 0) + " 个");
       drc = await drcQuiet();
       logLine("② DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
@@ -3160,7 +3289,7 @@
 
       var moves = local.moves.slice();
       renderChanges(moves);
-      renderMetrics(beforeCost, costOf(ctx.comps, ctx.nets, ctx.bbox));
+      renderMetrics(beforeCost, fullCost(), local.unresolved);
 
       if (maxRounds > 0 && cfg.base) {
         for (var round = 1; round <= maxRounds; round++) {
@@ -3209,13 +3338,13 @@
           drc = await drcQuiet();
           logLine("  DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
           renderChanges(moves);
-          renderMetrics(beforeCost, costOf(ctx.comps, ctx.nets, ctx.bbox));
+          renderMetrics(beforeCost, fullCost(), local.unresolved);
         }
       } else if (maxRounds > 0) {
         logLine("③ 未填接口地址，跳过 AI 审核（只跑本地 + 复验）");
       }
 
-      var finalCost = costOf(ctx.comps, ctx.nets, ctx.bbox);
+      var finalCost = fullCost();
       var pairs = countOverlapPairs();
       var secs = ((Date.now() - t0) / 1000).toFixed(1);
       var pct = beforeCost.total > 0 ? ((beforeCost.total - finalCost.total) / beforeCost.total * 100).toFixed(1) : "0";
@@ -3305,8 +3434,8 @@
       var n = await applyPositions(pendingLocal.positions, "AI布局-本地求解");
       var route = await reroute();
       var r = await readComponents();
-      ctx.comps = r.list; ctx.nets = r.nets;
-      $("optCost").textContent = "当前代价 " + num(costOf(ctx.comps, ctx.nets, ctx.bbox).total);
+      ctx.comps = r.list; ctx.nets = r.nets; ctx.obstacles = r.obstacles || [];
+      $("optCost").textContent = "当前代价 " + num(fullCost().total);
       $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
       hide($("optResult"));
       pendingLocal = null;
@@ -3370,18 +3499,30 @@
   $("density").addEventListener("change", function () {
     var k = this.value;
     if (k !== "custom" && DENSITY_PRESETS[k]) $("minGap").value = DENSITY_PRESETS[k].gap;
-    applyDensity(k, Number($("minGap").value), $("silkOn").checked, ctx.comps);
+    applyDensity(k, Number($("minGap").value), $("silkOn").checked, ctx.comps, Number($("silkGap").value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
     updateDensityText();
-    done("摆放密度：" + DENSITY.label + "（间距 " + DENSITY.gap + "mil，丝印 " + Math.round(DENSITY.silk * 100) + "%）");
+    done("摆放密度：" + DENSITY.label + "（间距 " + DENSITY.gap + "mil，丝印 " + Math.round(DENSITY.silk * 100) + "% +" + DENSITY.silkGap + "mil）");
   });
   $("minGap").addEventListener("input", function () {
     $("density").value = "custom";
-    applyDensity("custom", Number(this.value), $("silkOn").checked, ctx.comps);
+    applyDensity("custom", Number(this.value), $("silkOn").checked, ctx.comps, Number($("silkGap").value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
     updateDensityText();
   });
   $("silkOn").addEventListener("change", function () {
-    applyDensity($("density").value, Number($("minGap").value), this.checked, ctx.comps);
+    applyDensity($("density").value, Number($("minGap").value), this.checked, ctx.comps, Number($("silkGap").value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
     updateDensityText();
+  });
+  $("silkGap").addEventListener("input", function () {
+    applyDensity($("density").value, Number($("minGap").value), $("silkOn").checked, ctx.comps, Number(this.value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
+    updateDensityText();
+  });
+  $("silkFont").addEventListener("change", function () {
+    var v = Number(this.value);
+    if (v > 0 && v !== SILK_FONT) { SILK_FONT = v; refresh(); }
   });
 
   $("stackupPick").addEventListener("change", function () {

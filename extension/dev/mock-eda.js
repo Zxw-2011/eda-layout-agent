@@ -228,6 +228,18 @@
             };
           })(c._st, des, offY));
         }
+        // 板级丝印注释（没有位号）：用于验证"未归属文字当障碍"
+        out.push((function () {
+          var bx = 640, by = 160;
+          return {
+            getState_Text: function () { return "REV 1.2 555-BREATH"; },
+            getState_X: function () { return bx; },
+            getState_Y: function () { return by; },
+            getState_FontSize: function () { return 32; },
+            getState_Rotation: function () { return 0; },
+            getState_Layer: function () { return 1; }
+          };
+        })());
         return out;
       }
     },
