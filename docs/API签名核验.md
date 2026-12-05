@@ -77,3 +77,38 @@ eda.pcb_Document.startAutoRouting  function
 - `getGeometry()` 引脚坐标回读
 
 > 这四项是第 2 步之后真实模式开发的前置，拿到真实 `.eprj3` 后立即补测。
+
+---
+
+## 位号（丝印文字）实测（0.9.0，PCB 画布激活时）
+
+`pcb_PrimitiveText` 不存在，`pcb_PrimitiveString` 是**自由文本**（`create/delete/modify` + `getState_Text`），
+而**器件位号**是挂在器件下的**属性图元**：
+
+```js
+// 类：PCB_PrimitiveAttribute / IPCB_PrimitiveAttribute
+const list = await eda.pcb_PrimitiveAttribute.getAll();        // 可传 layer，建议不传后自己过滤
+// 关键 getter：
+//   getState_PrimitiveId / getState_ParentPrimitiveId（所属器件）
+//   getState_Key（"Designator"）/ getState_Value（"R1"）
+//   getState_KeyVisible / getState_ValueVisible
+//   getState_X / getState_Y / getState_AlignMode / getState_FontSize / getState_Rotation / getState_Layer
+// modify(primitiveId, { x, y, alignMode, valueVisible, fontSize, rotation, ... })
+// delete(primitiveId | [ids])
+```
+
+实测一台 18 元件板：
+
+| 项 | 值 |
+|---|---|
+| 属性总数 | 54（每件 Footprint / Device / Designator 三条） |
+| Designator 条数 | 18 |
+| 字号 | 45 mil |
+| 层 | 3（顶层丝印） |
+| alignMode | 3（左下）/ 随旋转变化 |
+| `modify(id,{x,y,alignMode:5})` | 生效，回读坐标一致 |
+| `modify(id,{valueVisible:false})` | 生效，`getAll` 里仍有该属性（可恢复） |
+| 命令组回滚 | 坐标与可见性都恢复 |
+
+`alignMode` 是**列优先**：1~3 左列（上/中/下），4~6 中列，7~9 右列。
+文字外框中心 = 锚点 + 半宽/半高，方向由该枚举决定；算错会让位号框整体偏一个字宽（见 8.21）。

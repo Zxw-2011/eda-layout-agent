@@ -2275,73 +2275,106 @@ var edaEsbuildExportName = (function () {
    * 读 PCB 丝印文字（位号/值）。不同版本 getter 命名不一致，逐个试探；
    * 全都没有就返回空数组，由 applySilkFactor 回退到"按位号长度估算"。
    */
+  /**
+   * 读 PCB 上的位号文字。
+   *
+   * 关键：位号**不是** pcb_PrimitiveString（那是自由文本），而是挂在器件下的
+   * pcb_PrimitiveAttribute，key 为 "Designator"。它带 x/y/alignMode/fontSize，
+   * 所以既能算占位，也能真的移动或隐藏（见 applyDesignatorPlan / hideDesignators）。
+   */
   async function readSilkTexts() {
     var out = [];
     var api = null;
-    try { api = eda.pcb_PrimitiveText; } catch (e) { return out; }
+    try { api = eda.pcb_PrimitiveAttribute; } catch (e) { return out; }
     if (!api || !api.getAll) return out;
 
     var list = [];
     try { list = (await api.getAll()) || []; } catch (e) { return out; }
 
-    var textGetters = ["getState_Text", "getState_Content", "getState_String", "getState_TextString"];
-    var fontGetters = ["getState_FontSize", "getState_TextSize", "getState_TextHeight", "getState_Height"];
-
     for (var i = 0; i < list.length; i++) {
-      var t = list[i];
-      if (!t) continue;
+      var a = list[i];
+      if (!a) continue;
+
+      var key = "";
+      try { key = String(a.getState_Key ? a.getState_Key() : ""); } catch (e1) {}
+      // 位号是 Designator；其它可见属性（Name/型号等）也是丝印文字，当障碍处理
+      var isDes = !key || /^(designator|位号)$/i.test(key);
+
+      var vis = true;
+      try { vis = a.getState_ValueVisible ? !!a.getState_ValueVisible() : true; } catch (e2) {}
+      if (!vis) continue;
 
       var txt = "";
-      for (var n = 0; n < textGetters.length; n++) {
-        try {
-          if (typeof t[textGetters[n]] === "function") {
-            var v = t[textGetters[n]]();
-            if (v != null && String(v) !== "") { txt = String(v); break; }
-          }
-        } catch (e1) {}
-      }
+      try { txt = String(a.getState_Value ? a.getState_Value() : ""); } catch (e3) {}
       if (!txt) continue;
 
       var layer = null;
-      try { layer = t.getState_Layer ? Number(t.getState_Layer()) : null; } catch (e2) {}
-      // 只认顶层(1)/底层(2)丝印；取不到层号就照收
-      if (layer != null && layer !== 1 && layer !== 2) continue;
+      try { layer = a.getState_Layer ? Number(a.getState_Layer()) : null; } catch (e4) {}
+      // 3 = 顶层丝印，4 = 底层丝印
+      if (layer != null && layer !== 3 && layer !== 4) continue;
 
-      var x = 0, y = 0, fs = 0, rot = 0;
-      try { x = Number(t.getState_X()) || 0; } catch (e3) {}
-      try { y = Number(t.getState_Y()) || 0; } catch (e4) {}
-      for (var f = 0; f < fontGetters.length; f++) {
-        try {
-          if (typeof t[fontGetters[f]] === "function") {
-            var fv = Number(t[fontGetters[f]]());
-            if (fv > 0) { fs = fv; break; }
-          }
-        } catch (e5) {}
-      }
+      var x = 0, y = 0, fs = 0, rot = 0, align = 5;
+      try { x = Number(a.getState_X()) || 0; } catch (e5) {}
+      try { y = Number(a.getState_Y()) || 0; } catch (e6) {}
+      try { fs = Number(a.getState_FontSize()) || 0; } catch (e7) {}
       if (!(fs > 0)) fs = SILK_FONT;
-      try { rot = Number(t.getState_Rotation ? t.getState_Rotation() : 0) || 0; } catch (e6) {}
+      try { rot = Number(a.getState_Rotation ? a.getState_Rotation() : 0) || 0; } catch (e8) {}
+      try { align = Number(a.getState_AlignMode ? a.getState_AlignMode() : 5) || 5; } catch (e9) {}
 
-      // 文字外框：字宽约 0.72 字高，行高 1.3 字高（笔画粗细也算进去）；旋转后取轴对齐包络
-      var w = txt.length * fs * 0.72;
-      var h = fs * 1.3;
-      var rad = (rot * Math.PI) / 180;
-      out.push({
+      // 字宽 ≈ 0.68 字高 + 少量边距，行高 1.2 字高；旋转后取轴对齐包络
+      var w = txt.length * fs * 0.68 + fs * 0.25;
+      var h = fs * 1.2;
+      var rad = (((rot % 180) + 180) % 180) * Math.PI / 180;
+      var mark = {
+        id: a.getState_PrimitiveId ? a.getState_PrimitiveId() : null,
         text: txt,
+        isDes: isDes,
         layer: layer,
+        fs: fs,
+        rot: rot,
+        align: align,
         x: x,
         y: y,
         hw: (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) / 2,
         hh: (Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad))) / 2
-      });
+      };
+      var ctr = textCenterFromAnchor(mark);
+      mark.cx = ctr.x;
+      mark.cy = ctr.y;
+      out.push(mark);
     }
     return out;
   }
 
   /**
-   * 把丝印归属到元件，记录"含丝印"的四向占地。
-   * 四向而不是对称：位号只放在元件下方时，上方不该被凭空占用。
-   * 幂等：焊盘尺寸只存一次，重复调用不会越滚越大。
+   * 文本锚点 → 外框中心。alignMode 1~9：先左右（左中右），再上下（上中下）。
+   * y 轴向上，所以 TOP 的框在锚点下方。
    */
+  function textCenterFromAnchor(mark) {
+    var a = Number(mark.align) || 5;
+    if (a < 1 || a > 9) a = 5;
+    // 枚举是"列优先"：1 左中右的上，2 左中右的中，3 左中右的下……
+    var col = Math.floor((a - 1) / 3); // 0 左 / 1 中 / 2 右
+    var row = (a - 1) % 3;             // 0 上 / 1 中 / 2 下
+    var dx = col === 0 ? mark.hw : col === 2 ? -mark.hw : 0;
+    var dy = row === 0 ? -mark.hh : row === 2 ? mark.hh : 0;
+    return { x: mark.x + dx, y: mark.y + dy };
+  }
+
+  /** 矩形工具：位号排布要算大量 AABB，独立出来免得和四向 boxOf 混用 */
+  function rectOf(x, y, hw, hh) {
+    return { x0: x - hw, x1: x + hw, y0: y - hh, y1: y + hh };
+  }
+  function rectHit(a, b, gap) {
+    var g = gap || 0;
+    return a.x0 < b.x1 + g && a.x1 + g > b.x0 && a.y0 < b.y1 + g && a.y1 + g > b.y0;
+  }
+  function rectInBoard(r, bbox, edge) {
+    if (!bbox) return true;
+    var m = edge == null ? (bbox.margin == null ? 15 : bbox.margin) : edge;
+    return r.x0 >= bbox.x0 + m && r.x1 <= bbox.x1 - m && r.y0 >= bbox.y0 + m && r.y1 <= bbox.y1 - m;
+  }
+
   /** 位号与文字内容是否匹配：整串相等，或按分隔符切开后含该位号（避免 R1 误配 R10） */
   function silkMatches(designator, text) {
     var d = String(designator || "").trim().toUpperCase();
@@ -2372,6 +2405,8 @@ var edaEsbuildExportName = (function () {
       }
       c0.silkL = 0; c0.silkR = 0; c0.silkB = 0; c0.silkT = 0;
       c0.silkText = null;
+      c0.silkId = null;
+      c0.silkMark = null;
     }
 
     for (k = 0; k < (marks || []).length; k++) {
@@ -2393,10 +2428,12 @@ var edaEsbuildExportName = (function () {
       if (!owner) { info.unowned.push(m); continue; }
 
       // 文字外框相对元件原点的四向距离；负值说明在另一侧，忽略该侧
-      var sL = owner.x - (m.x - m.hw);
-      var sR = (m.x + m.hw) - owner.x;
-      var sB = owner.y - (m.y - m.hh);
-      var sT = (m.y + m.hh) - owner.y;
+      var mx = m.cx == null ? m.x : m.cx;
+      var my = m.cy == null ? m.y : m.cy;
+      var sL = owner.x - (mx - m.hw);
+      var sR = (mx + m.hw) - owner.x;
+      var sB = owner.y - (my - m.hh);
+      var sT = (my + m.hh) - owner.y;
       sL = Math.min(Math.max(sL, 0), owner.padL + SILK_MAX_EXT);
       sR = Math.min(Math.max(sR, 0), owner.padR + SILK_MAX_EXT);
       sB = Math.min(Math.max(sB, 0), owner.padB + SILK_MAX_EXT);
@@ -2405,7 +2442,11 @@ var edaEsbuildExportName = (function () {
       if (sR > owner.silkR) owner.silkR = sR;
       if (sB > owner.silkB) owner.silkB = sB;
       if (sT > owner.silkT) owner.silkT = sT;
-      if (!owner.silkText) owner.silkText = m.text;
+      if (!owner.silkText) {
+        owner.silkText = m.text;
+        owner.silkId = m.id;
+        owner.silkMark = m;
+      }
       info.owned++;
     }
 
@@ -2448,6 +2489,231 @@ var edaEsbuildExportName = (function () {
       });
     }
     return out;
+  }
+
+  /** 给元件挂上自己的位号图元（按位号内容匹配），返回挂上的数量 */
+  function attachMarks(comps, marks) {
+    var n = 0;
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      c.silkId = null;
+      c.silkMark = null;
+      c.silkText = null;
+      if (c.virtual) continue;
+      for (var k = 0; k < (marks || []).length; k++) {
+        var m = marks[k];
+        if (m && m.id && silkMatches(c.designator, m.text)) {
+          c.silkId = m.id;
+          c.silkMark = m;
+          c.silkText = m.text;
+          n++;
+          break;
+        }
+      }
+    }
+    return n;
+  }
+
+  /**
+   * 位号排布：把每个位号文字摆到元件四周"不压焊盘、不压别人位号、不出板"的位置。
+   *
+   * 这和"把丝印折进元件占位"是两件事：那个只会把元件撑大，位号本身还在原地压字；
+   * 这里才真的动文字坐标（applyDesignatorPlan 落到 pcb_PrimitiveAttribute.modify）。
+   *
+   * 候选顺序：原位 → 下/上/右/左 → 四角 → 更外两圈，取第一个合法位置。
+   */
+  function planDesignators(comps, marks, opts) {
+    var o = opts || {};
+    var bbox = o.bbox || null;
+    var clearance = o.clearance == null ? 12 : Math.max(0, Number(o.clearance) || 0);
+    var padGap = o.padGap == null ? 6 : Math.max(0, Number(o.padGap) || 0);
+    var edge = o.edge == null ? (bbox && bbox.margin != null ? bbox.margin : 15) : o.edge;
+
+    var res = { moves: [], kept: 0, failed: [], boxes: [], pads: 0 };
+
+    // 所有焊盘当硬障碍（含自己的）
+    var padRects = [];
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.virtual) continue;
+      var pL = c.padL == null ? c.hw : c.padL;
+      var pR = c.padR == null ? c.hw : c.padR;
+      var pB = c.padB == null ? c.hh : c.padB;
+      var pT = c.padT == null ? c.hh : c.padT;
+      padRects.push({ x0: c.x - pL, x1: c.x + pR, y0: c.y - pB, y1: c.y + pT, id: c.id });
+    }
+    res.pads = padRects.length;
+
+    // 先挂位号，再用传入的 marks 覆盖（marks 是刚读到的真实坐标）
+    attachMarks(comps, marks);
+
+    var tasks = [];
+    for (i = 0; i < comps.length; i++) {
+      var cc = comps[i];
+      if (cc.virtual || !cc.silkMark) continue;
+      var area = ((cc.padL || cc.hw) + (cc.padR || cc.hw)) * ((cc.padB || cc.hh) + (cc.padT || cc.hh));
+      tasks.push({ comp: cc, mark: cc.silkMark, area: area });
+    }
+    // 大件先占位：它四周最紧，晚占就没地方了
+    tasks.sort(function (a, b) { return b.area - a.area; });
+
+    var placed = [];
+    for (i = 0; i < tasks.length; i++) {
+      var t = tasks[i], comp = t.comp, mk = t.mark;
+      var hw = mk.hw, hh = mk.hh;
+      var pL = comp.padL == null ? comp.hw : comp.padL;
+      var pR = comp.padR == null ? comp.hw : comp.padR;
+      var pB = comp.padB == null ? comp.hh : comp.padB;
+      var pT = comp.padT == null ? comp.hh : comp.padT;
+      var px0 = comp.x - pL, px1 = comp.x + pR;
+      var py0 = comp.y - pB, py1 = comp.y + pT;
+
+      var cands = [{ x: mk.cx, y: mk.cy, why: "keep" }];
+      var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
+      for (var r = 0; r < rings.length; r++) {
+        var g = rings[r];
+        cands.push({ x: comp.x, y: py0 - g - hh, why: "below" });
+        cands.push({ x: comp.x, y: py1 + g + hh, why: "above" });
+        cands.push({ x: px1 + g + hw, y: comp.y, why: "right" });
+        cands.push({ x: px0 - g - hw, y: comp.y, why: "left" });
+        cands.push({ x: px1 + g + hw, y: py0 - g - hh, why: "右下" });
+        cands.push({ x: px0 - g - hw, y: py0 - g - hh, why: "左下" });
+        cands.push({ x: px1 + g + hw, y: py1 + g + hh, why: "右上" });
+        cands.push({ x: px0 - g - hw, y: py1 + g + hh, why: "左上" });
+      }
+
+      var pick = null;
+      for (var k = 0; k < cands.length; k++) {
+        var cd = cands[k];
+        var rect = rectOf(cd.x, cd.y, hw, hh);
+        if (!rectInBoard(rect, bbox, edge)) continue;
+        var bad = false;
+        for (var q = 0; q < padRects.length; q++) {
+          if (rectHit(rect, padRects[q], padGap)) { bad = true; break; }
+        }
+        if (bad) continue;
+        for (q = 0; q < placed.length; q++) {
+          if (rectHit(rect, placed[q], clearance)) { bad = true; break; }
+        }
+        if (bad) continue;
+        pick = cd;
+        break;
+      }
+
+      if (!pick) {
+        // 挤不开就留在原位：宁可留着，也不要把位号甩到板外
+        pick = { x: mk.cx, y: mk.cy, why: "unresolved" };
+        res.failed.push(comp.designator);
+      }
+
+      var box = rectOf(pick.x, pick.y, hw, hh);
+      placed.push(box);
+
+      if (pick.why === "keep") res.kept++;
+      else if (pick.why === "unresolved") { /* 计入 failed，不产生位移 */ }
+      else {
+        res.moves.push({
+          id: mk.id,
+          designator: comp.designator,
+          x: Math.round(pick.x),
+          y: Math.round(pick.y),
+          fromX: Math.round(mk.cx),
+          fromY: Math.round(mk.cy),
+          why: pick.why
+        });
+      }
+    }
+
+    res.boxes = placed;
+    // 自检：位号框之间还剩几对相压
+    var pairs = 0;
+    for (i = 0; i < placed.length; i++) {
+      for (var j = i + 1; j < placed.length; j++) if (rectHit(placed[i], placed[j], 0)) pairs++;
+    }
+    res.pairsAfter = pairs;
+    return res;
+  }
+
+  /**
+   * 把位号排布落到画布：改 x/y 并统一成居中对齐（居中后坐标即外框中心，几何可预测）。
+   * 传 groupId 时并入调用方的命令组，方便整组撤销。
+   */
+  async function applyDesignatorPlan(plan, groupId) {
+    if (!plan || !plan.moves || !plan.moves.length) return 0;
+    var own = null;
+    var n = 0;
+    try {
+      if (!groupId) {
+        var g = await eda.pcb_Document.beginCommandGroup("AI布局-位号排布");
+        own = g && g.groupId;
+        groupId = own;
+      }
+      for (var i = 0; i < plan.moves.length; i++) {
+        var m = plan.moves[i];
+        if (!m || !m.id) continue;
+        await eda.pcb_PrimitiveAttribute.modify(m.id, { x: m.x, y: m.y, alignMode: 5 });
+        n++;
+      }
+      if (own) {
+        await eda.pcb_Document.commitCommandGroup(own);
+        own = null;
+        await eda.pcb_Document.save();
+      }
+      return n;
+    } catch (e) {
+      if (own) { try { await eda.pcb_Document.rollbackCommandGroup(own); } catch (e2) {} }
+      throw e;
+    }
+  }
+
+  /**
+   * 隐藏/恢复位号（等效"布局时删掉位号"，但可撤销、不丢信息）。
+   * 只动 valueVisible，Key 与器件属性都保留，出生产文件不受影响。
+   */
+  async function hideDesignators(marks, hide, groupId) {
+    var list = [];
+    for (var i = 0; i < (marks || []).length; i++) if (marks[i] && marks[i].id) list.push(marks[i]);
+    if (!list.length) return 0;
+    var own = null;
+    var n = 0;
+    try {
+      if (!groupId) {
+        var g = await eda.pcb_Document.beginCommandGroup(hide ? "AI布局-隐藏位号" : "AI布局-显示位号");
+        own = g && g.groupId;
+        groupId = own;
+      }
+      for (i = 0; i < list.length; i++) {
+        await eda.pcb_PrimitiveAttribute.modify(list[i].id, { valueVisible: !hide });
+        n++;
+      }
+      if (own) {
+        await eda.pcb_Document.commitCommandGroup(own);
+        own = null;
+        await eda.pcb_Document.save();
+      }
+      return n;
+    } catch (e) {
+      if (own) { try { await eda.pcb_Document.rollbackCommandGroup(own); } catch (e2) {} }
+      throw e;
+    }
+  }
+
+  /**
+   * 位号处理模式：
+   *   place   位号跟着元件重排（元件占位只算焊盘，位号自己找空位）
+   *   ignore  完全不管位号（可顺手隐藏）
+   *   reserve 不移动位号，把位号折进元件占位（上一版行为）
+   */
+  function resolveSilkMode(mode, hide) {
+    var m = String(mode || "place").toLowerCase();
+    if (m !== "place" && m !== "ignore" && m !== "reserve") m = "place";
+    return {
+      mode: m,
+      hide: !!hide,
+      silkFactor: m === "reserve" ? 1 : 0,
+      gapScale: m === "place" ? 1.4 : 1,
+      movesDesignators: m === "place"
+    };
   }
 
   /**
@@ -2688,7 +2954,7 @@ var edaEsbuildExportName = (function () {
     return {};
   }
 
-  /** 菜单：本地求解（离线兜底） */
+  /** 菜单：本地求解（离线兜底）—— 受约束优化 + 位号重排 + 布通率不足自动加间距重试 */
   async function localOptimize() {
     var groupId = null;
     try {
@@ -2705,89 +2971,151 @@ var edaEsbuildExportName = (function () {
 
       var cfg = await readCfg();
       var dens = resolveDensity(cfg.density, cfg.minGap, cfg.silkOn);
+      var mode = resolveSilkMode(cfg.silkMode, cfg.silkHide);
       var silkGap = cfg.silkGap == null ? SILK_GAP : Math.max(0, Number(cfg.silkGap) || 0);
-      applySilkFactor(state.comps, dens.silk, silkGap);
+      var grow = cfg.growOnFail === true;
+      var growRounds = Math.max(0, Math.min(3, Number(cfg.growRounds) || 0));
+      var baseGap = Math.max(4, Math.round(dens.gap * mode.gapScale));
+
       var obstacles = state.obstacles || [];
       applySilkFactor(obstacles, 1, 0);
-
-      // 认不出位号的丝印也当障碍参与布局
+      // 只有 reserve 模式把位号折进元件占位；place/ignore 只算焊盘，位号单独处理
+      applySilkFactor(state.comps, mode.silkFactor, silkGap);
       var all = state.comps.concat(obstacles);
-      var before = costOf(all, state.nets, state.bbox, dens.gap);
-      var result = anneal({
-        comps: all,
-        nets: state.nets,
-        bbox: state.bbox,
-        iterations: 24000,
-        seed: 42,
-        maxShift: 120,
-        gap: dens.gap
-      });
 
-      // 历史遗留的重叠也一并合法化；解不开的元件原地不动
-      var legal = legalize(result.positions, all, state.bbox, dens.gap);
-      var finalPos = legal.positions;
+      var snap = state.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+      var marks0 = state.silkMarks || (await readSilkTexts());
 
-      var moves = [];
-      for (var i = 0; i < finalPos.length; i++) {
-        var p = finalPos[i];
-        var old = null;
-        for (var j = 0; j < state.comps.length; j++) if (state.comps[j].id === p.id) old = state.comps[j];
-        if (!old || old.locked) continue;
-        if (Math.abs(old.x - p.x) < 1 && Math.abs(old.y - p.y) < 1) continue;
-        moves.push({ id: p.id, designator: old.designator, x: p.x, y: p.y });
-      }
-      if (!moves.length) {
-        await toast("当前布局在「" + dens.label + "」密度下已无安全位移可做。\n" +
-          (legal.unresolved.length ? "有 " + legal.unresolved.length + " 个元件因板面拥挤解不开，可把密度调「紧凑」或「极密」再试。" : ""));
-        return;
-      }
-
-      // 应用后全量几何：未动的保持原位 + 要动的换新位
-      var moveById = {};
-      for (var q = 0; q < moves.length; q++) moveById[moves[q].id] = moves[q];
-      var afterAll = all.map(function (c) {
-        var mv = moveById[c.id];
-        if (!mv) return c;
-        return {
-          id: c.id, x: mv.x, y: mv.y,
-          hw: c.hw, hh: c.hh,
-          hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
-          locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR
-        };
-      });
-      var after = costOf(afterAll, state.nets, state.bbox, dens.gap);
-
-      // 应用前再数一遍重叠，确认不会把焊盘/丝印压上
-      var pairsAfter = 0;
-      for (var a1 = 0; a1 < afterAll.length; a1++) {
-        for (var b1 = a1 + 1; b1 < afterAll.length; b1++) {
-          if (overlaps(afterAll[a1], afterAll[b1], 0)) pairsAfter++;
-        }
-      }
-
-      var ok = await confirm(
-        "本地求解结果：\n" +
-        "· 综合代价 " + before.total.toFixed(0) + " → " + after.total.toFixed(0) + "\n" +
-        "· 总线长 " + before.wl.toFixed(0) + " → " + after.wl.toFixed(0) + " mil\n" +
-        "· 元件重叠面积 " + before.overlap.toFixed(0) + " → " + after.overlap.toFixed(0) + " mil²\n" +
-        "· 应用后重叠 " + pairsAfter + " 对（含丝印，0 = 完全不压）\n" +
-        "· 摆放密度 " + dens.label + "：间距 " + dens.gap + " mil、丝印 " + Math.round(dens.silk * 100) + "%、丝印安全距 " + silkGap + " mil\n" +
-        "· 移动 " + moves.length + " 个" + (legal.unresolved.length ? "，另有 " + legal.unresolved.length + " 个解不开保持原位" : "") +
-        "，锁定 " + (state.comps.length - movable) + " 个\n\n" +
-        "移动后已有走线会失效，需重新布线。是否应用？（可 Ctrl+Z 整组撤销）"
-      );
-      if (!ok) { await toast("已取消。"); return; }
-
-      var g = await eda.pcb_Document.beginCommandGroup("AI布局-本地求解");
+      var g = await eda.pcb_Document.beginCommandGroup("AI布局-本地优化");
       groupId = g && g.groupId;
-      for (var m = 0; m < moves.length; m++) {
-        await eda.pcb_PrimitiveComponent.modify(moves[m].id, { x: moves[m].x, y: moves[m].y });
+
+      var attempts = 1 + (grow ? growRounds : 0);
+      var out = null;
+
+      for (var attempt = 0; attempt < attempts; attempt++) {
+        var gap = Math.round(baseGap * Math.pow(1.35, attempt));
+
+        if (attempt > 0) {
+          // 复位到快照：元件回原位，位号回原坐标并恢复可见
+          for (var r = 0; r < snap.length; r++) {
+            await eda.pcb_PrimitiveComponent.modify(snap[r].id, { x: snap[r].x, y: snap[r].y });
+          }
+          for (r = 0; r < marks0.length; r++) {
+            if (!marks0[r].id) continue;
+            await eda.pcb_PrimitiveAttribute.modify(marks0[r].id, {
+              x: marks0[r].x, y: marks0[r].y,
+              alignMode: marks0[r].align || 5,
+              valueVisible: true
+            });
+          }
+          await toast("布通率不足，第 " + attempt + "/" + growRounds + " 次重排：间距加到 " + gap + " mil…");
+        }
+
+        var before = costOf(all, state.nets, state.bbox, gap);
+        var result = anneal({
+          comps: all,
+          nets: state.nets,
+          bbox: state.bbox,
+          iterations: 24000,
+          seed: 42,
+          maxShift: 120,
+          gap: gap
+        });
+        var legal = legalize(result.positions, all, state.bbox, gap);
+
+        var moves = [];
+        for (var i = 0; i < legal.positions.length; i++) {
+          var p0 = legal.positions[i];
+          var old = null;
+          for (var j = 0; j < state.comps.length; j++) if (state.comps[j].id === p0.id) old = state.comps[j];
+          if (!old || old.locked) continue;
+          if (Math.abs(old.x - p0.x) < 1 && Math.abs(old.y - p0.y) < 1) continue;
+          moves.push({ id: p0.id, designator: old.designator, x: p0.x, y: p0.y });
+        }
+        if (!moves.length) {
+          if (groupId) { await eda.pcb_Document.rollbackCommandGroup(groupId); groupId = null; }
+          await toast("当前布局在「" + dens.label + "」密度下已无安全位移可做。" +
+            (legal.unresolved.length ? "\n有 " + legal.unresolved.length + " 个元件因板面拥挤解不开，可把密度调「紧凑」再试。" : ""));
+          return;
+        }
+
+        for (i = 0; i < moves.length; i++) {
+          await eda.pcb_PrimitiveComponent.modify(moves[i].id, { x: moves[i].x, y: moves[i].y });
+        }
+
+        // 位号：按新坐标重排（或隐藏）。marks 重新读，坐标才是当前的
+        var marksNow = await readSilkTexts();
+        var desMoved = 0, desFailed = 0;
+        if (mode.mode === "place") {
+          var live = state.comps.map(function (c) {
+            var mv = null;
+            for (var k = 0; k < moves.length; k++) if (moves[k].id === c.id) mv = moves[k];
+            if (!mv) return c;
+            var copy = {};
+            for (var kk in c) if (Object.prototype.hasOwnProperty.call(c, kk)) copy[kk] = c[kk];
+            copy.x = mv.x; copy.y = mv.y;
+            return copy;
+          });
+          var plan = planDesignators(live, marksNow, { bbox: state.bbox, clearance: silkGap + 4 });
+          desMoved = await applyDesignatorPlan(plan, groupId);
+          desFailed = plan.failed.length;
+        } else if (mode.mode === "ignore" && mode.hide) {
+          await hideDesignators(marksNow, true, groupId);
+        }
+
+        // 布通率检查：不足就加间距重来
+        var route = null;
+        if (eda.pcb_Document.autoRouting) {
+          try {
+            var rr = await eda.pcb_Document.autoRouting({ existingPrimitiveMode: "remove", optimization: 1 });
+            route = {
+              routed: rr ? Number(rr.successNetsCount) || 0 : 0,
+              total: rr ? Number(rr.totalNetsCount) || 0 : 0
+            };
+          } catch (e) {
+            route = { error: String((e && e.message) || e) };
+          }
+        }
+
+        var afterAll = all.map(function (c) {
+          var mv = null;
+          for (var k = 0; k < moves.length; k++) if (moves[k].id === c.id) mv = moves[k];
+          if (!mv) return c;
+          var copy = {};
+          for (var kk in c) if (Object.prototype.hasOwnProperty.call(c, kk)) copy[kk] = c[kk];
+          copy.x = mv.x; copy.y = mv.y;
+          return copy;
+        });
+        var after = costOf(afterAll, state.nets, state.bbox, gap);
+        var pairs = 0;
+        for (var a1 = 0; a1 < afterAll.length; a1++) {
+          for (var b1 = a1 + 1; b1 < afterAll.length; b1++) if (overlaps(afterAll[a1], afterAll[b1], 0)) pairs++;
+        }
+
+        out = { gap: gap, moves: moves.length, before: before, after: after, pairs: pairs, route: route, desMoved: desMoved, desFailed: desFailed, unresolved: legal.unresolved.length };
+
+        var incomplete = route && !route.error && route.total > 0 && route.routed < route.total;
+        if (incomplete && grow && attempt < attempts - 1) continue;
+        break;
       }
+
       if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
       groupId = null;
       await eda.pcb_Document.save();
 
-      await toast("布局已更新，共移动 " + moves.length + " 个元件。\n请重新执行自动布线，再跑 DRC 复验。");
+      var r1 = out && out.route;
+      var routeText = !r1 ? "未布线" : r1.error ? "布线失败" : r1.routed + "/" + r1.total + " 网";
+      await toast(
+        "布局已更新：" + out.moves + " 个元件，间距 " + out.gap + " mil" +
+        (mode.mode === "place" ? "，位号重排 " + out.desMoved + " 个" + (out.desFailed ? "（" + out.desFailed + " 个实在挤不开）" : "") : "") +
+        (mode.mode === "ignore" && mode.hide ? "，已隐藏位号" : "") + "\n" +
+        "· 代价 " + out.before.total.toFixed(0) + " → " + out.after.total.toFixed(0) +
+        "，重叠 " + out.pairs + " 对\n" +
+        "· " + routeText + "\n" +
+        (r1 && !r1.error && r1.total > 0 && r1.routed < r1.total ? "· 仍有未布通的网，可开「布通率不足自动加间距」再跑一次\n" : "") +
+        (out.unresolved ? "· " + out.unresolved + " 个元件解不开，保持原位\n" : "") +
+        "可 Ctrl+Z 整组撤销。"
+      );
     } catch (e) {
       if (groupId) {
         try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {}
@@ -2920,6 +3248,15 @@ var edaEsbuildExportName = (function () {
       silkMatches: silkMatches,
       buildSilkObstacles: buildSilkObstacles,
       applySilkFactor: applySilkFactor,
+      attachMarks: attachMarks,
+      planDesignators: planDesignators,
+      applyDesignatorPlan: applyDesignatorPlan,
+      hideDesignators: hideDesignators,
+      resolveSilkMode: resolveSilkMode,
+      textCenterFromAnchor: textCenterFromAnchor,
+      rectOf: rectOf,
+      rectHit: rectHit,
+      rectInBoard: rectInBoard,
       SILK_FONT: SILK_FONT,
       SILK_GAP: SILK_GAP,
       resolveDensity: resolveDensity,

@@ -5,7 +5,8 @@
  *   · pcb_Layer.getStackup()               → { layers[{layerName,layerType,kind,thickness,permittivity,material}], totalThickness, unit }
  *   · pcb_PrimitivePolyline.getAll()[i]    → getState_Layer() / getState_Polygon().getSource()
  *   · getAllPinsByPrimitiveId(id)[i]       → getState_X/Y/Rotation/Net / getState_Pad() -> ["RECT",w,h,rot]
- *   · pcb_PrimitiveText.getAll()[i]        → getState_Text/X/Y/FontSize/Rotation/Layer（位号丝印，坐标随元件移动）
+ *   · pcb_PrimitiveAttribute.getAll()[i]  → getState_Key/Value/ParentPrimitiveId/X/Y/FontSize/AlignMode/ValueVisible
+ *                                           （位号是 key="Designator" 的属性图元，坐标随元件移动，可改可隐）
  *   · pcb_Drc.checkDetailed()              → { state, totalCount, failedItems, groups[{name,count}], violations[] }
  *   · sys_ClientUrl.request()              → 模拟 AI 服务（/health 与 /ai/chat）
  *   · sys_Storage                          → 内存版扩展配置
@@ -93,6 +94,42 @@
   var comps = RAW.map(makeComp);
   var byDes = {};
   comps.forEach(function (c) { byDes[c.getState_Designator()] = c; });
+
+  // ---- 属性图元（位号就是 key="Designator" 的属性，跟元件一起动）----
+  var attrs = [];
+  var attrById = {};
+  function addAttr(comp, key, value, dx, dy, fs, align, layer, vis) {
+    var rec = {
+      id: "a_" + comp.getState_Designator() + "_" + String(key).toLowerCase(),
+      comp: comp, key: key, value: value,
+      dx: dx || 0, dy: dy || 0, fs: fs || 45, align: align || 5,
+      layer: layer == null ? 3 : layer, vis: vis !== false
+    };
+    rec.obj = {
+      getState_PrimitiveId: function () { return rec.id; },
+      getState_ParentPrimitiveId: function () { return rec.comp.getState_PrimitiveId(); },
+      getState_Key: function () { return rec.key; },
+      getState_Value: function () { return rec.value; },
+      getState_KeyVisible: function () { return false; },
+      getState_ValueVisible: function () { return rec.vis; },
+      getState_Layer: function () { return rec.layer; },
+      getState_X: function () { return rec.comp._st.x + rec.dx; },
+      getState_Y: function () { return rec.comp._st.y + rec.dy; },
+      getState_FontSize: function () { return rec.fs; },
+      getState_Rotation: function () { return 0; },
+      getState_AlignMode: function () { return rec.align; }
+    };
+    attrs.push(rec);
+    attrById[rec.id] = rec;
+    return rec.obj;
+  }
+
+  comps.forEach(function (c) {
+    // 故意压在元件中心：用来验证位号会被重排到不压焊盘的位置
+    addAttr(c, "Designator", c.getState_Designator(), 0, 0, 45, 5, 3, true);
+  });
+  // 一条"非位号但可见"的丝印，验证认不出归属时当障碍
+  addAttr(byDes["U1"] || comps[0], "Name", "555-BREATH", 0, 130, 32, 5, 3, true);
 
   // ---- 模拟 AI：按板框栅格排布，结构与真实模型一致 ----
   function mockAiPlan(board) {
@@ -206,49 +243,46 @@
         }];
       }
     },
-    // 位号丝印：放在元件正下方，字号 0.8mm；面板会把它算进占位
-    pcb_PrimitiveText: {
-      getAll: async function () {
+    pcb_PrimitiveAttribute: {
+      getAll: async function (layer) {
         var out = [];
-        for (var i = 0; i < comps.length; i++) {
-          var c = comps[i];
-          var des = c.getState_Designator();
-          var pad = c._pads.length ? c._pads[0].getState_Pad() : null;
-          var hhPad = (pad && pad[2] ? Number(pad[2]) : 31.5) / 2;
-          // 位号放在最下方焊盘外 22mil 处；读 st 保证跟着元件走
-          var offY = -hhPad - 22;
-          out.push((function (st, d, dy) {
-            return {
-              getState_Text: function () { return d; },
-              getState_X: function () { return st.x; },
-              getState_Y: function () { return st.y + dy; },
-              getState_FontSize: function () { return 32; },
-              getState_Rotation: function () { return 0; },
-              getState_Layer: function () { return 1; }
-            };
-          })(c._st, des, offY));
+        for (var i = 0; i < attrs.length; i++) {
+          if (layer != null && attrs[i].layer !== Number(layer)) continue;
+          out.push(attrs[i].obj);
         }
-        // 板级丝印注释（没有位号）：用于验证"未归属文字当障碍"
-        out.push((function () {
-          var bx = 640, by = 160;
-          return {
-            getState_Text: function () { return "REV 1.2 555-BREATH"; },
-            getState_X: function () { return bx; },
-            getState_Y: function () { return by; },
-            getState_FontSize: function () { return 32; },
-            getState_Rotation: function () { return 0; },
-            getState_Layer: function () { return 1; }
-          };
-        })());
         return out;
-      }
+      },
+      get: async function (id) {
+        var r = attrById[id];
+        return r ? r.obj : null;
+      },
+      modify: async function (id, prop) {
+        var a = attrById[id];
+        if (!a) return null;
+        if (prop) {
+          if (prop.x != null) a.dx = Number(prop.x) - a.comp._st.x;
+          if (prop.y != null) a.dy = Number(prop.y) - a.comp._st.y;
+          if (prop.alignMode != null) a.align = Number(prop.alignMode);
+          if (prop.valueVisible != null) a.vis = !!prop.valueVisible;
+        }
+        return a.obj;
+      },
+      delete: async function () { return true; }
     },
+
     pcb_Document: {
       beginCommandGroup: async function () { return { groupId: "g1" }; },
       commitCommandGroup: async function () { return true; },
       rollbackCommandGroup: async function () { return true; },
       save: async function () { return true; },
       autoRouting: async function () {
+        // __mockRouteFail 打开时先返回不完整，用来验证"布通率不足→加间距重排"
+        var fail = typeof window !== "undefined" && window.__mockRouteFail;
+        if (typeof fail === "number" && fail > 0) {
+          window.__mockRouteFail = fail - 1;
+          fail = true;
+        }
+        if (fail) return { success: false, successNetsCount: 15, totalNetsCount: 16, failedNets: ["PROG"], duration: 800 };
         return { success: true, successNetsCount: 16, totalNetsCount: 16, failedNets: [], duration: 800 };
       }
     },

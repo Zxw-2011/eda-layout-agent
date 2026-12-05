@@ -52,6 +52,8 @@ try {
 // 3) 真实板况 + 退火
 try {
   const st = await I.collectState();
+  // 与面板默认的「重排位号」一致：元件占位只算焊盘，位号单独排布
+  I.applySilkFactor(st.comps, 0, I.SILK_GAP);
   let pairsBefore = 0;
   for (let i = 0; i < st.comps.length; i++) {
     for (let j = i + 1; j < st.comps.length; j++) if (I.overlaps(st.comps[i], st.comps[j], 0)) pairsBefore++;
@@ -116,6 +118,25 @@ try {
   if (pairsAfter !== 0) out.ok = false;
 } catch (e) {
   out.stateErr = String((e && e.message) || e).slice(0, 300);
+  out.ok = false;
+}
+
+// 3.5) 位号排布（只算不落）
+try {
+  const ds = await I.collectState();
+  I.applySilkFactor(ds.comps, 0, I.SILK_GAP);
+  const desPlan = I.planDesignators(ds.comps, ds.silkMarks || [], { bbox: ds.bbox, clearance: I.SILK_GAP + 4 });
+  out.designators = {
+    marks: (ds.silkMarks || []).length,
+    owned: ds.silk ? ds.silk.owned : null,
+    estimated: ds.silk ? ds.silk.estimated : null,
+    moved: desPlan.moves.length,
+    kept: desPlan.kept,
+    failed: desPlan.failed.length,
+    pairsAfter: desPlan.pairsAfter
+  };
+} catch (e) {
+  out.desErr = String((e && e.message) || e).slice(0, 200);
   out.ok = false;
 }
 

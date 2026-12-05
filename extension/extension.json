@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "丝印硬约束的布局优化：位号按四向包络占位并留安全间距，解不开原地不动绝不压焊盘；摆放密度四档 + 丝印字高/间距可调；一句话目标 → 本地受约束优化 → 自动布线 → DRC → 大模型审核微调 → 复验，收敛才汇报、全程可回滚；支持 11 家模型，温度等参数交回厂商默认；内置 21 种嘉立创层压结构",
-    "version": "0.8.0",
+    "description": "位号真正参与布局：读 pcb_PrimitiveAttribute 的真实位号文字，按两种模式处理（重排位号/不管位号+可隐藏），布通率不足自动加间距重排；一句话目标→本地受约束优化→布线→DRC→大模型审核微调（白名单+位移上限）→复验，收敛才汇报、全程可回滚；支持 11 家模型，内置 21 种嘉立创层压结构",
+    "version": "0.9.0",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -79,8 +79,8 @@
         ]
     },
     "files": {
-        "/js/index.js": "14eef9304276877af31df76d80ff6296",
-        "/iframe/index.html": "eb374d2481a86b1b4e41e4234aa85825",
+        "/js/index.js": "19e300ea9729831c4853373be78657d1",
+        "/iframe/index.html": "a62c3d7da2794c00a4f3a91aba1c1498",
         "/data/stackups.json": "83fe9b6911c1f87080463632883cd700",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"

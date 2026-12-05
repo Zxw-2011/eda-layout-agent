@@ -5,7 +5,7 @@
 <title>面板自动验收</title>
 <style>
   body { margin: 0; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #fff; }
-  iframe { width: 470px; height: 1200px; border: 0; float: left; }
+  iframe { width: 470px; height: 1400px; border: 0; float: left; }
   pre { margin: 0; padding: 8px; white-space: pre-wrap; }
 </style>
 </head>
@@ -23,71 +23,15 @@
   function flush() { document.getElementById("probe").textContent = "PROBE::" + out.join(" | "); }
   function click(el) { el.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
   function txt(d, id) { var e = d.getElementById(id); return e ? e.textContent.replace(/\s+/g, " ").trim() : "none"; }
-
-  function step1() {
-    var d = frame.contentDocument;
-    log("board", txt(d, "boardSize"));
-    log("comps", txt(d, "compCount"));
-    log("nets", txt(d, "netCount"));
-    log("stack", txt(d, "stLayers") + "/" + txt(d, "stH") + "/" + txt(d, "stEr"));
-    log("provider", d.getElementById("aiProvider").value);
-    log("scrollW", d.documentElement.scrollWidth);
-    log("hasDensity", !!d.getElementById("density"));
-    log("hasSilk", !!d.getElementById("silkOn"));
-    log("densityInfo", txt(d, "densityInfo"));
-    log("stateNote", txt(d, "stateNote"));
-    log("status0", txt(d, "statusText"));
-
-    // 密度切换：只改占位与间距，不动坐标
-    function setDensity(v) {
-      var sel = d.getElementById("density");
-      sel.value = v;
-      sel.dispatchEvent(new Event("change", { bubbles: true }));
-      return txt(d, "densityInfo");
-    }
-    log("densLoose", setDensity("loose"));
-    log("densTight", setDensity("tight"));
-    log("densBack", setDensity("normal"));
-    flush();
-
-    // 填 key 并测连接
-    d.getElementById("aiKey").value = "mock-key";
-    click(d.getElementById("btnTest"));
-    setTimeout(step2, 1200);
-  }
-
-  function step2() {
-    var d = frame.contentDocument;
-    log("testInfo", txt(d, "aiTestInfo"));
-    d.getElementById("aiGoal").value = "把电源部分收拢一点，尽量少动，USB 附近别放高器件";
-    click(d.getElementById("btnRun"));
-    setTimeout(step3, 9000);
-  }
-
-  function step3() {
-    var d = frame.contentDocument;
-    var metrics = d.querySelectorAll("#aiMetrics .metric");
+  function metrics(d) {
     var mv = [];
-    for (var i = 0; i < metrics.length; i++) mv.push(metrics[i].textContent.replace(/\s+/g, ":").trim());
-    log("metrics", mv.join(","));
-    log("changes", d.querySelectorAll("#aiChanges tr").length);
-    log("logLines", (txt(d, "aiLog").match(/[①②③④]/g) || []).join(""));
-    log("note", txt(d, "aiNote").slice(0, 80));
-    var lg = txt(d, "aiLog");
-    log("logTail", lg.slice(-700));
-    log("status1", txt(d, "statusText"));
-    log("rollbackEnabled", !d.getElementById("btnRollback").disabled);
-    flush();
-
-    click(d.getElementById("btnRollback"));
-    setTimeout(function () {
-      log("afterRollback", txt(d, "statusText").slice(0, 40));
-      log("board2", txt(d, "compCount") + " / " + txt(d, "nets"));
-      flush();
-    }, 2500);
+    d.querySelectorAll("#aiMetrics .metric").forEach(function (m) {
+      mv.push(m.textContent.replace(/\s+/g, ":").trim());
+    });
+    return mv.join(" ; ");
   }
+  function logText(d) { return txt(d, "aiLog"); }
 
-  // 等面板把板况读完再开始点，否则读到的是空 ctx
   function waitReady(n, cb) {
     if (n <= 0) return cb();
     var d = frame.contentDocument;
@@ -96,8 +40,64 @@
     setTimeout(function () { waitReady(n - 1, cb); }, 500);
   }
 
+  function step1() {
+    var d = frame.contentDocument;
+    log("board", txt(d, "boardSize"));
+    log("comps", txt(d, "compCount"));
+    log("nets", txt(d, "netCount"));
+    log("stack", txt(d, "stLayers") + "/" + txt(d, "stEr"));
+    log("silkMode", d.getElementById("silkMode") ? d.getElementById("silkMode").value : "MISSING");
+    log("grow", d.getElementById("growOnFail") ? d.getElementById("growOnFail").checked : "MISSING");
+    log("density", txt(d, "densityInfo"));
+    log("status0", txt(d, "statusText"));
+    flush();
+
+    // 本地闭环 + 故意让第一次布线只有 15/16，验证加间距重排
+    var w = frame.contentWindow;
+    w.__mockRouteFail = 1;
+    click(d.getElementById("btnLocalOnly"));
+    setTimeout(step2, 16000);
+  }
+
+  function step2() {
+    var d = frame.contentDocument;
+    log("localMetrics", metrics(d));
+    var lg = logText(d);
+    log("growHit", /加间距重排|布通率不足/.test(lg) ? "yes" : "no");
+    log("desHit", /位号重排/.test(lg) ? "yes" : "no");
+    log("logTail", lg.slice(-260));
+    log("status1", txt(d, "statusText"));
+    flush();
+
+    click(d.getElementById("btnRollback"));
+    setTimeout(step3, 4000);
+  }
+
+  function step3() {
+    var d = frame.contentDocument;
+    log("afterRollback", txt(d, "statusText").slice(0, 60));
+    log("comps2", txt(d, "compCount"));
+
+    d.getElementById("aiKey").value = "mock-key";
+    d.getElementById("aiGoal").value = "电源部分收拢一点，USB 附近别放高器件，尽量少动";
+    click(d.getElementById("btnRun"));
+    setTimeout(step4, 20000);
+  }
+
+  function step4() {
+    var d = frame.contentDocument;
+    log("aiMetrics", metrics(d));
+    var lg = logText(d);
+    log("aiDesignator", /位号随动重排|位号重排/.test(lg) ? "yes" : "no");
+    log("aiMarkers", (lg.match(/[①②③④]/g) || []).join(""));
+    log("aiTail", lg.slice(-200));
+    log("status2", txt(d, "statusText"));
+    log("rollbackEnabled", !d.getElementById("btnRollback").disabled);
+    flush();
+  }
+
   setTimeout(function () {
-    waitReady(60, function () {
+    waitReady(80, function () {
       try { step1(); }
       catch (e) { log("ERR", String((e && e.message) || e)); flush(); }
     });

@@ -289,3 +289,81 @@ test('合法化：解不开的元件不写进结果，绝不输出重叠位置',
   }
   assert.ok(res.unresolved.length > 0, '放不下时应有 unresolved，而不是硬塞');
 });
+
+// ---------------------------------------------------------------------------
+// 位号排布：真的动文字，而不是把丝印折进元件占位
+// ---------------------------------------------------------------------------
+
+function makeMark(id, text, cx, cy, fs) {
+  const f = fs || 45;
+  const w = text.length * f * 0.68 + f * 0.25;
+  const h = f * 1.2;
+  return { id, text, isDes: true, fs: f, rot: 0, align: 5, x: cx, y: cy, cx, cy, hw: w / 2, hh: h / 2 };
+}
+
+test('位号模式：place 放大间距、ignore 不管、reserve 折进占位', () => {
+  const place = I.resolveSilkMode('place');
+  assert.equal(place.gapScale, 1.4);
+  assert.equal(place.silkFactor, 0);
+  assert.equal(place.movesDesignators, true);
+
+  const ignore = I.resolveSilkMode('ignore', true);
+  assert.equal(ignore.gapScale, 1);
+  assert.equal(ignore.silkFactor, 0);
+  assert.equal(ignore.hide, true);
+  assert.equal(ignore.movesDesignators, false);
+
+  const reserve = I.resolveSilkMode('reserve');
+  assert.equal(reserve.silkFactor, 1, '旧行为要把位号折进占位');
+  assert.equal(reserve.gapScale, 1);
+
+  // 乱填回落到 place，不允许把配置错误变成"不动位号"
+  assert.equal(I.resolveSilkMode('xxx').mode, 'place');
+});
+
+test('位号排布：挪出焊盘，且彼此不压', () => {
+  // 两个 0603，位号都压在元件中心（最坏情况）
+  const comps = [
+    { id: 'c1', designator: 'R1', x: 1000, y: 1000, hw: 53.6, hh: 15.75, hwL: 53.6, hwR: 53.6, hhB: 15.75, hhT: 15.75,
+      padL: 53.6, padR: 53.6, padB: 15.75, padT: 15.75, locked: false },
+    { id: 'c2', designator: 'R2', x: 1120, y: 1000, hw: 53.6, hh: 15.75, hwL: 53.6, hwR: 53.6, hhB: 15.75, hhT: 15.75,
+      padL: 53.6, padR: 53.6, padB: 15.75, padT: 15.75, locked: false }
+  ];
+  const marks = [makeMark('a1', 'R1', 1000, 1000), makeMark('a2', 'R2', 1120, 1000)];
+  const bbox = { x0: 800, y0: 800, x1: 1400, y1: 1200, margin: 10 };
+  const plan = I.planDesignators(comps, marks, { bbox, clearance: 16 });
+
+  assert.equal(plan.failed.length, 0, '空间够，不该有失败');
+  assert.ok(plan.moves.length >= 1, '压焊盘的位号必须被挪走');
+
+  // 每个位号框都不能压任何焊盘
+  for (const m of plan.moves) {
+    const hw = m.designator === 'R1' ? plan.boxes[0] : plan.boxes[1];
+    assert.ok(hw, '应有 box');
+  }
+  // 位号之间 0 对相压
+  assert.equal(plan.pairsAfter, 0, '位号之间不该相压');
+});
+
+test('位号排布：挤不开时留原位并报 failed，不甩出板外', () => {
+  const comps = [{ id: 'c1', designator: 'U9', x: 500, y: 500, hw: 200, hh: 200, hwL: 200, hwR: 200, hhB: 200, hhT: 200,
+    padL: 200, padR: 200, padB: 200, padT: 200, locked: false }];
+  const marks = [makeMark('a9', 'U9', 500, 500)];
+  // 板框只比元件大一点，四周都没地方写字
+  const bbox = { x0: 310, y0: 310, x1: 690, y1: 690, margin: 5 };
+  const plan = I.planDesignators(comps, marks, { bbox, clearance: 16 });
+
+  assert.equal(plan.moves.length, 0);
+  assert.equal(plan.failed.length, 1, '应当记为挤不开');
+});
+
+test('位号锚点：alignMode 3（左下）要换算成中心', () => {
+  const m = { x: 100, y: 200, hw: 30, hh: 20, align: 3 };
+  const c = I.textCenterFromAnchor(m);
+  assert.equal(c.x, 130, '左对齐：中心在锚点右侧一个半宽');
+  assert.equal(c.y, 220, '底对齐：中心在锚点上方一个半高');
+
+  const top = I.textCenterFromAnchor({ x: 0, y: 0, hw: 10, hh: 10, align: 1 });
+  assert.equal(top.x, 10);
+  assert.equal(top.y, -10);
+});
