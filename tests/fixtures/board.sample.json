@@ -1,0 +1,35 @@
+{
+  "name": "sample-4layer-board",
+  "spec": {
+    "layers": 4,
+    "boardThickness": 1.6,
+    "er": 4.5,
+    "copper": 1.4,
+    "netClasses": [
+      { "net": "USB_DP", "targetZ": 90, "type": "microstrip" },
+      { "net": "USB_DM", "targetZ": 90, "type": "microstrip" },
+      { "net": "VCC_3V3", "targetZ": 50, "type": "stripline" },
+      { "net": "CLK_12M", "targetZ": 50, "type": "microstrip" }
+    ]
+  },
+  "components": [
+    { "id": "U1", "x": 120, "y": 80, "module": "mcu", "nets": ["VCC_3V3", "CLK_12M"] },
+    { "id": "C1", "x": 200, "y": 80, "module": "power", "nets": ["VCC_3V3"] },
+    { "id": "R1", "x": 160, "y": 200, "module": "clock", "nets": ["CLK_12M"] },
+    { "id": "J1", "x": 40, "y": 300, "module": "usb", "nets": ["USB_DP", "USB_DM"] },
+    { "id": "D1", "x": 300, "y": 300, "module": "usb", "nets": ["USB_DP", "USB_DM"] }
+  ],
+  "nets": [
+    ["U1", "C1"],
+    ["U1", "R1"],
+    ["J1", "D1"]
+  ],
+  "baselineMetrics": {
+    "drcViolations": 12,
+    "totalLength": 4200,
+    "routeRate": 82,
+    "impedancePassRate": 60
+  },
+  "seed": 42,
+  "iterations": 1500
+}
