@@ -1,0 +1,4260 @@
+<!-- 在线演示页：由 extension/dev/preview.html 自动生成，数据为 mock，不代表真实 EDA 实测。 -->
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 布局助手</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --line: #e3e3e6;
+    --line-soft: #f0f0f2;
+    --text: #1d1d1f;
+    --sub: #6e6e73;
+    --accent: #2b6b8f;
+    --accent-hover: #235a79;
+    --warn-bg: #fdf6ec;
+    --warn-line: #eddfc6;
+    --warn-text: #8a5a1a;
+    --ok: #2f7d4f;
+    --err: #a8322d;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', Roboto, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.55;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px 9px; border-bottom: 1px solid var(--line); background: var(--card); flex: 0 0 auto;
+  }
+  header button { flex: 0 0 auto; }
+  .brand { display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+  .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: .2px; }
+  .brand span { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  main { flex: 1 1 auto; overflow-y: auto; padding: 11px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; }
+  .card h2 {
+    margin: 0 0 9px; font-size: 12px; font-weight: 600; color: var(--sub);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .card h2 .hint { font-weight: 400; font-size: 11px; }
+  .card.ai { border-color: #cfdde6; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 10px; }
+  .kv { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+  .kv .k { font-size: 11px; color: var(--sub); }
+  .kv .v { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 0; border-bottom: 1px solid var(--line-soft); font-size: 11.5px; }
+  th { color: var(--sub); font-weight: 500; }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; }
+  tr.copper td { font-weight: 500; }
+  tr.diel td { color: var(--sub); }
+
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row + .row { margin-top: 7px; }
+
+  label.field { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--sub); }
+  input[type="number"] {
+    width: 60px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 7px;
+    font: inherit; font-size: 12px; color: var(--text); background: #fff; font-variant-numeric: tabular-nums;
+  }
+  input[type="text"], input[type="password"], select, textarea {
+    padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px;
+    font: inherit; font-size: 12px; background: #fff; color: var(--text); min-width: 0;
+  }
+  textarea { width: 100%; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .full { flex: 1 1 auto; }
+
+  button {
+    font: inherit; font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 7px;
+    border: 1px solid var(--line); background: #fff; color: var(--text);
+    cursor: pointer; transition: background .15s, border-color .15s, opacity .15s; white-space: nowrap;
+  }
+  button:hover:not(:disabled) { background: #fafafa; border-color: #d2d2d6; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { padding: 3px 9px; font-size: 11px; }
+  .hidden { display: none !important; }
+
+  .note {
+    margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+    background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text);
+    font-size: 11.5px; line-height: 1.5; word-break: break-word; white-space: pre-wrap;
+  }
+  .note.ok { background: #f2f8f4; border-color: #d5e6dc; color: var(--ok); }
+  .note.err { background: #fdf2f1; border-color: #ecd6d4; color: var(--err); }
+  .hint { color: var(--sub); font-size: 11.5px; }
+
+  .log {
+    margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #f7f9fa;
+    border: 1px solid var(--line-soft); font-size: 11.5px; line-height: 1.6;
+    max-height: 150px; overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .metrics { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+  .metric { display: flex; flex-direction: column; }
+  .metric .k { font-size: 10.5px; color: var(--sub); }
+  .metric .v { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .metric .v.good { color: var(--ok); }
+  .metric .v.bad { color: var(--err); }
+
+  footer {
+    flex: 0 0 auto; padding: 7px 14px; border-top: 1px solid var(--line);
+    background: var(--card); font-size: 11.5px; color: var(--sub);
+    display: flex; align-items: center; gap: 6px; min-height: 30px;
+  }
+  footer .dot { width: 6px; height: 6px; border-radius: 50%; background: #c7c7cc; flex: 0 0 auto; }
+  footer .dot.busy { background: var(--accent); animation: pulse 1s infinite ease-in-out; }
+  footer .dot.ok { background: var(--ok); }
+  footer .dot.err { background: var(--err); }
+  @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+
+  .scroll { max-height: 150px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<!-- 由 dev/make-preview.js 生成，请勿手改；改面板请改 iframe/index.html -->
+<div style="position:fixed;right:10px;bottom:10px;z-index:99;font:11px/1.4 -apple-system,Segoe UI,sans-serif;color:#8a5a1a;background:#fdf6ec;border:1px solid #eddfc6;border-radius:6px;padding:3px 7px">预览用 mock 数据</div>
+<script>
+/**
+ * 预览用的 mock eda（不打包进 .eext）
+ *
+ * 按 4.1.126 实测的字段形状实现面板真正会用到的那几个接口：
+ *   · pcb_Layer.getStackup()               → { layers[{layerName,layerType,kind,thickness,permittivity,material}], totalThickness, unit }
+ *   · pcb_PrimitivePolyline.getAll()[i]    → getState_Layer() / getState_Polygon().getSource()
+ *   · getAllPinsByPrimitiveId(id)[i]       → getState_X/Y/Rotation/Net / getState_Pad() -> ["RECT",w,h,rot]
+ *   · pcb_PrimitiveAttribute.getAll()[i]  → getState_Key/Value/ParentPrimitiveId/X/Y/FontSize/AlignMode/ValueVisible
+ *                                           （位号是 key="Designator" 的属性图元，坐标随元件移动，可改可隐）
+ *   · pcb_Drc.checkDetailed()              → { state, totalCount, failedItems, groups[{name,count}], violations[] }
+ *   · sys_ClientUrl.request()              → 模拟 AI 服务（/health 与 /ai/chat）
+ *   · sys_Storage                          → 内存版扩展配置
+ *
+ * 由 dev/make-preview.js 内联进 preview.html。
+ */
+(function () {
+  "use strict";
+
+  // 18 个元件：位号 / 中心坐标 / 焊盘数，取自真实 555 呼吸灯板
+  var RAW = [
+    ["BT1", 766.1, 896.2, 4], ["C1", 1030.3, 745.8, 2], ["C2", 1745.1, 670.6, 2], ["C3", 1830.9, 670.6, 2],
+    ["D1", 1163.6, 1046.0, 2], ["D2", 1163.6, 1130.8, 2], ["D3", 1195.9, 498.9, 2], ["J1", 1140.2, 1400.1, 4],
+    ["Q1", 1352.0, 525.2, 3], ["R1", 1061.0, 636.8, 2], ["R2", 1061.0, 403.7, 2], ["R3", 1061.0, 326.0, 2],
+    ["R4", 1061.0, 481.4, 2], ["R5", 1061.0, 248.3, 2], ["R6", 1061.0, 559.1, 2], ["U1", 1262.9, 829.5, 8],
+    ["U2", 771.5, 615.8, 3], ["U3", 1590.0, 863.9, 8]
+  ];
+
+  var NETS = {
+    BT1: ["BAT+", "BAT-"], C1: ["THRES", "GND"], C2: ["CONT", "GND"], C3: ["VBUS", "GND"],
+    D1: ["CHRG", "VBUS"], D2: ["STDBY", "VBUS"], D3: ["LED_A", "GND"],
+    J1: ["VBUS", "GND", "CC1", "CC2"], Q1: ["OD", "BAT-", "GND"],
+    R1: ["CC1", "GND"], R2: ["CC2", "GND"], R3: ["PROG", "GND"], R4: ["DISCH", "THRES"],
+    R5: ["OUT", "DISCH"], R6: ["OUT", "LED_A"],
+    U1: ["VBUS", "BAT+", "PROG", "CHRG", "STDBY", "GND", "VBUS", "GND"],
+    U2: ["OC", "OD", "BAT-"], U3: ["THRES", "CONT", "OUT", "DISCH", "GND", "OUT", "THRES", "GND"]
+  };
+
+  var PAD_SHAPE = {
+    Q1: ["RECT", 39.4, 39.4, 0],
+    U1: ["RECT", 31.5, 31.5, 0],
+    U3: ["RECT", 31.5, 31.5, 0],
+    J1: ["RECT", 27.6, 39.4, 0],
+    BT1: ["RECT", 51.2, 177.2, 0]
+  };
+
+  var OUTLINE = { layer: 11, source: [420, 60, "L", 420, 1540, 2020, 1540, 2020, 60, 420, 60] };
+  var BOARD = { x0: 420, y0: 60, x1: 2020, y1: 1540 };
+
+  function makeComp(row) {
+    var des = row[0], n = row[3];
+    var nets = NETS[des] || [];
+    var shape = PAD_SHAPE[des] || ["RECT", 47.2, 31.5, 0];
+    // 坐标可变，modify 后 getAll 能读到新位置（与真实编辑器一致）
+    var st = { x: row[1], y: row[2] };
+    return {
+      _st: st,
+      getState_PrimitiveId: function () { return "p_" + des; },
+      getState_Designator: function () { return des; },
+      getState_X: function () { return st.x; },
+      getState_Y: function () { return st.y; },
+      getState_Rotation: function () { return 0; },
+      getState_PrimitiveLock: function () { return false; },
+      _pads: (function () {
+        var out = [];
+        // 多脚件按双排布（SOP-8 之类），否则横向拉太长会造成假重叠
+        var dual = n >= 6;
+        var half = Math.ceil(n / 2);
+        for (var i = 0; i < n; i++) {
+          var ox = 0, oy = 0;
+          if (dual) {
+            var isLeft = i < half;
+            var col = i % half;
+            ox = isLeft ? -75 : 75;
+            oy = (col - (half - 1) / 2) * 50;
+          } else {
+            ox = (i - (n - 1) / 2) * 60;
+          }
+          out.push((function (idx, dx, dy) {
+            // 必须读 st，元件被 modify 后焊盘要跟着走
+            return {
+              getState_X: function () { return st.x + dx; },
+              getState_Y: function () { return st.y + dy; },
+              getState_Rotation: function () { return 0; },
+              getState_Net: function () { return nets[idx] || null; },
+              getState_Pad: function () { return shape; }
+            };
+          })(i, ox, oy));
+        }
+        return out;
+      })()
+    };
+  }
+
+  var comps = RAW.map(makeComp);
+  var byDes = {};
+  comps.forEach(function (c) { byDes[c.getState_Designator()] = c; });
+
+  // ---- 属性图元（位号就是 key="Designator" 的属性，跟元件一起动）----
+  var attrs = [];
+  var attrById = {};
+  function addAttr(comp, key, value, dx, dy, fs, align, layer, vis) {
+    var rec = {
+      id: "a_" + comp.getState_Designator() + "_" + String(key).toLowerCase(),
+      comp: comp, key: key, value: value,
+      dx: dx || 0, dy: dy || 0, fs: fs || 45, align: align || 5,
+      layer: layer == null ? 3 : layer, vis: vis !== false
+    };
+    rec.obj = {
+      getState_PrimitiveId: function () { return rec.id; },
+      getState_ParentPrimitiveId: function () { return rec.comp.getState_PrimitiveId(); },
+      getState_Key: function () { return rec.key; },
+      getState_Value: function () { return rec.value; },
+      getState_KeyVisible: function () { return false; },
+      getState_ValueVisible: function () { return rec.vis; },
+      getState_Layer: function () { return rec.layer; },
+      getState_X: function () { return rec.comp._st.x + rec.dx; },
+      getState_Y: function () { return rec.comp._st.y + rec.dy; },
+      getState_FontSize: function () { return rec.fs; },
+      getState_Rotation: function () { return 0; },
+      getState_AlignMode: function () { return rec.align; }
+    };
+    attrs.push(rec);
+    attrById[rec.id] = rec;
+    return rec.obj;
+  }
+
+  comps.forEach(function (c) {
+    // 故意压在元件中心：用来验证位号会被重排到不压焊盘的位置
+    addAttr(c, "Designator", c.getState_Designator(), 0, 0, 45, 5, 3, true);
+  });
+  // 一条"非位号但可见"的丝印，验证认不出归属时当障碍
+  addAttr(byDes["U1"] || comps[0], "Name", "555-BREATH", 0, 130, 32, 5, 3, true);
+
+  // ---- 模拟 AI：按板框栅格排布，结构与真实模型一致 ----
+  function mockAiPlan(board) {
+    var b = (board && board.board) || { x0: BOARD.x0, y0: BOARD.y0, x1: BOARD.x1, y1: BOARD.y1 };
+    var margin = b.edgeMargin || 15;
+    var items = ((board && board.components) || []).filter(function (c) { return !c.locked; });
+    var placements = [];
+    var x = b.x0 + margin + 40;
+    var y = b.y0 + margin + 40;
+    var rowH = 0;
+    items.forEach(function (c) {
+      var w = c.hw * 2 + 30;
+      var h = c.hh * 2 + 30;
+      if (x + w > b.x1 - margin - 40) {
+        x = b.x0 + margin + 40;
+        y += rowH + 30;
+        rowH = 0;
+      }
+      placements.push({
+        designator: c.designator,
+        x: Math.round((x + w / 2) / 5) * 5,
+        y: Math.round((y + h / 2) / 5) * 5,
+        rotation: 0,
+        reason: "mock: 按功能区栅格"
+      });
+      x += w;
+      rowH = Math.max(rowH, h);
+    });
+    return {
+      summary: "[mock] 按板框栅格重排 " + placements.length + " 个可动元件，用于离线验证整条链路。",
+      strategy: "partition",
+      placements: placements,
+      netNotes: [{ net: "VBUS", widthMil: 24, reason: "载流按 1A 估" }],
+      risks: ["mock 不做电气优化，配置真实模型后重跑"]
+    };
+  }
+
+  /** 模拟"评审"返回：认可本地优化 + 两条微调 */
+  function mockReply() {
+    // openai 风格
+    var content = JSON.stringify({
+      approve: true,
+      issues: [],
+      tweaks: [
+        { designator: "C1", dx: 10, dy: 0, reason: "靠近 U3 电源脚" },
+        { designator: "R3", dx: 0, dy: -8, reason: "缩短 PROG 走线" }
+      ],
+      summary: "本地优化幅度合理，仅两处微调"
+    });
+    return { model: "mock", choices: [{ message: { content: content } }] };
+  }
+
+  function response(obj) {
+    var text = JSON.stringify(obj);
+    return {
+      ok: true,
+      status: 200,
+      text: async function () { return text; },
+      json: async function () { return obj; }
+    };
+  }
+
+  var store = {};
+
+  window.eda = {
+    dmt_Project: {
+      getCurrentProjectInfo: async function () {
+        return {
+          name: "/Li555 Breathing LED",
+          data: [{ name: "Li555", pcb: { uuid: "pcb1", name: "PCB1" }, schematic: { uuid: "sch1", name: "Schematic1" } }]
+        };
+      }
+    },
+    dmt_EditorControl: { openDocument: async function () { return "tab1"; } },
+    pcb_Layer: {
+      getStackup: async function () {
+        return {
+          totalThickness: 62.993,
+          unit: "mil",
+          layers: [
+            { layerName: "Top Layer", layerType: "TOP", kind: "copper", material: null, thickness: 1.379, permittivity: null },
+            { layerName: "Dielectric1", layerType: "SUBSTRATE", kind: "dielectric", material: "FR4", thickness: 59.449, permittivity: 4.5 },
+            { layerName: "Bottom Layer", layerType: "BOTTOM", kind: "copper", material: null, thickness: 1.378, permittivity: null }
+          ]
+        };
+      }
+    },
+    pcb_PrimitiveComponent: {
+      getAll: async function () { return comps; },
+      getAllPinsByPrimitiveId: async function (id) {
+        var c = byDes[String(id).replace(/^p_/, "")];
+        return c ? c._pads : [];
+      },
+      modify: async function (id, prop) {
+        var c = byDes[String(id).replace(/^p_/, "")];
+        if (c && prop) {
+          if (prop.x != null) c._st.x = Number(prop.x);
+          if (prop.y != null) c._st.y = Number(prop.y);
+        }
+        return c || {};
+      }
+    },
+    pcb_PrimitivePolyline: {
+      getAll: async function () {
+        return [{
+          getState_Layer: function () { return OUTLINE.layer; },
+          getState_LineWidth: function () { return 10; },
+          getState_Polygon: function () {
+            return { getSource: function () { return OUTLINE.source; } };
+          }
+        }];
+      }
+    },
+    pcb_PrimitiveAttribute: {
+      getAll: async function (layer) {
+        var out = [];
+        for (var i = 0; i < attrs.length; i++) {
+          if (layer != null && attrs[i].layer !== Number(layer)) continue;
+          out.push(attrs[i].obj);
+        }
+        return out;
+      },
+      get: async function (id) {
+        var r = attrById[id];
+        return r ? r.obj : null;
+      },
+      modify: async function (id, prop) {
+        var a = attrById[id];
+        if (!a) return null;
+        if (prop) {
+          if (prop.x != null) a.dx = Number(prop.x) - a.comp._st.x;
+          if (prop.y != null) a.dy = Number(prop.y) - a.comp._st.y;
+          if (prop.alignMode != null) a.align = Number(prop.alignMode);
+          if (prop.valueVisible != null) a.vis = !!prop.valueVisible;
+        }
+        return a.obj;
+      },
+      delete: async function () { return true; }
+    },
+
+    pcb_Document: {
+      beginCommandGroup: async function () { return { groupId: "g1" }; },
+      commitCommandGroup: async function () { return true; },
+      rollbackCommandGroup: async function () { return true; },
+      save: async function () { return true; },
+      autoRouting: async function () {
+        // __mockRouteFail 打开时先返回不完整，用来验证"布通率不足→加间距重排"
+        var fail = typeof window !== "undefined" && window.__mockRouteFail;
+        if (typeof fail === "number" && fail > 0) {
+          window.__mockRouteFail = fail - 1;
+          fail = true;
+        }
+        if (fail) return { success: false, successNetsCount: 15, totalNetsCount: 16, failedNets: ["PROG"], duration: 800 };
+        return { success: true, successNetsCount: 16, totalNetsCount: 16, failedNets: [], duration: 800 };
+      }
+    },
+    pcb_Drc: {
+      // 第一次 3 条、第二次 1 条、之后 0 条：用来演示"回灌-修-再验"的收敛过程
+      _calls: 0,
+      checkDetailed: async function () {
+        this._calls++;
+        var n = this._calls <= 1 ? 3 : this._calls === 2 ? 1 : 0;
+        var groups = n === 3
+          ? [{ name: "Clearance Error", count: 2 }, { name: "Connection Error", count: 1 }]
+          : n === 1
+            ? [{ name: "Clearance Error", count: 1 }]
+            : [];
+        return { state: n ? "failed" : "passed", totalCount: n, failedItems: 0, groups: groups, violations: [] };
+      }
+    },
+    sys_ClientUrl: {
+      request: async function (url, method, data) {
+        if (/\/health$/.test(url)) return response({ ok: true, mock: true, base: "mock", model: "mock", hasKey: true, proxy: true });
+        if (/\/proxy$/.test(url)) {
+          // relay 反代：面板把真实厂商请求交过来，这里统一回一个 openai 形状的答复
+          return response({ status: 200, ok: true, body: JSON.stringify(mockReply()), ms: 8 });
+        }
+        if (/\/ai\/chat$/.test(url)) {
+          var b = {};
+          try { b = JSON.parse(data || "{}"); } catch (e) {}
+          return response({ content: JSON.stringify(mockAiPlan(b.board || {})), model: "mock", ms: 12 });
+        }
+        if (/chat\/completions|\/v1\/messages|:generateContent|\/api\/chat/.test(url)) {
+          return response(mockReply());
+        }
+        return response({ error: "mock 未实现：" + url });
+      }
+    },
+    sys_Storage: {
+      getExtensionUserConfig: function (k) { return store[k]; },
+      setExtensionUserConfig: async function (k, v) { store[k] = v; return true; },
+      deleteExtensionUserConfig: async function (k) { delete store[k]; return true; }
+    },
+    sys_Dialog: { showInformationMessage: function (m) { console.log("[mock dialog]", m); } }
+  };
+})();
+
+</script>
+
+
+<header>
+  <div class="brand">
+    <h1>AI 布局助手</h1>
+    <span id="projectName">正在连接 EDA…</span>
+  </div>
+  <button id="btnRefresh" class="small">刷新</button>
+</header>
+
+<main>
+  <!-- 板况 -->
+  <section class="card">
+    <h2>当前板况</h2>
+    <div class="grid">
+      <div class="kv"><span class="k">PCB 文档</span><span class="v" id="pcbName">—</span></div>
+      <div class="kv"><span class="k">板框尺寸</span><span class="v" id="boardSize">—</span></div>
+      <div class="kv"><span class="k">可动 / 锁定</span><span class="v" id="compCount">—</span></div>
+      <div class="kv"><span class="k">网络 / 重叠对数</span><span class="v" id="netCount">—</span></div>
+      <div class="kv"><span class="k">摆放密度 / 丝印</span><span class="v" id="densityInfo">—</span></div>
+    </div>
+    <div class="note hidden" id="stateNote"></div>
+  </section>
+
+  <!-- AI 闭环 -->
+  <section class="card ai">
+    <h2>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></h2>
+
+    <div class="row">
+      <input type="text" id="aiGoal" class="full"
+        placeholder="例如：把电源部分收拢一点，USB 附近别放高器件，尽量少动" />
+    </div>
+
+    <div class="row">
+      <label class="field">模型
+        <select id="aiProvider"></select>
+      </label>
+      <label class="field">最大位移 <input type="number" id="maxShift" value="120" min="20" max="600" step="10" /> mil</label>
+      <label class="field">轮数 <input type="number" id="maxRounds" value="2" min="0" max="4" step="1" /></label>
+    </div>
+
+    <div class="row">
+      <input type="text" id="aiBase" class="full" placeholder="接口地址（选厂商自动填，可改）" />
+    </div>
+    <div class="row">
+      <input type="text" id="aiModel" style="width:150px" placeholder="模型名" />
+      <input type="password" id="aiKey" class="full" placeholder="API Key" />
+    </div>
+
+    <div class="row">
+      <label class="field">超时 <input type="number" id="aiTimeout" value="120" min="10" max="600" step="10" style="width:52px" /> s</label>
+      <span class="hint">温度 / top_p / 最大长度均用厂商默认</span>
+    </div>
+
+    <div class="row">
+      <label class="field">摆放密度
+        <select id="density">
+          <option value="loose">宽松</option>
+          <option value="normal" selected>标准</option>
+          <option value="dense">紧凑</option>
+          <option value="tight">极密</option>
+          <option value="custom">自定义</option>
+        </select>
+      </label>
+      <label class="field">最小间距 <input type="number" id="minGap" value="20" min="0" max="200" step="1" style="width:48px" /> mil</label>
+    </div>
+
+    <div class="row">
+      <label class="field">位号处理
+        <select id="silkMode">
+          <option value="place" selected>重排位号</option>
+          <option value="ignore">不管位号</option>
+          <option value="reserve">折进占位（旧）</option>
+        </select>
+      </label>
+      <label class="field">位号间距 <input type="number" id="silkGap" value="16" min="0" max="80" step="1" style="width:44px" /> mil</label>
+      <label class="field"><input type="checkbox" id="silkHide" /> 隐藏位号</label>
+    </div>
+    <div class="row">
+      <label class="field"><input type="checkbox" id="growOnFail" checked /> 布通率&lt;100% 加间距重排</label>
+      <label class="field">最多 <input type="number" id="growRounds" value="2" min="0" max="4" step="1" style="width:36px" /> 次</label>
+      <span class="hint">仅本地</span>
+    </div>
+
+    <div class="row">
+      <label class="field"><input type="checkbox" id="aiReroute" checked /> 自动重新布线</label>
+      <label class="field"><input type="checkbox" id="aiRelay" /> 经本机中转</label>
+      <span class="hint" id="aiTestInfo"></span>
+    </div>
+
+    <div class="row" style="margin-top:9px">
+      <button id="btnRun" class="primary">开始闭环优化</button>
+      <button id="btnLocalOnly" class="small">只跑本地</button>
+      <button id="btnRollback" class="small" disabled>回滚</button>
+      <button id="btnTest" class="small">测连接</button>
+      <button id="btnSaveCfg" class="small">保存</button>
+    </div>
+
+    <div class="log hidden" id="aiLog"></div>
+    <div class="metrics hidden" id="aiMetrics"></div>
+    <div id="aiChangesWrap" class="hidden" style="margin-top:6px">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>位号</th><th class="num">ΔX</th><th class="num">ΔY</th><th>说明</th></tr></thead>
+          <tbody id="aiChanges"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="note hidden" id="aiNote"></div>
+
+    <details style="margin-top:8px">
+      <summary class="hint" style="cursor:pointer">高级：丝印字高 / 自定义请求头</summary>
+      <div class="row" style="margin-top:6px">
+        <label class="field">丝印字高（读不到字号时兜底） <input type="number" id="silkFont" value="40" min="20" max="120" step="2" style="width:48px" /> mil</label>
+      </div>
+      <textarea id="aiHeaders" rows="2" placeholder='{"X-Api-Version":"2024-01-01"}'></textarea>
+    </details>
+  </section>
+
+  <!-- 叠层 -->
+  <section class="card">
+    <h2>叠层与阻抗 <span class="hint" id="stackSource"></span></h2>
+    <select id="stackupPick">
+      <option value="__board__">当前板实际叠层（从 EDA 读取）</option>
+    </select>
+    <div class="grid" style="margin-top:8px">
+      <div class="kv"><span class="k">铜层数</span><span class="v" id="stLayers">—</span></div>
+      <div class="kv"><span class="k">成品板厚</span><span class="v" id="stThick">—</span></div>
+      <div class="kv"><span class="k">外层参考介质</span><span class="v" id="stH">—</span></div>
+      <div class="kv"><span class="k">介电常数 Er</span><span class="v" id="stEr">—</span></div>
+    </div>
+
+    <div id="stackTableWrap" class="hidden" style="margin-top:8px">
+      <div class="scroll">
+        <table>
+          <thead><tr><th>层</th><th>材料</th><th class="num">mm</th><th class="num">mil</th><th class="num">dk</th></tr></thead>
+          <tbody id="stackBody"></tbody>
+        </table>
+      </div>
+      <div class="note hidden" id="stackNote"></div>
+    </div>
+
+    <div class="row" style="margin-top:9px">
+      <label class="field">单端 <input type="number" id="targetZ0" value="50" min="20" max="140" step="1" /> Ω</label>
+      <label class="field">差分 <input type="number" id="targetDiff" value="90" min="40" max="200" step="5" /> Ω</label>
+      <label class="field">间距 <input type="number" id="gapMil" value="6" min="3" max="60" step="1" /> mil</label>
+      <button id="btnCalc" class="primary small">计算</button>
+    </div>
+    <div id="calcResult" class="hidden" style="margin-top:8px">
+      <table>
+        <thead><tr><th>目标</th><th class="num">线宽 mil</th><th class="num">线宽 mm</th><th class="num">反算</th></tr></thead>
+        <tbody id="calcBody"></tbody>
+      </table>
+      <div class="note hidden" id="calcNote"></div>
+    </div>
+  </section>
+
+  <!-- 本地求解 -->
+  <section class="card">
+    <h2>本地求解（不调 AI） <span class="hint" id="optCost">—</span></h2>
+    <div class="row">
+      <label class="field">迭代 <input type="number" id="iterations" value="24000" min="1000" max="120000" step="1000" /></label>
+      <button id="btnPreview">预览</button>
+      <button id="btnApply" disabled>应用</button>
+    </div>
+    <div id="optResult" class="hidden" style="margin-top:8px">
+      <table><tbody id="optBody"></tbody></table>
+      <div class="note hidden" id="optNote"></div>
+    </div>
+  </section>
+
+  <!-- DRC -->
+  <section class="card">
+    <h2>DRC 体检 <span class="hint" id="drcStamp"></span></h2>
+    <div class="row">
+      <button id="btnDrc" class="primary small">运行 DRC</button>
+      <span class="hint" id="drcState"></span>
+    </div>
+    <div id="drcResult" class="hidden" style="margin-top:8px">
+      <table>
+        <thead><tr><th>违规类型</th><th class="num">数量</th></tr></thead>
+        <tbody id="drcBody"></tbody>
+      </table>
+      <div class="note hidden" id="drcNote"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span class="dot" id="statusDot"></span>
+  <span id="statusText">就绪</span>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------------------------------------------------------- 工具
+  var $ = function (id) { return document.getElementById(id); };
+  var statusDot = $("statusDot"), statusText = $("statusText");
+  var MM2MIL = 39.370078740157;
+  var GRID = 5;
+  // 当前生效的最小间距(mil)：由「摆放密度」档位改写，几何函数都读这里
+  var MIN_GAP = 20;
+  var DENSITY = { key: "normal", label: "标准", gap: 20, silk: 0, silkGap: 16, mode: "place" };
+  var DENSITY_PRESETS = {
+    loose: { label: "宽松", gap: 36, silk: 1 },
+    normal: { label: "标准", gap: 20, silk: 1 },
+    dense: { label: "紧凑", gap: 10, silk: 0.5 },
+    tight: { label: "极密", gap: 4, silk: 0 }
+  };
+  // 丝印本体参数：字宽 ≈0.68 字高 + 边距、行高 1.2 字高（读不到真实字号时按 SILK_FONT 兜底）
+  var SILK_FONT = 40;
+  var SILK_MAX_EXT = 120;
+  var SILK_GAP = 16;   // 位号之间的安全间距
+
+  function setStatus(text, kind) {
+    statusText.textContent = text;
+    statusDot.className = "dot" + (kind ? " " + kind : "");
+  }
+  function busy(t) { setStatus(t, "busy"); }
+  function done(t) { setStatus(t, "ok"); }
+  function fail(t) { setStatus(t, "err"); }
+  function showNote(el, text, kind) { el.textContent = text; el.className = "note" + (kind ? " " + kind : ""); }
+  function hide(el) { el.classList.add("hidden"); }
+  function show(el) { el.classList.remove("hidden"); }
+  function num(v, d) {
+    if (v === null || v === undefined || (typeof v === "number" && !isFinite(v))) return "—";
+    var n = Number(v);
+    if (isNaN(n)) return "—";
+    return d === undefined ? String(Math.round(n)) : n.toFixed(d);
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+
+  var ctx = { project: null, board: null, pcbUuid: null, comps: [], obstacles: [], nets: [], bbox: null, boardStack: null };
+
+  function edaReady() {
+    return typeof eda !== "undefined" && eda && eda.dmt_Project;
+  }
+
+  // ---------------------------------------------------------------- 阻抗
+  function microstripZ0(er, h, w, t) {
+    var eff = 0.8 * w + (t || 1.4);
+    if (eff <= 0 || h <= 0) return 0;
+    return (87 / Math.sqrt(er + 1.41)) * Math.log((5.98 * h) / eff);
+  }
+  function widthForZ0(er, h, t, target) {
+    var lo = 2, hi = 400;
+    for (var i = 0; i < 80; i++) {
+      var mid = (lo + hi) / 2;
+      if (microstripZ0(er, h, mid, t) > target) lo = mid; else hi = mid;
+    }
+    return Math.round(((lo + hi) / 2) * 10) / 10;
+  }
+  function diffZ0(er, h, w, s, t) {
+    return 2 * microstripZ0(er, h, w, t) * (1 - 0.48 * Math.exp(-0.96 * s / h));
+  }
+  function widthForDiffZ0(er, h, s, t, target) {
+    var lo = 2, hi = 400;
+    for (var i = 0; i < 80; i++) {
+      var mid = (lo + hi) / 2;
+      if (diffZ0(er, h, mid, s, t) > target) lo = mid; else hi = mid;
+    }
+    return Math.round(((lo + hi) / 2) * 10) / 10;
+  }
+
+  // ---------------------------------------------------------------- 布局算法
+  /** 四向半宽：丝印只在一侧时不能对称撑大，否则另一侧会虚假冲突 */
+  function boxOf(c) {
+    var l = c.hwL == null ? c.hw : c.hwL;
+    var r = c.hwR == null ? c.hw : c.hwR;
+    var b = c.hhB == null ? c.hh : c.hhB;
+    var t = c.hhT == null ? c.hh : c.hhT;
+    return { x0: c.x - l, x1: c.x + r, y0: c.y - b, y1: c.y + t };
+  }
+  function overlaps(a, b, gap) {
+    var g = gap == null ? MIN_GAP : gap;
+    var A = boxOf(a), B = boxOf(b);
+    return A.x0 < B.x1 + g && B.x0 < A.x1 + g && A.y0 < B.y1 + g && B.y0 < A.y1 + g;
+  }
+  function overlapAreaOf(comps) {
+    var area = 0;
+    for (var i = 0; i < comps.length; i++) {
+      for (var j = i + 1; j < comps.length; j++) {
+        var A = boxOf(comps[i]), B = boxOf(comps[j]);
+        var ox = Math.min(A.x1, B.x1) + MIN_GAP - Math.max(A.x0, B.x0);
+        var oy = Math.min(A.y1, B.y1) + MIN_GAP - Math.max(A.y0, B.y0);
+        if (ox > 0 && oy > 0) area += ox * oy;
+      }
+    }
+    return area;
+  }
+  function outOfBoardOf(comps, bbox) {
+    if (!bbox) return 0;
+    var m = bbox.margin == null ? 15 : bbox.margin, out = 0;
+    var l = bbox.x0 + m, r = bbox.x1 - m, d = bbox.y0 + m, u = bbox.y1 - m;
+    for (var i = 0; i < comps.length; i++) {
+      var b = boxOf(comps[i]);
+      if (b.x0 < l) out += l - b.x0;
+      if (b.x1 > r) out += b.x1 - r;
+      if (b.y0 < d) out += d - b.y0;
+      if (b.y1 > u) out += b.y1 - u;
+    }
+    return out;
+  }
+  function wirelengthOf(comps, nets) {
+    var byId = {}, i, n, p, wl = 0;
+    for (i = 0; i < comps.length; i++) byId[comps[i].id] = comps[i];
+    for (n = 0; n < nets.length; n++) {
+      var pins = nets[n].pins;
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, cnt = 0;
+      for (p = 0; p < pins.length; p++) {
+        var c = byId[pins[p]];
+        if (!c) continue;
+        if (c.x < minX) minX = c.x;
+        if (c.x > maxX) maxX = c.x;
+        if (c.y < minY) minY = c.y;
+        if (c.y > maxY) maxY = c.y;
+        cnt++;
+      }
+      if (cnt > 1) wl += maxX - minX + (maxY - minY);
+    }
+    return wl;
+  }
+  function costOf(comps, nets, bbox) {
+    var wl = wirelengthOf(comps, nets);
+    var area = overlapAreaOf(comps);
+    var out = outOfBoardOf(comps, bbox);
+    var drift = 0;
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.anchorR == null) continue;
+      var dx = c.x - c.anchorX, dy = c.y - c.anchorY;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d > c.anchorR) drift += d - c.anchorR;
+    }
+    return { total: wl + 0.06 * area + 30 * out + 20 * drift, wl: wl, overlap: area, out: out, drift: drift };
+  }
+  function clampInto(comp, bbox) {
+    if (!bbox) return;
+    var m = bbox.margin == null ? 15 : bbox.margin;
+    var l = bbox.x0 + m, r = bbox.x1 - m, d = bbox.y0 + m, u = bbox.y1 - m;
+    var b = boxOf(comp);
+    if (b.x0 < l) comp.x += l - b.x0;
+    if (b.x1 > r) comp.x -= b.x1 - r;
+    if (b.y0 < d) comp.y += d - b.y0;
+    if (b.y1 > u) comp.y -= b.y1 - u;
+    if (b.x1 - b.x0 > r - l) comp.x = (bbox.x0 + bbox.x1) / 2;
+    if (b.y1 - b.y0 > u - d) comp.y = (bbox.y0 + bbox.y1) / 2;
+    comp.x = Math.round(comp.x / GRID) * GRID;
+    comp.y = Math.round(comp.y / GRID) * GRID;
+  }
+  function collides(comp, comps) {
+    for (var i = 0; i < comps.length; i++) {
+      if (comps[i].id === comp.id) continue;
+      if (overlaps(comp, comps[i], MIN_GAP)) return true;
+    }
+    return false;
+  }
+  function spiralFree(comp, placed, bbox) {
+    // 用固定小步长由近到远找空位：步长取元件尺寸会跳过近处的空当
+    var step = 25;
+    for (var ring = 1; ring <= 80; ring++) {
+      for (var a = 0; a < 16; a++) {
+        var ang = (a / 16) * Math.PI * 2;
+        var cand = {
+          id: comp.id,
+          x: comp.x + Math.cos(ang) * step * ring,
+          y: comp.y + Math.sin(ang) * step * ring,
+          hw: comp.hw, hh: comp.hh,
+          hwL: comp.hwL, hwR: comp.hwR, hhB: comp.hhB, hhT: comp.hhT
+        };
+        clampInto(cand, bbox);
+        if (!collides(cand, placed)) return cand;
+      }
+    }
+    return null;
+  }
+
+  /** 沿分离轴推开：密集区环形搜索找不到空位时的兜底 */
+  function pushOut(comp, placed, bbox) {
+    for (var iter = 0; iter < 80; iter++) {
+      var hit = null, bestOv = 1e9;
+      var A = boxOf(comp);
+      for (var i = 0; i < placed.length; i++) {
+        var B = boxOf(placed[i]);
+        var ox = Math.min(A.x1, B.x1) + MIN_GAP - Math.max(A.x0, B.x0);
+        var oy = Math.min(A.y1, B.y1) + MIN_GAP - Math.max(A.y0, B.y0);
+        if (ox <= 0 || oy <= 0) continue;
+        var ov = Math.min(ox, oy);
+        if (ov < bestOv) { bestOv = ov; hit = { b: placed[i], ox: ox, oy: oy }; }
+      }
+      if (!hit) return comp;
+
+      var px = comp.x, py = comp.y, dir;
+      if (hit.ox <= hit.oy) {
+        dir = comp.x === hit.b.x ? 1 : comp.x < hit.b.x ? -1 : 1;
+        comp.x += dir * (hit.ox + 1);
+      } else {
+        dir = comp.y === hit.b.y ? 1 : comp.y < hit.b.y ? -1 : 1;
+        comp.y += dir * (hit.oy + 1);
+      }
+      clampInto(comp, bbox);
+
+      // 被板边夹住就反向再推，否则会在这里空转
+      if (Math.abs(comp.x - px) < 0.5 && Math.abs(comp.y - py) < 0.5) {
+        if (hit.ox <= hit.oy) comp.x -= dir * 2 * (hit.ox + 1);
+        else comp.y -= dir * 2 * (hit.oy + 1);
+        clampInto(comp, bbox);
+      }
+    }
+    return null;
+  }
+  /**
+   * 合法化：任意坐标 → 可落地布局
+   * 冲突先螺旋外推，再沿分离轴推开；推不开就原地不动，绝不把元件堆到别人身上
+   * 返回的 positions 只含"确实要动且不冲突"的元件，frozen（锁定/静置/解不开）不返回
+   */
+  function legalize(positions, comps, bbox) {
+    var byId = {}, i;
+    for (i = 0; i < comps.length; i++) {
+      byId[comps[i].id] = {
+        id: comps[i].id, x: comps[i].x, y: comps[i].y,
+        hw: comps[i].hw, hh: comps[i].hh,
+        hwL: comps[i].hwL, hwR: comps[i].hwR, hhB: comps[i].hhB, hhT: comps[i].hhT,
+        locked: comps[i].locked
+      };
+    }
+    var placed = [], unresolved = [];
+    var given = {};
+    for (i = 0; i < positions.length; i++) given[positions[i].id] = true;
+
+    // 锁定件 + 本次没给坐标的元件都当固定障碍，且不进返回值（避免被误移）
+    for (i = 0; i < comps.length; i++) {
+      if (comps[i].locked || !given[comps[i].id]) {
+        byId[comps[i].id].frozen = true;
+        placed.push(byId[comps[i].id]);
+      }
+    }
+
+    for (i = 0; i < positions.length; i++) {
+      var p = positions[i], c = byId[p.id];
+      if (!c || c.locked) continue;
+
+      var cand = {
+        id: c.id, x: p.x, y: p.y,
+        hw: c.hw, hh: c.hh,
+        hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT
+      };
+      clampInto(cand, bbox);
+      if (!collides(cand, placed)) { placed.push(cand); continue; }
+
+      var found = spiralFree(cand, placed, bbox);
+      if (!found) {
+        // pushOut 就地改坐标，失败必须还原，否则会把焊盘推到别人身上
+        var bx = cand.x, by = cand.y;
+        found = pushOut(cand, placed, bbox);
+        if (!found) { cand.x = bx; cand.y = by; }
+      }
+
+      if (found) placed.push(found);
+      else {
+        // 解不开：原地不动当障碍，不写进结果
+        unresolved.push(c.id);
+        var stay = byId[c.id];
+        stay.frozen = true;
+        placed.push(stay);
+      }
+    }
+
+    // 终检：浮点/网格吸附若还留下重叠，把后来者剔除
+    for (i = 1; i < placed.length; i++) {
+      var cur = placed[i];
+      if (cur.frozen) continue;
+      for (var j = 0; j < i; j++) {
+        if (overlaps(cur, placed[j], MIN_GAP)) {
+          cur.frozen = true;
+          unresolved.push(cur.id);
+          break;
+        }
+      }
+    }
+
+    var out = [];
+    for (i = 0; i < placed.length; i++) {
+      if (placed[i].frozen) continue;
+      out.push({ id: placed[i].id, x: placed[i].x, y: placed[i].y });
+    }
+    return { positions: out, unresolved: unresolved };
+  }
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * 约束退火：重叠硬约束 + 单件位移上限
+   * maxShift 是"优化而不是重排"的硬保证
+   */
+  function anneal(opts) {
+    var maxShift = opts.maxShift == null ? 120 : opts.maxShift;
+    var comps = opts.comps.map(function (c) {
+      return {
+        id: c.id, x: c.x, y: c.y, hw: c.hw, hh: c.hh,
+        hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
+        locked: !!c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR,
+        ox: c.x, oy: c.y
+      };
+    });
+    var movable = [];
+    for (var mi = 0; mi < comps.length; mi++) if (!comps[mi].locked) movable.push(mi);
+    var nets = opts.nets || [], bbox = opts.bbox;
+    var iters = opts.iterations || 4000;
+    var rand = mulberry32(opts.seed == null ? 42 : opts.seed);
+    var cur = costOf(comps, nets, bbox).total;
+    var best = cur;
+    var bestPos = comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+    if (!movable.length) return { cost: best, positions: bestPos, movable: 0, rejected: 0 };
+
+    var T0 = Math.max(1, cur * 0.02), T1 = 0.01;
+    var span = bbox ? Math.min(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) : 400;
+    var stepCap = Math.min(span * 0.06, maxShift);
+    var rejected = 0;
+
+    for (var i = 0; i < iters; i++) {
+      var T = T0 * Math.pow(T1 / T0, i / iters);
+      var idx = movable[Math.floor(rand() * movable.length)];
+      var c = comps[idx];
+      var ox = c.x, oy = c.y;
+      var step = stepCap * (0.3 + T / T0);
+      c.x = ox + (rand() - 0.5) * 2 * step;
+      c.y = oy + (rand() - 0.5) * 2 * step;
+      clampInto(c, bbox);
+
+      if (Math.abs(c.x - c.ox) > maxShift) c.x = c.ox + Math.sign(c.x - c.ox) * maxShift;
+      if (Math.abs(c.y - c.oy) > maxShift) c.y = c.oy + Math.sign(c.y - c.oy) * maxShift;
+
+      if (collides(c, comps)) { c.x = ox; c.y = oy; rejected++; continue; }
+      var nx = costOf(comps, nets, bbox).total;
+      var d = nx - cur;
+      if (d <= 0 || rand() < Math.exp(-d / Math.max(T, 1e-6))) {
+        cur = nx;
+        if (cur < best) {
+          best = cur;
+          bestPos = comps.map(function (q) { return { id: q.id, x: q.x, y: q.y }; });
+        }
+      } else { c.x = ox; c.y = oy; }
+    }
+    return { cost: best, positions: bestPos, movable: movable.length, rejected: rejected };
+  }
+
+  // ---------------------------------------------------------------- 嘉立创层压库
+  /* <<STACKUPS>> */
+  var JLC_LIB = {
+    "dkTable": {
+      "PP7628": 4.4,
+      "PP3313": 4.1,
+      "PP1080": 3.91,
+      "PP2116": 4.16,
+      "CORE": 4.6,
+      "SOLDER_MASK": 3.8
+    },
+    "copper": {
+      "outer1ozMm": 0.035,
+      "inner05ozMm": 0.0152
+    },
+    "stackups": [
+      {
+        "id": "JLC02161H",
+        "group": "双层 1.6mm",
+        "note": "双面板只有一层介质，参考面是底层；嘉立创对双面不做阻抗管控，按 1.6mm 芯板推算",
+        "copperLayers": 2,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.53mm（FR4 含铜）",
+            "mm": 1.53,
+            "dk": 4.6
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "最通用的四层结构，表层介质 0.2104mm，50Ω 单端约 13.7mil（0.35mm）",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5862,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC49%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC49%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628A",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "7628 + 1080 组合，表层介质更薄，线宽更窄",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5542,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.9mm H/HOZ 含铜",
+            "mm": 0.865,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628B",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "两层 7628 + 2116 叠压，介质偏厚，耐压与低损耗兼顾",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6052,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ 不含铜",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628C",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "薄芯板 0.15mm，两侧各三层 7628",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5432,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.15mm H/HOZ 不含铜",
+            "mm": 0.15,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628E",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "0.6mm 芯板 + 双 7628",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5572,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628F",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "0.25mm 薄芯板 + 三层 7628，介质厚、线宽偏宽",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6432,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.25mm H/HOZ 不含铜",
+            "mm": 0.25,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-7628G",
+        "group": "四层 1.6mm · 7628 系",
+        "note": "0.5mm 芯板 + 三层 7628，总厚 1.63mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6252,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.5mm H/HOZ 不含铜",
+            "mm": 0.5,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-3313",
+        "group": "四层 1.6mm · 3313 系",
+        "note": "表层介质 0.0994mm，50Ω 线宽约 5.8mil，密集布线友好",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5642,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.3mm H/HOZ 含铜",
+            "mm": 1.265,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-3313A",
+        "group": "四层 1.6mm · 3313 系",
+        "note": "双层 3313 叠压，表层介质 0.107mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5782,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-1080",
+        "group": "四层 1.6mm · 1080 系",
+        "note": "表层介质最薄 0.0764mm，50Ω 线宽约 4.6mil，USB/差分首选",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5182,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.3mm H/HOZ 含铜",
+            "mm": 1.265,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-1080A",
+        "group": "四层 1.6mm · 1080 系",
+        "note": "0.084 + 0.0764 双层 1080，表层介质 0.084mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.4862,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "表层介质 0.1164mm，线宽介于 7628 与 3313 之间",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5982,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.3mm H/HOZ 含铜",
+            "mm": 1.265,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116A",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "2116 + 7628 组合，0.6mm 芯板",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6172,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC54%",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116B",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "2116 + 7628，0.9mm 芯板",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6342,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.9mm H/HOZ 含铜",
+            "mm": 0.865,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116C",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "2116 + 1080，表层介质 0.124mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5662,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ 含铜",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313",
+        "group": "六层 1.6mm",
+        "note": "六层对称结构，L2/L5 为地平面，表层介质 0.0994mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5384,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1088,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-7628",
+        "group": "六层 1.6mm",
+        "note": "0.4mm 薄芯板，L2/L5 地平面",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5544,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ 不含铜",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2028,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ 不含铜",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-7628D",
+        "group": "六层 1.6mm",
+        "note": "0.2mm 超薄芯板 + 双层 7628",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5904,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.2mm H/HOZ 不含铜",
+            "mm": 0.2,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2028,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.2mm H/HOZ 不含铜",
+            "mm": 0.2,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-1080",
+        "group": "六层 1.6mm",
+        "note": "表层 1080 最薄，L2/L5 地平面，高速信号首选",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.594,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/H 不含铜",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-1080A",
+        "group": "六层 1.6mm",
+        "note": "0.6mm 芯板 + 3313 中隔层",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.583,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1 RC57%",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.6mm H/HOZ 不含铜",
+            "mm": 0.6,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      }
+    ]
+  };
+  /* <</STACKUPS>> */
+
+  function stackContext(rec) {
+    var layers = (rec && rec.layers) || [];
+    var totalMm = 0, seen = 0, hMm = 0, dkW = 0;
+    for (var i = 0; i < layers.length; i++) {
+      var L = layers[i];
+      totalMm += Number(L.mm) || 0;
+      if (L.kind === "copper") { seen++; continue; }
+      if (seen === 1) {
+        var mm = Number(L.mm) || 0;
+        hMm += mm;
+        dkW += mm * (Number(L.dk) || JLC_LIB.dkTable.CORE || 4.6);
+      }
+    }
+    return {
+      id: rec && rec.id, group: rec && rec.group, note: rec && rec.note,
+      copperLayers: (rec && rec.copperLayers) || 2,
+      totalMil: totalMm * MM2MIL,
+      hMil: hMm * MM2MIL,
+      er: hMm > 0 ? dkW / hMm : (JLC_LIB.dkTable.CORE || 4.6),
+      layers: layers
+    };
+  }
+  function findRec(id) {
+    for (var i = 0; i < JLC_LIB.stackups.length; i++) if (JLC_LIB.stackups[i].id === id) return JLC_LIB.stackups[i];
+    return null;
+  }
+  function fillStackupOptions() {
+    var sel = $("stackupPick"), groups = {}, order = [];
+    for (var i = 0; i < JLC_LIB.stackups.length; i++) {
+      var s = JLC_LIB.stackups[i];
+      if (!groups[s.group]) { groups[s.group] = []; order.push(s.group); }
+      groups[s.group].push(s);
+    }
+    order.forEach(function (g) {
+      var og = document.createElement("optgroup");
+      og.label = g;
+      groups[g].forEach(function (s) {
+        var o = document.createElement("option");
+        o.value = s.id; o.textContent = s.id;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+  }
+
+  var activeStack = null;
+
+  function renderStack() {
+    if (!activeStack) return;
+    $("stLayers").textContent = activeStack.copperLayers + " 层";
+    $("stThick").textContent = num(activeStack.totalMil, 1) + " mil";
+    $("stH").textContent = num(activeStack.hMil, 1) + " mil";
+    $("stEr").textContent = num(activeStack.er, 2);
+    $("stackSource").textContent = activeStack.source === "preset" ? activeStack.id : "实时读取";
+
+    var body = $("stackBody");
+    body.innerHTML = "";
+    var layers = activeStack.layers || [];
+    if (!layers.length) { hide($("stackTableWrap")); return; }
+    layers.forEach(function (L) {
+      var tr = document.createElement("tr");
+      tr.className = L.kind === "copper" ? "copper" : "diel";
+      var mm = Number(L.mm) || 0;
+      tr.innerHTML = "<td>" + esc(L.name || "") + "</td><td>" + esc(L.label || "") + "</td>" +
+        '<td class="num">' + mm.toFixed(4) + "</td>" +
+        '<td class="num">' + (mm * MM2MIL).toFixed(1) + "</td>" +
+        '<td class="num">' + (L.dk ? Number(L.dk).toFixed(2) : "—") + "</td>";
+      body.appendChild(tr);
+    });
+    show($("stackTableWrap"));
+
+    if (activeStack.source === "preset") {
+      var rec = findRec(activeStack.id);
+      showNote($("stackNote"), activeStack.id + " · 成品 " + num(rec ? rec.finishedMm : 0, 2) + "mm" +
+        (rec ? rec.tolerance : "") + " · " + (rec ? rec.note : ""));
+    } else {
+      showNote($("stackNote"), "数据来自当前 PCB 物理叠层，Er 取紧邻 L1 的介质。");
+    }
+  }
+  function usePresetStack(id) {
+    var rec = findRec(id);
+    if (!rec) return useBoardStack();
+    var c = stackContext(rec);
+    activeStack = { id: rec.id, copperLayers: c.copperLayers, totalMil: c.totalMil, hMil: c.hMil, er: c.er, layers: c.layers, source: "preset" };
+    renderStack(); calcImp(true);
+  }
+  function useBoardStack() {
+    var b = ctx.boardStack;
+    if (!b) return;
+    activeStack = { id: "board", copperLayers: b.copperLayers, totalMil: b.totalMil, hMil: b.hMil, er: b.er, layers: b.layers, source: "board" };
+    renderStack(); calcImp(true);
+  }
+  function calcImp(silent) {
+    if (!activeStack) { if (!silent) fail("请先刷新板况"); return; }
+    var z = Number($("targetZ0").value), zd = Number($("targetDiff").value), gap = Number($("gapMil").value);
+    if (!isFinite(z) || z <= 0) { fail("单端目标阻抗无效"); return; }
+
+    var rows = [];
+    var w = widthForZ0(activeStack.er, activeStack.hMil, 1.4, z);
+    rows.push({ label: "单端 " + num(z) + " Ω", w: w, z: microstripZ0(activeStack.er, activeStack.hMil, w, 1.4) });
+    if (isFinite(zd) && zd > 0 && isFinite(gap) && gap > 0) {
+      var wd = widthForDiffZ0(activeStack.er, activeStack.hMil, gap, 1.4, zd);
+      rows.push({ label: "差分 " + num(zd) + " Ω / " + num(gap) + " mil", w: wd, z: diffZ0(activeStack.er, activeStack.hMil, wd, gap, 1.4) });
+    }
+
+    var body = $("calcBody");
+    body.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(r.label) + "</td>" +
+        '<td class="num">' + num(r.w, 1) + "</td>" +
+        '<td class="num">' + num(r.w / MM2MIL, 3) + "</td>" +
+        '<td class="num">' + num(r.z, 1) + " Ω</td>";
+      body.appendChild(tr);
+    });
+    show($("calcResult"));
+
+    var maxW = Math.max.apply(null, rows.map(function (r) { return r.w; }));
+    var minW = Math.min.apply(null, rows.map(function (r) { return r.w; }));
+    if (maxW > 60) showNote($("calcNote"), "最宽 " + num(maxW, 1) + " mil — 介质太厚，密集板布不下；换更薄 PP 结构（如 JLC04161H-1080）。");
+    else if (minW < 3.5) showNote($("calcNote"), "最窄 " + num(minW, 1) + " mil — 接近 3.5mil 工艺下限，注意蚀刻公差。");
+    else showNote($("calcNote"), "线宽 " + num(minW, 1) + "~" + num(maxW, 1) + " mil 在常规工艺内；走线下方参考面要完整铺地。", "ok");
+    if (!silent) done("阻抗计算完成");
+  }
+
+  // ---------------------------------------------------------------- 读取板况
+  function polygonPoints(src) {
+    var pts = [];
+    if (!src || !src.length) return pts;
+    if (typeof src[0] === "number" && typeof src[1] === "number") pts.push([src[0], src[1]]);
+    for (var i = 3; i + 1 < src.length; i += 2) {
+      if (typeof src[i] === "number" && typeof src[i + 1] === "number") pts.push([src[i], src[i + 1]]);
+    }
+    return pts;
+  }
+  async function loadBoard() {
+    var p = await eda.dmt_Project.getCurrentProjectInfo();
+    if (!p || !p.data) throw new Error("没有打开的工程");
+    var board = null;
+    for (var i = 0; i < p.data.length; i++) { if (p.data[i].pcb) { board = p.data[i]; break; } }
+    if (!board) throw new Error("当前工程没有 PCB 文档");
+    ctx.project = p; ctx.board = board; ctx.pcbUuid = board.pcb.uuid;
+    return board;
+  }
+  async function readBoardStack() {
+    var out = { id: "board", copperLayers: 2, totalMil: 63, hMil: 31.5, er: 4.4, layers: [] };
+    try {
+      var st = await eda.pcb_Layer.getStackup();
+      if (!st || !st.layers) return out;
+      var copper = 0, seen = 0, h = 0, dkW = 0;
+      out.totalMil = Number(st.totalThickness) || out.totalMil;
+      st.layers.forEach(function (L) {
+        var th = Number(L.thickness) || 0;
+        out.layers.push({
+          name: L.layerName,
+          kind: L.kind === "copper" ? "copper" : L.kind === "dielectric" ? "core" : "other",
+          label: (L.material ? L.material + " · " : "") + (L.layerType || ""),
+          mm: th / MM2MIL,
+          dk: L.permittivity || null
+        });
+        if (L.kind === "copper") { copper++; seen++; return; }
+        if (L.kind === "dielectric" && seen === 1) { h += th; dkW += th * (Number(L.permittivity) || 4.4); }
+      });
+      out.copperLayers = copper || 2;
+      if (h > 0) { out.hMil = h; out.er = dkW / h; }
+      if (st.unit && /mm/i.test(st.unit)) { out.totalMil *= MM2MIL; out.hMil *= MM2MIL; }
+    } catch (e) {}
+    return out;
+  }
+  function isConnector(des) {
+    return /^(J|P|USB|DC|BT|CN|X)\d*/i.test(String(des || ""));
+  }
+
+  // ---------------------------------------------------------------- 丝印占位
+  /** 读 PCB 丝印文字；getter 命名随版本不同，逐个试探 */
+  /**
+   * 读位号文字：位号不是自由文本（pcb_PrimitiveString），而是挂在器件下的
+   * pcb_PrimitiveAttribute（key = "Designator"），带 x/y/alignMode/fontSize，
+   * 因此可以真的移动或隐藏。
+   */
+  async function readSilkTexts() {
+    var out = [];
+    try {
+      if (!eda.pcb_PrimitiveAttribute || !eda.pcb_PrimitiveAttribute.getAll) return out;
+      var list = (await eda.pcb_PrimitiveAttribute.getAll()) || [];
+
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        if (!a) continue;
+
+        var key = "";
+        try { key = String(a.getState_Key ? a.getState_Key() : ""); } catch (e0) {}
+        // 位号是 Designator；其它可见属性（Name/型号等）也是丝印文字，当障碍
+        var isDes = !key || /^(designator|位号)$/i.test(key);
+
+        var vis = true;
+        try { vis = a.getState_ValueVisible ? !!a.getState_ValueVisible() : true; } catch (e1) {}
+        if (!vis) continue;
+
+        var txt = "";
+        try { txt = String(a.getState_Value ? a.getState_Value() : ""); } catch (e2) {}
+        if (!txt) continue;
+
+        var layer = null;
+        try { layer = a.getState_Layer ? Number(a.getState_Layer()) : null; } catch (e3) {}
+        if (layer != null && layer !== 3 && layer !== 4) continue; // 3/4 = 顶/底丝印
+
+        var x = 0, y = 0, fs = 0, rot = 0, align = 5;
+        try { x = Number(a.getState_X()) || 0; } catch (e4) {}
+        try { y = Number(a.getState_Y()) || 0; } catch (e5) {}
+        try { fs = Number(a.getState_FontSize()) || 0; } catch (e6) {}
+        if (!(fs > 0)) fs = SILK_FONT;
+        try { rot = Number(a.getState_Rotation ? a.getState_Rotation() : 0) || 0; } catch (e7) {}
+        try { align = Number(a.getState_AlignMode ? a.getState_AlignMode() : 5) || 5; } catch (e8) {}
+
+        var w = txt.length * fs * 0.68 + fs * 0.25;
+        var h = fs * 1.2;
+        var rad = (((rot % 180) + 180) % 180) * Math.PI / 180;
+
+        var mark = {
+          id: a.getState_PrimitiveId ? a.getState_PrimitiveId() : null,
+          text: txt, isDes: isDes, layer: layer, fs: fs, rot: rot, align: align,
+          x: x, y: y,
+          hw: (Math.abs(w * Math.cos(rad)) + Math.abs(h * Math.sin(rad))) / 2,
+          hh: (Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad))) / 2
+        };
+        var ctr = textCenterFromAnchor(mark);
+        mark.cx = ctr.x;
+        mark.cy = ctr.y;
+        out.push(mark);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  /** 锚点 → 外框中心。alignMode 1~9：左右（左中右）× 上下（上中下）；y 轴向上 */
+  function textCenterFromAnchor(mark) {
+    var a = Number(mark.align) || 5;
+    if (a < 1 || a > 9) a = 5;
+    // 枚举是"列优先"：1 左中右的上，2 左中右的中，3 左中右的下……
+    var col = Math.floor((a - 1) / 3); // 0 左 / 1 中 / 2 右
+    var row = (a - 1) % 3;             // 0 上 / 1 中 / 2 下
+    var dx = col === 0 ? mark.hw : col === 2 ? -mark.hw : 0;
+    var dy = row === 0 ? -mark.hh : row === 2 ? mark.hh : 0;
+    return { x: mark.x + dx, y: mark.y + dy };
+  }
+
+  function rectOf(x, y, hw, hh) { return { x0: x - hw, x1: x + hw, y0: y - hh, y1: y + hh }; }
+  function rectHit(a, b, gap) {
+    var g = gap || 0;
+    return a.x0 < b.x1 + g && a.x1 + g > b.x0 && a.y0 < b.y1 + g && a.y1 + g > b.y0;
+  }
+  function rectInBoard(r, bbox, edge) {
+    if (!bbox) return true;
+    var m = edge == null ? (bbox.margin == null ? 15 : bbox.margin) : edge;
+    return r.x0 >= bbox.x0 + m && r.x1 <= bbox.x1 - m && r.y0 >= bbox.y0 + m && r.y1 <= bbox.y1 - m;
+  }
+
+  /** 位号与文字内容是否匹配：整串相等，或按分隔符切开后含该位号（R1 不吃 R10） */
+  function silkMatches(designator, text) {
+    var d = String(designator || "").trim().toUpperCase();
+    var t = String(text || "").trim().toUpperCase();
+    if (!d || !t) return false;
+    if (d === t) return true;
+    var tokens = t.split(/[\s=:_,;|/\\(\)\[\]]+/);
+    for (var i = 0; i < tokens.length; i++) if (tokens[i] === d) return true;
+    return false;
+  }
+
+  /**
+   * 丝印归属到元件，记录含丝印的四向占地。
+   * 四向而不是对称：位号只放在元件下方时，上方不该被凭空占用。
+   */
+  function markSilk(comps, marks) {
+    var i, k;
+    var info = { marks: (marks || []).length, owned: 0, estimated: 0, unowned: [] };
+
+    for (i = 0; i < comps.length; i++) {
+      var c0 = comps[i];
+      if (c0.padL == null) {
+        c0.padL = c0.hwL == null ? c0.hw : c0.hwL;
+        c0.padR = c0.hwR == null ? c0.hw : c0.hwR;
+        c0.padB = c0.hhB == null ? c0.hh : c0.hhB;
+        c0.padT = c0.hhT == null ? c0.hh : c0.hhT;
+      }
+      c0.silkL = 0; c0.silkR = 0; c0.silkB = 0; c0.silkT = 0;
+      c0.silkText = null;
+      c0.silkId = null;
+      c0.silkMark = null;
+    }
+
+    for (k = 0; k < (marks || []).length; k++) {
+      var m = marks[k];
+      if (!m) continue;
+      var owner = null;
+      for (i = 0; i < comps.length; i++) {
+        if (silkMatches(comps[i].designator, m.text)) { owner = comps[i]; break; }
+      }
+      if (!owner) {
+        // 内容认不出位号时归给 200mil 内最近的元件；再远就是板级注释
+        var best = 1e9;
+        for (i = 0; i < comps.length; i++) {
+          var dx0 = m.x - comps[i].x, dy0 = m.y - comps[i].y;
+          var d = Math.sqrt(dx0 * dx0 + dy0 * dy0);
+          if (d < best && d < 200) { best = d; owner = comps[i]; }
+        }
+      }
+      if (!owner) { info.unowned.push(m); continue; }
+
+      // 文字外框相对元件原点的四向距离；负值说明在另一侧，忽略该侧
+      var mx = m.cx == null ? m.x : m.cx;
+      var my = m.cy == null ? m.y : m.cy;
+      var sL = owner.x - (mx - m.hw);
+      var sR = (mx + m.hw) - owner.x;
+      var sB = owner.y - (my - m.hh);
+      var sT = (my + m.hh) - owner.y;
+      sL = Math.min(Math.max(sL, 0), owner.padL + SILK_MAX_EXT);
+      sR = Math.min(Math.max(sR, 0), owner.padR + SILK_MAX_EXT);
+      sB = Math.min(Math.max(sB, 0), owner.padB + SILK_MAX_EXT);
+      sT = Math.min(Math.max(sT, 0), owner.padT + SILK_MAX_EXT);
+      if (sL > owner.silkL) owner.silkL = sL;
+      if (sR > owner.silkR) owner.silkR = sR;
+      if (sB > owner.silkB) owner.silkB = sB;
+      if (sT > owner.silkT) owner.silkT = sT;
+      if (!owner.silkText) {
+        owner.silkText = m.text;
+        owner.silkId = m.id;
+        owner.silkMark = m;
+      }
+      info.owned++;
+    }
+
+    for (i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.silkL > 0 || c.silkR > 0) continue;
+      // 没读到真实文字：按位号长度估一个最小书写空间（字宽 0.72 字高）
+      var est = (String(c.designator).length * SILK_FONT * 0.72) / 2;
+      var w = Math.min(est, c.padL + 48);
+      c.silkL = Math.max(w, c.padL);
+      c.silkR = Math.max(w, c.padR);
+      c.silkB = Math.max(SILK_FONT * 0.65, c.padB);
+      c.silkT = Math.max(SILK_FONT * 0.65, c.padT);
+      info.estimated++;
+    }
+    return info;
+  }
+
+  /** 认不出位号的丝印同样占地，做成不可移动障碍 */
+  function buildSilkObstacles(unowned) {
+    var out = [];
+    for (var i = 0; i < (unowned || []).length; i++) {
+      var m = unowned[i];
+      if (!m) continue;
+      out.push({
+        id: "silk_" + i, designator: "", silkText: m.text,
+        virtual: true, locked: true, anchorR: null,
+        x: m.x, y: m.y,
+        hw: m.hw, hh: m.hh,
+        hwL: m.hw, hwR: m.hw, hhB: m.hh, hhT: m.hh,
+        padL: m.hw, padR: m.hw, padB: m.hh, padT: m.hh,
+        silkL: m.hw, silkR: m.hw, silkB: m.hh, silkT: m.hh
+      });
+    }
+    return out;
+  }
+
+  /** 给元件挂上自己的位号图元（按内容匹配），返回挂上的数量 */
+  function attachMarks(comps, marks) {
+    var n = 0;
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      c.silkId = null; c.silkMark = null; c.silkText = null;
+      if (c.virtual) continue;
+      for (var k = 0; k < (marks || []).length; k++) {
+        var m = marks[k];
+        if (m && m.id && silkMatches(c.designator, m.text)) {
+          c.silkId = m.id; c.silkMark = m; c.silkText = m.text;
+          n++;
+          break;
+        }
+      }
+    }
+    return n;
+  }
+
+  /**
+   * 位号排布：把每个位号摆到元件四周"不压焊盘、不压别人位号、不出板"的位置。
+   * 候选顺序：原位 → 下/上/右/左 → 四角 → 更外两圈，取第一个合法位置。
+   * 挤不开就留原位并计入 failed，绝不把位号甩出板外。
+   */
+  function planDesignators(comps, marks, opts) {
+    var o = opts || {};
+    var bbox = o.bbox || null;
+    var clearance = o.clearance == null ? SILK_GAP : Math.max(0, Number(o.clearance) || 0);
+    var padGap = o.padGap == null ? 6 : Math.max(0, Number(o.padGap) || 0);
+    var edge = o.edge == null ? (bbox && bbox.margin != null ? bbox.margin : 15) : o.edge;
+
+    var res = { moves: [], kept: 0, failed: [], boxes: [], pads: 0, pairsAfter: 0 };
+
+    var padRects = [];
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.virtual) continue;
+      var pL = c.padL == null ? c.hw : c.padL;
+      var pR = c.padR == null ? c.hw : c.padR;
+      var pB = c.padB == null ? c.hh : c.padB;
+      var pT = c.padT == null ? c.hh : c.padT;
+      padRects.push({ x0: c.x - pL, x1: c.x + pR, y0: c.y - pB, y1: c.y + pT });
+    }
+    res.pads = padRects.length;
+
+    attachMarks(comps, marks);
+
+    var tasks = [];
+    for (i = 0; i < comps.length; i++) {
+      var cc = comps[i];
+      if (cc.virtual || !cc.silkMark) continue;
+      var area = ((cc.padL || cc.hw) + (cc.padR || cc.hw)) * ((cc.padB || cc.hh) + (cc.padT || cc.hh));
+      tasks.push({ comp: cc, mark: cc.silkMark, area: area });
+    }
+    tasks.sort(function (a, b) { return b.area - a.area; });
+
+    var placed = [];
+    for (i = 0; i < tasks.length; i++) {
+      var t = tasks[i], comp = t.comp, mk = t.mark;
+      var hw = mk.hw, hh = mk.hh;
+      var pL = comp.padL == null ? comp.hw : comp.padL;
+      var pR = comp.padR == null ? comp.hw : comp.padR;
+      var pB = comp.padB == null ? comp.hh : comp.padB;
+      var pT = comp.padT == null ? comp.hh : comp.padT;
+      var px0 = comp.x - pL, px1 = comp.x + pR;
+      var py0 = comp.y - pB, py1 = comp.y + pT;
+
+      var cands = [{ x: mk.cx, y: mk.cy, why: "keep" }];
+      var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
+      for (var r = 0; r < rings.length; r++) {
+        var g = rings[r];
+        cands.push({ x: comp.x, y: py0 - g - hh, why: "下方" });
+        cands.push({ x: comp.x, y: py1 + g + hh, why: "上方" });
+        cands.push({ x: px1 + g + hw, y: comp.y, why: "右侧" });
+        cands.push({ x: px0 - g - hw, y: comp.y, why: "左侧" });
+        cands.push({ x: px1 + g + hw, y: py0 - g - hh, why: "右下" });
+        cands.push({ x: px0 - g - hw, y: py0 - g - hh, why: "左下" });
+        cands.push({ x: px1 + g + hw, y: py1 + g + hh, why: "右上" });
+        cands.push({ x: px0 - g - hw, y: py1 + g + hh, why: "左上" });
+      }
+
+      var pick = null;
+      for (var k = 0; k < cands.length; k++) {
+        var cd = cands[k];
+        var rect = rectOf(cd.x, cd.y, hw, hh);
+        if (!rectInBoard(rect, bbox, edge)) continue;
+        var bad = false;
+        for (var q = 0; q < padRects.length; q++) if (rectHit(rect, padRects[q], padGap)) { bad = true; break; }
+        if (bad) continue;
+        for (q = 0; q < placed.length; q++) if (rectHit(rect, placed[q], clearance)) { bad = true; break; }
+        if (bad) continue;
+        pick = cd;
+        break;
+      }
+
+      if (!pick) {
+        pick = { x: mk.cx, y: mk.cy, why: "unresolved" };
+        res.failed.push(comp.designator);
+      }
+
+      placed.push(rectOf(pick.x, pick.y, hw, hh));
+
+      if (pick.why === "keep") res.kept++;
+      else if (pick.why !== "unresolved") {
+        res.moves.push({
+          id: mk.id, designator: comp.designator,
+          x: Math.round(pick.x), y: Math.round(pick.y),
+          fromX: Math.round(mk.cx), fromY: Math.round(mk.cy), why: pick.why
+        });
+      }
+    }
+
+    res.boxes = placed;
+    for (i = 0; i < placed.length; i++) {
+      for (var j = i + 1; j < placed.length; j++) if (rectHit(placed[i], placed[j], 0)) res.pairsAfter++;
+    }
+    return res;
+  }
+
+  /** 位号排布落到画布：改 x/y 并统一居中对齐（居中后坐标即外框中心） */
+  async function applyDesignatorPlan(plan, groupName) {
+    if (!plan || !plan.moves || !plan.moves.length) return 0;
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup(groupName || "AI布局-位号排布");
+      groupId = g && g.groupId;
+      var n = 0;
+      for (var i = 0; i < plan.moves.length; i++) {
+        var m = plan.moves[i];
+        if (!m || !m.id) continue;
+        await eda.pcb_PrimitiveAttribute.modify(m.id, { x: m.x, y: m.y, alignMode: 5 });
+        n++;
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      await eda.pcb_Document.save();
+      return n;
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      throw e;
+    }
+  }
+
+  /** 隐藏/恢复位号：只动 valueVisible，可撤销、不丢属性（等效"布局时删位号"） */
+  async function hideDesignators(marks, hide, groupName) {
+    var list = [];
+    for (var i = 0; i < (marks || []).length; i++) if (marks[i] && marks[i].id) list.push(marks[i]);
+    if (!list.length) return 0;
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup(groupName || (hide ? "AI布局-隐藏位号" : "AI布局-显示位号"));
+      groupId = g && g.groupId;
+      var n = 0;
+      for (i = 0; i < list.length; i++) {
+        await eda.pcb_PrimitiveAttribute.modify(list[i].id, { valueVisible: !hide });
+        n++;
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      await eda.pcb_Document.save();
+      return n;
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      throw e;
+    }
+  }
+
+  /** 把位号恢复到基线坐标与可见状态（间距重排重试前用） */
+  async function restoreDesignators(list) {
+    if (!list || !list.length) return 0;
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup("AI布局-位号复位");
+      groupId = g && g.groupId;
+      var n = 0;
+      for (var i = 0; i < list.length; i++) {
+        if (!list[i] || !list[i].id) continue;
+        await eda.pcb_PrimitiveAttribute.modify(list[i].id, {
+          x: list[i].x, y: list[i].y,
+          alignMode: list[i].align || 5,
+          valueVisible: true
+        });
+        n++;
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      return n;
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      return 0;
+    }
+  }
+
+  /**
+   * 位号处理模式：
+   *   place   重排位号（元件占位只算焊盘，位号自己找空位，间距再放大一点）
+   *   ignore  不管位号（可选隐藏）
+   *   reserve 不移动位号，把位号折进元件占位（旧行为）
+   */
+  function resolveSilkMode(mode, hide) {
+    var m = String(mode || "place").toLowerCase();
+    if (m !== "place" && m !== "ignore" && m !== "reserve") m = "place";
+    return {
+      mode: m,
+      hide: !!hide,
+      silkFactor: m === "reserve" ? 1 : 0,
+      gapScale: m === "place" ? 1.4 : 1,
+      movesDesignators: m === "place"
+    };
+  }
+
+  /** 当前模式 + 生效间距（重排位号时给元件多留 40% 空间放文字） */
+  function silkModeNow() {
+    return resolveSilkMode($("silkMode") ? $("silkMode").value : "place", $("silkHide") && $("silkHide").checked);
+  }
+  function layoutGap() {
+    return Math.max(4, Math.round(DENSITY.gap * silkModeNow().gapScale));
+  }
+
+  /**
+   * 占位 = 焊盘 + (含丝印 + 安全间距 - 焊盘) × factor，四向分别折算
+   * silkGap 只加在"有丝印外扩"的那一侧
+   */
+  function applySilkFactor(comps, f, silkGap) {
+    if (f == null) f = DENSITY.silk;
+    f = Math.max(0, Math.min(1, f));
+    var sg = silkGap == null ? SILK_GAP : Math.max(0, Number(silkGap) || 0);
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (c.padL == null) {
+        c.padL = c.hwL == null ? c.hw : c.hwL;
+        c.padR = c.hwR == null ? c.hw : c.hwR;
+        c.padB = c.hhB == null ? c.hh : c.hhB;
+        c.padT = c.hhT == null ? c.hh : c.hhT;
+      }
+      if (c.silkL == null) { c.silkL = c.padL; c.silkR = c.padR; c.silkB = c.padB; c.silkT = c.padT; }
+      var gL = c.silkL > c.padL ? sg : 0;
+      var gR = c.silkR > c.padR ? sg : 0;
+      var gB = c.silkB > c.padB ? sg : 0;
+      var gT = c.silkT > c.padT ? sg : 0;
+      c.hwL = c.padL + Math.max(0, c.silkL + gL - c.padL) * f;
+      c.hwR = c.padR + Math.max(0, c.silkR + gR - c.padR) * f;
+      c.hhB = c.padB + Math.max(0, c.silkB + gB - c.padB) * f;
+      c.hhT = c.padT + Math.max(0, c.silkT + gT - c.padT) * f;
+      c.hw = (c.hwL + c.hwR) / 2;
+      c.hh = (c.hhB + c.hhT) / 2;
+    }
+    return f;
+  }
+
+  /** 切换密度档位：改写 MIN_GAP 与丝印折算，并对当前元件生效 */
+  function applyDensity(key, customGap, mode, comps, silkGap) {
+    var p = DENSITY_PRESETS[key] || DENSITY_PRESETS.normal;
+    var label = DENSITY_PRESETS[key] ? p.label : key === "custom" ? "自定义" : p.label;
+    var gap = Number(customGap);
+    if (!isFinite(gap) || gap < 0) gap = p.gap;
+    var sg = silkGap == null ? SILK_GAP : Math.max(0, Number(silkGap) || 0);
+    var md = resolveSilkMode(mode, $("silkHide") && $("silkHide").checked);
+    DENSITY = { key: key || "normal", label: label, gap: gap, silk: md.silkFactor, silkGap: sg, mode: md.mode };
+    MIN_GAP = gap;
+    SILK_GAP = sg;
+    if (comps && comps.length) applySilkFactor(comps, md.silkFactor, sg);
+    return DENSITY;
+  }
+
+  var MODE_TEXT = { place: "重排位号", ignore: "不管位号", reserve: "折进占位" };
+
+  function updateDensityText(estimated) {
+    var el = $("densityInfo");
+    if (!el) return;
+    el.textContent = DENSITY.label + " · " + DENSITY.gap + "mil · " + (MODE_TEXT[DENSITY.mode] || DENSITY.mode) +
+      " · 位号距 " + (DENSITY.silkGap || 0) + "mil" + (estimated ? "（按字高估算）" : "");
+  }
+  async function readComponents() {
+    var comps = await eda.pcb_PrimitiveComponent.getAll();
+    var list = [], netMap = {};
+    for (var i = 0; i < (comps || []).length; i++) {
+      var c = comps[i];
+      var id = c.getState_PrimitiveId();
+      var des = c.getState_Designator();
+      if (!des) continue;
+
+      var locked = false;
+      try { locked = !!c.getState_PrimitiveLock(); } catch (e0) {}
+      var conn = isConnector(des);
+
+      var pins = [];
+      try { pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id)) || []; } catch (e1) {}
+
+      var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      for (var k = 0; k < pins.length; k++) {
+        var px = pins[k].getState_X(), py = pins[k].getState_Y();
+        var shape = pins[k].getState_Pad ? pins[k].getState_Pad() : null;
+        var rot = pins[k].getState_Rotation ? pins[k].getState_Rotation() : 0;
+        var pw = 0, ph = 0;
+        if (shape && shape.length >= 3) { pw = Number(shape[1]) || 0; ph = Number(shape[2]) || 0; }
+        var rad = (Number(rot) || 0) * Math.PI / 180;
+        var hw = (pw * Math.abs(Math.cos(rad)) + ph * Math.abs(Math.sin(rad))) / 2;
+        var hh = (pw * Math.abs(Math.sin(rad)) + ph * Math.abs(Math.cos(rad))) / 2;
+        if (px - hw < minX) minX = px - hw;
+        if (px + hw > maxX) maxX = px + hw;
+        if (py - hh < minY) minY = py - hh;
+        if (py + hh > maxY) maxY = py + hh;
+
+        var net = pins[k].getState_Net && pins[k].getState_Net();
+        if (!net) continue;
+        if (!netMap[net]) netMap[net] = { net: net, pins: [] };
+        if (netMap[net].pins.indexOf(id) < 0) netMap[net].pins.push(id);
+      }
+
+      var cx = c.getState_X(), cy = c.getState_Y();
+      // 焊盘四向半宽：丝印只在一侧时机身不能对称撑大
+      var padL = 25, padR = 25, padB = 25, padT = 25;
+      if (isFinite(minX)) {
+        padL = Math.max(cx - minX, 12);
+        padR = Math.max(maxX - cx, 12);
+        padB = Math.max(cy - minY, 12);
+        padT = Math.max(maxY - cy, 12);
+      }
+      list.push({
+        id: id, designator: des, x: cx, y: cy,
+        hw: (padL + padR) / 2,
+        hh: (padB + padT) / 2,
+        padL: padL, padR: padR, padB: padB, padT: padT,
+        hwL: padL, hwR: padR, hhB: padB, hhT: padT,
+        locked: locked || conn,
+        connector: conn,
+        anchorX: cx, anchorY: cy, anchorR: conn ? 60 : null,
+        padCount: pins.length
+      });
+    }
+    // 丝印（位号）也要占地，否则只按焊盘算间距必然压字
+    var silkMarks = await readSilkTexts();
+    var silkInfo = markSilk(list, silkMarks);
+    applySilkFactor(list, DENSITY.silk, DENSITY.silkGap);
+    // 认不出位号的丝印同样占地，做成不可移动障碍
+    var obstacles = buildSilkObstacles(silkInfo.unowned);
+    applySilkFactor(obstacles, 1, 0);
+
+    return {
+      list: list,
+      obstacles: obstacles,
+      nets: Object.keys(netMap).map(function (n) { return netMap[n]; }),
+      silk: silkInfo,
+      silkMarks: silkMarks
+    };
+  }
+  async function readBBox() {
+    try {
+      var lines = await eda.pcb_PrimitivePolyline.getAll();
+      var xs = [], ys = [];
+      for (var i = 0; i < (lines || []).length; i++) {
+        if (Number(lines[i].getState_Layer()) !== 11) continue;
+        var poly = lines[i].getState_Polygon();
+        var src = poly && poly.getSource ? poly.getSource() : null;
+        polygonPoints(src).forEach(function (p) { xs.push(p[0]); ys.push(p[1]); });
+      }
+      if (!xs.length) return null;
+      return {
+        x0: Math.min.apply(null, xs), x1: Math.max.apply(null, xs),
+        y0: Math.min.apply(null, ys), y1: Math.max.apply(null, ys),
+        margin: 15
+      };
+    } catch (e) { return null; }
+  }
+
+  function overlapPairList() {
+    // 障碍（未归属丝印）也算进去，否则会漏报"元件压住板级注释"
+    var all = ctx.comps.concat(ctx.obstacles || []);
+    var list = [];
+    for (var i = 0; i < all.length; i++) {
+      for (var j = i + 1; j < all.length; j++) {
+        if (overlaps(all[i], all[j], 0)) {
+          list.push((all[i].designator || all[i].silkText || "丝印") + "×" +
+            (all[j].designator || all[j].silkText || "丝印"));
+        }
+      }
+    }
+    return list;
+  }
+  function countOverlapPairs() { return overlapPairList().length; }
+  /** 全量代价：元件 + 丝印障碍，口径与统计一致 */
+  function fullCost() {
+    return costOf(ctx.comps.concat(ctx.obstacles || []), ctx.nets, ctx.bbox);
+  }
+
+  async function refresh() {
+    if (!edaReady()) {
+      fail("未连接到 EDA");
+      showNote($("stateNote"), "请从 EDA 菜单「AI 布局助手 → 打开面板」打开本面板。", "err");
+      $("projectName").textContent = "独立打开（无 EDA 上下文）";
+      return;
+    }
+    busy("读取板况…");
+    hide($("stateNote"));
+    try {
+      var board = await loadBoard();
+      $("projectName").textContent = String(ctx.project.name || "").replace(/^\//, "") + " · " + board.name;
+      $("pcbName").textContent = board.pcb.name;
+
+      await eda.dmt_EditorControl.openDocument(ctx.pcbUuid);
+      await wait(1800);
+
+      ctx.boardStack = await readBoardStack();
+      var picked = $("stackupPick").value;
+      if (picked && picked !== "__board__") usePresetStack(picked);
+      else useBoardStack();
+
+      var r = await readComponents();
+      ctx.comps = r.list; ctx.nets = r.nets; ctx.obstacles = r.obstacles || [];
+      var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
+      $("compCount").textContent = movable + " / " + (ctx.comps.length - movable);
+      $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
+      updateDensityText(!!(r.silk && r.silk.owned === 0 && ctx.comps.length));
+
+      ctx.bbox = await readBBox();
+      if (ctx.bbox) {
+        $("boardSize").textContent = num(ctx.bbox.x1 - ctx.bbox.x0) + " × " + num(ctx.bbox.y1 - ctx.bbox.y0) + " mil";
+      } else {
+        $("boardSize").textContent = "未定义";
+        showNote($("stateNote"), "未检测到板框（图层 11）。没有板框时无法约束在板内，请先画板框。");
+      }
+
+      $("optCost").textContent = "当前代价 " + num(fullCost().total);
+      $("btnApply").disabled = true;
+      pendingLocal = null;
+      hide($("optResult"));
+
+      done("板况已刷新：" + ctx.comps.length + " 元件 / " + ctx.nets.length + " 网络");
+    } catch (e) {
+      fail("读取失败：" + String((e && e.message) || e));
+      showNote($("stateNote"), String((e && e.message) || e), "err");
+    }
+  }
+
+  // ---------------------------------------------------------------- 多模型适配
+  // 各家差异集中在 style：openai / anthropic / gemini / ollama
+  var PROVIDERS = [
+    { id: "deepseek", name: "DeepSeek", style: "openai", base: "https://api.deepseek.com", path: "/chat/completions", model: "deepseek-chat" },
+    { id: "openai", name: "OpenAI", style: "openai", base: "https://api.openai.com/v1", path: "/chat/completions", model: "gpt-4o-mini" },
+    { id: "moonshot", name: "Moonshot Kimi", style: "openai", base: "https://api.moonshot.cn/v1", path: "/chat/completions", model: "moonshot-v1-8k" },
+    { id: "zhipu", name: "智谱 GLM", style: "openai", base: "https://open.bigmodel.cn/api/paas/v4", path: "/chat/completions", model: "glm-4-flash" },
+    { id: "qwen", name: "通义千问（兼容模式）", style: "openai", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", path: "/chat/completions", model: "qwen-plus" },
+    { id: "siliconflow", name: "硅基流动", style: "openai", base: "https://api.siliconflow.cn/v1", path: "/chat/completions", model: "Qwen/Qwen2.5-72B-Instruct" },
+    { id: "ark", name: "火山方舟", style: "openai", base: "https://ark.cn-beijing.volces.com/api/v3", path: "/chat/completions", model: "doubao-pro-32k" },
+    { id: "anthropic", name: "Anthropic Claude", style: "anthropic", base: "https://api.anthropic.com", path: "/v1/messages", model: "claude-3-5-sonnet-latest" },
+    { id: "gemini", name: "Google Gemini", style: "gemini", base: "https://generativelanguage.googleapis.com/v1beta", path: "", model: "gemini-1.5-flash" },
+    { id: "ollama", name: "本地 Ollama", style: "ollama", base: "http://127.0.0.1:11434", path: "/api/chat", model: "qwen2.5:14b" },
+    { id: "custom", name: "自定义（OpenAI 兼容）", style: "openai", base: "", path: "/chat/completions", model: "" }
+  ];
+
+  var CFG_KEY = "aiConfig";
+  var DEFAULT_CFG = {
+    provider: "deepseek",
+    base: "https://api.deepseek.com",
+    model: "deepseek-chat",
+    key: "",
+    timeout: 120,
+    relay: false,
+    relayUrl: "http://127.0.0.1:49620",
+    headers: "",
+    maxShift: 120,
+    maxRounds: 2,
+    reroute: true,
+    density: "normal",
+    minGap: 20,
+    silkMode: "place",
+    silkHide: false,
+    silkGap: 16,
+    silkFont: 40,
+    growOnFail: true,
+    growRounds: 2
+  };
+  var cfg = Object.assign({}, DEFAULT_CFG);
+
+  function providerById(id) {
+    for (var i = 0; i < PROVIDERS.length; i++) if (PROVIDERS[i].id === id) return PROVIDERS[i];
+    return PROVIDERS[0];
+  }
+
+  function fillProviders() {
+    var sel = $("aiProvider");
+    PROVIDERS.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p.id; o.textContent = p.name;
+      sel.appendChild(o);
+    });
+  }
+
+  function loadCfg() {
+    try {
+      var raw = localStorage.getItem(CFG_KEY);
+      if (raw) cfg = Object.assign({}, DEFAULT_CFG, JSON.parse(raw));
+    } catch (e) {}
+    $("aiProvider").value = cfg.provider;
+    $("aiBase").value = cfg.base;
+    $("aiModel").value = cfg.model;
+    $("aiKey").value = cfg.key;
+    $("aiTimeout").value = cfg.timeout;
+    $("aiRelay").checked = !!cfg.relay;
+    $("maxShift").value = cfg.maxShift;
+    $("maxRounds").value = cfg.maxRounds;
+    $("aiReroute").checked = !!cfg.reroute;
+    $("aiHeaders").value = cfg.headers || "";
+    $("density").value = cfg.density || "normal";
+    $("minGap").value = cfg.minGap == null ? 20 : cfg.minGap;
+    $("silkMode").value = cfg.silkMode || "place";
+    $("silkHide").checked = !!cfg.silkHide;
+    $("silkGap").value = cfg.silkGap == null ? 16 : cfg.silkGap;
+    $("silkFont").value = cfg.silkFont == null ? 40 : cfg.silkFont;
+    if (cfg.silkFont) SILK_FONT = Number(cfg.silkFont) || SILK_FONT;
+    $("growOnFail").checked = cfg.growOnFail !== false;
+    $("growRounds").value = cfg.growRounds == null ? 2 : cfg.growRounds;
+    applyDensity(cfg.density || "normal", cfg.minGap, $("silkMode").value, null, Number($("silkGap").value));
+    updateDensityText();
+    updateBackendText();
+  }
+
+  function saveCfg() {
+    cfg.provider = $("aiProvider").value;
+    cfg.base = $("aiBase").value.trim().replace(/\/+$/, "");
+    cfg.model = $("aiModel").value.trim();
+    cfg.key = $("aiKey").value.trim();
+    cfg.timeout = Number($("aiTimeout").value) || 120;
+    cfg.relay = $("aiRelay").checked;
+    cfg.maxShift = Number($("maxShift").value) || 120;
+    cfg.maxRounds = Number($("maxRounds").value);
+    cfg.reroute = $("aiReroute").checked;
+    cfg.headers = $("aiHeaders").value.trim();
+    cfg.density = $("density").value;
+    cfg.minGap = Number($("minGap").value);
+    if (!isFinite(cfg.minGap) || cfg.minGap < 0) cfg.minGap = DENSITY_PRESETS[cfg.density] ? DENSITY_PRESETS[cfg.density].gap : 20;
+    cfg.silkMode = $("silkMode").value || "place";
+    cfg.silkHide = $("silkHide").checked;
+    cfg.silkGap = Number($("silkGap").value);
+    if (!isFinite(cfg.silkGap) || cfg.silkGap < 0) cfg.silkGap = 16;
+    cfg.silkFont = Number($("silkFont").value) || 40;
+    cfg.growOnFail = $("growOnFail").checked;
+    cfg.growRounds = Number($("growRounds").value);
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+    try { if (eda && eda.sys_Storage) eda.sys_Storage.setExtensionUserConfig(CFG_KEY, cfg); } catch (e) {}
+    updateBackendText();
+    done("配置已保存");
+  }
+
+  function updateBackendText() {
+    var p = providerById(cfg.provider);
+    $("aiBackend").textContent = (cfg.relay ? "relay · " : "直连 · ") + p.name;
+  }
+
+  function parseHeaders() {
+    var t = ($("aiHeaders").value || "").trim();
+    if (!t) return {};
+    try { return JSON.parse(t); } catch (e) { throw new Error("自定义请求头不是合法 JSON"); }
+  }
+
+  async function httpSend(url, method, payload, headers) {
+    var h = Object.assign({ "Content-Type": "application/json" }, headers || {});
+    var res;
+    try {
+      res = await eda.sys_ClientUrl.request(url, method, payload == null ? undefined : JSON.stringify(payload), { headers: h });
+    } catch (e) {
+      throw new Error("请求失败：" + String((e && e.message) || e) + "（检查外部交互权限；若被跨域拦截可勾选「经本机中转」）");
+    }
+    var text = await res.text();
+    if (!res.ok) throw new Error("HTTP " + res.status + "：" + text.slice(0, 220));
+    try { return JSON.parse(text); } catch (e) { throw new Error("返回不是 JSON：" + text.slice(0, 160)); }
+  }
+
+  /**
+   * 统一调用：按 provider.style 组包
+   * 直连走 eda.sys_ClientUrl；relay 模式走本地 /proxy 解决 CORS 与 key 托管
+   */
+  async function callModel(system, user, opts) {
+    var p = providerById(cfg.provider);
+    var style = p.style;
+    var base = (cfg.base || p.base).replace(/\/+$/, "");
+    var model = cfg.model || p.model;
+    var key = cfg.key;
+    var extra = parseHeaders();
+    // 温度 / top_p / 最大长度一律用厂商默认：各家默认值常变，UI 里写死反而容易过时
+    var ANTHROPIC_MAX_TOKENS = 4096; // Messages API 必填，不算可调项
+
+    var url, headers, body;
+
+    if (style === "openai") {
+      url = base + (p.path || "/chat/completions");
+      headers = Object.assign({ Authorization: "Bearer " + (key || "") }, extra);
+      body = {
+        model: model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user }
+        ],
+        response_format: { type: "json_object" }
+      };
+    } else if (style === "anthropic") {
+      url = base + (p.path || "/v1/messages");
+      headers = Object.assign({ "x-api-key": key, "anthropic-version": "2023-06-01" }, extra);
+      body = {
+        model: model,
+        max_tokens: ANTHROPIC_MAX_TOKENS,
+        system: system,
+        messages: [{ role: "user", content: user }]
+      };
+    } else if (style === "gemini") {
+      url = base + "/models/" + encodeURIComponent(model) + ":generateContent" + (key ? "?key=" + encodeURIComponent(key) : "");
+      headers = Object.assign({}, extra);
+      body = {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      };
+    } else if (style === "ollama") {
+      url = base + (p.path || "/api/chat");
+      headers = Object.assign({}, extra);
+      body = {
+        model: model,
+        stream: false,
+        format: "json",
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user }
+        ]
+      };
+    } else {
+      throw new Error("未知厂商风格：" + style);
+    }
+
+    async function send() {
+      if (cfg.relay) {
+        var relayBase = (cfg.relayUrl || "http://127.0.0.1:49620").replace(/\/+$/, "");
+        var r = await httpSend(relayBase + "/proxy", "POST", { url: url, method: "POST", headers: headers, body: body });
+        if (r.error) throw new Error(r.error);
+        if (r.status >= 400) throw new Error("上游 " + r.status + "：" + String(r.body || "").slice(0, 220));
+        try { return JSON.parse(r.body); } catch (e) { throw new Error("上游返回不是 JSON"); }
+      }
+      return await httpSend(url, "POST", body, headers);
+    }
+
+    var raw;
+    try {
+      raw = await send();
+    } catch (err) {
+      // 部分 OpenAI 兼容网关不认 response_format，去掉再试一次，别直接判死
+      var msg = String((err && err.message) || err);
+      if (style === "openai" && body.response_format && /response_format|json_object|HTTP 4\d\d/i.test(msg)) {
+        delete body.response_format;
+        raw = await send();
+      } else {
+        throw err;
+      }
+    }
+
+    var content = "";
+    if (style === "openai") {
+      content = raw.choices && raw.choices[0] && raw.choices[0].message ? raw.choices[0].message.content : "";
+    } else if (style === "anthropic") {
+      content = (raw.content || []).map(function (c) { return c.text || ""; }).join("");
+    } else if (style === "gemini") {
+      var cand = (raw.candidates || [])[0];
+      content = cand && cand.content && cand.content.parts ? cand.content.parts.map(function (x) { return x.text || ""; }).join("") : "";
+    } else if (style === "ollama") {
+      content = raw.message ? raw.message.content : "";
+    }
+    if (!content) throw new Error("模型没有返回内容（" + style + "）");
+    return { content: content, model: raw.model || model };
+  }
+
+  function parseJsonLoose(text) {
+    var s = String(text || "").trim();
+    var fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fence) s = fence[1].trim();
+    var a = s.indexOf("{"), b = s.lastIndexOf("}");
+    if (a < 0 || b <= a) throw new Error("返回里找不到 JSON");
+    var body = s.slice(a, b + 1);
+    try { return JSON.parse(body); } catch (e) { return JSON.parse(body.replace(/,\s*([}\]])/g, "$1")); }
+  }
+
+  async function testConnection() {
+    saveCfg();
+    busy("测试连接…");
+    try {
+      var out = await callModel("你是连通性测试助手。", "只回复 {\"ok\":true}，不要其他内容。", {});
+      $("aiTestInfo").textContent = "可用 · " + (out.model || "");
+      done("模型可用：" + (out.model || ""));
+    } catch (e) {
+      $("aiTestInfo").textContent = "不可用";
+      fail(String((e && e.message) || e));
+    }
+  }
+
+  // ---------------------------------------------------------------- 闭环优化
+  var baseline = null;
+  var pendingLocal = null;
+
+  function logLine(s) {
+    var el = $("aiLog");
+    show(el);
+    el.textContent += (el.textContent ? "\n" : "") + s;
+    el.scrollTop = el.scrollHeight;
+  }
+  function resetLog() {
+    var el = $("aiLog");
+    el.textContent = "";
+    show(el);
+  }
+
+  async function applyPositions(positions, groupName) {
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup(groupName);
+      groupId = g && g.groupId;
+      var n = 0;
+      for (var i = 0; i < positions.length; i++) {
+        var p = positions[i];
+        var cur = null;
+        for (var k = 0; k < ctx.comps.length; k++) if (ctx.comps[k].id === p.id) cur = ctx.comps[k];
+        if (!cur || cur.locked) continue;
+        if (Math.abs(cur.x - p.x) < 1 && Math.abs(cur.y - p.y) < 1) continue;
+        await eda.pcb_PrimitiveComponent.modify(p.id, { x: p.x, y: p.y });
+        n++;
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      await eda.pcb_Document.save();
+      return n;
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      throw e;
+    }
+  }
+
+  async function reroute() {
+    if (!$("aiReroute").checked || !eda.pcb_Document.autoRouting) return null;
+    logLine("  重新布线（清除旧走线）…");
+    try {
+      var r = await eda.pcb_Document.autoRouting({ existingPrimitiveMode: "remove", optimization: 1 });
+      await eda.pcb_Document.save();
+      return {
+        routed: r ? Number(r.successNetsCount) || 0 : 0,
+        total: r ? Number(r.totalNetsCount) || 0 : 0,
+        failed: (r && r.failedNets) || []
+      };
+    } catch (e) {
+      return { error: String((e && e.message) || e) };
+    }
+  }
+
+  async function drcQuiet() {
+    try {
+      if (eda.pcb_Drc.checkDetailed) {
+        var r = await eda.pcb_Drc.checkDetailed({ includeGroups: true });
+        var counts = {};
+        (r.groups || []).forEach(function (g) {
+          if (Number(g.count) > 0) counts[g.name || "未分类"] = Number(g.count);
+        });
+        return { state: r.state, total: Number(r.totalCount) || 0, failedRules: Number(r.failedItems) || 0, counts: counts };
+      }
+      var v = await eda.pcb_Drc.check(true, false, true);
+      var arr = Array.isArray(v) ? v : [];
+      return { state: arr.length ? "failed" : "passed", total: arr.length, failedRules: 0, counts: {} };
+    } catch (e) {
+      return { state: "error", total: -1, failedRules: 0, counts: {}, error: String((e && e.message) || e) };
+    }
+  }
+
+  /** 本地约束优化：只做小幅位移，产出变更清单 */
+  function localPass(maxShift, gapOverride) {
+    // 认不出位号的丝印也当障碍，一起参与布局
+    var all = ctx.comps.concat(ctx.obstacles || []);
+    var gap = gapOverride == null ? layoutGap() : gapOverride;
+    var before = costOf(all, ctx.nets, ctx.bbox, gap);
+    var res = anneal({
+      comps: all,
+      nets: ctx.nets,
+      bbox: ctx.bbox,
+      iterations: Number($("iterations").value) || 24000,
+      seed: 42,
+      maxShift: maxShift,
+      gap: gap
+    });
+    var byId = {};
+    all.forEach(function (c) { byId[c.id] = c; });
+
+    // 历史遗留的重叠一并合法化；解不开的元件原地不动（不会出现在 positions 里）
+    var legal = legalize(res.positions, all, ctx.bbox, gap);
+    var finalPos = legal.positions;
+
+    var moveById = {};
+    finalPos.forEach(function (p) { moveById[p.id] = p; });
+
+    // 应用后全量几何：未动的保持原位 + 要动的换新位
+    var afterAll = all.map(function (c) {
+      var p = moveById[c.id];
+      if (!p) return c;
+      return {
+        id: c.id, x: p.x, y: p.y,
+        hw: c.hw, hh: c.hh,
+        hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
+        locked: c.locked, anchorX: c.anchorX, anchorY: c.anchorY, anchorR: c.anchorR
+      };
+    });
+
+    // 自检：用与界面同一判据数一遍，防止"算法认为没重叠、界面报重叠"
+    var pairAfter = 0;
+    for (var a1 = 0; a1 < afterAll.length; a1++) {
+      for (var b1 = a1 + 1; b1 < afterAll.length; b1++) {
+        if (overlaps(afterAll[a1], afterAll[b1], 0)) pairAfter++;
+      }
+    }
+    var after = costOf(afterAll, ctx.nets, ctx.bbox, gap);
+
+    var moves = [];
+    finalPos.forEach(function (p) {
+      var c = byId[p.id];
+      if (!c || c.locked || c.virtual) return;
+      var dx = p.x - c.x, dy = p.y - c.y;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      moves.push({ id: p.id, designator: c.designator, x: p.x, y: p.y, dx: dx, dy: dy });
+    });
+
+    return {
+      positions: finalPos,
+      moves: moves,
+      before: before,
+      after: after,
+      rejected: res.rejected,
+      unresolved: legal.unresolved.length,
+      pairAfter: pairAfter
+    };
+  }
+
+  function buildReviewPayload(goal, moves, drc) {
+    var b = ctx.bbox || { x0: 0, x1: 1600, y0: 0, y1: 1000, margin: 15 };
+    return {
+      goal: goal || "在保持功能分区的前提下小幅优化摆放，缩短总线长，少动件",
+      board: { widthMil: Math.round(b.x1 - b.x0), heightMil: Math.round(b.y1 - b.y0), edgeMargin: b.margin || 15 },
+      stackup: ctx.boardStack ? {
+        copperLayers: ctx.boardStack.copperLayers,
+        er: Math.round(ctx.boardStack.er * 100) / 100
+      } : null,
+      counts: { components: ctx.comps.length, movable: ctx.comps.filter(function (c) { return !c.locked; }).length },
+      locked: ctx.comps.filter(function (c) { return c.locked; }).map(function (c) { return c.designator; }),
+      changes: moves.slice(0, 40).map(function (m) {
+        return { designator: m.designator, dx: Math.round(m.dx), dy: Math.round(m.dy) };
+      }),
+      drc: { state: drc.state, total: drc.total, groups: drc.counts },
+      overlapPairs: countOverlapPairs(),
+      spacing: {
+        density: DENSITY.label,
+        minGapMil: DENSITY.gap,
+        silkReservedPercent: Math.round(DENSITY.silk * 100),
+        note: "元件占位已包含位号丝印外框；任何微调都不能让丝印互相压住"
+      },
+      designatorMode: DENSITY.mode,
+      // 只允许在这批里挑，锁定的 / 连接器 / 板级障碍都不参与
+      allowedDesignators: ctx.comps.filter(function (c) { return !c.locked && !c.virtual; })
+        .map(function (c) { return c.designator; }),
+      maxTweaks: 4,
+      maxShiftAllowed: Number($("maxShift").value) || 120
+    };
+  }
+
+  var REVIEW_SYS = [
+    "你是 PCB 布局评审，不是重排工具。上一轮已由本地算法做了小幅优化，你只做两件事：",
+    "1) 判断这一版是否合理（approve）；2) 给出少量必要的二次微调（tweaks）。",
+    "只输出 JSON：",
+    '{"approve":true,"issues":["..."],"tweaks":[{"designator":"U1","dx":10,"dy":-5,"reason":"靠近电源引脚"}],"summary":"一句话"}',
+    "规则：",
+    "- dx/dy 是相对当前位置的增量（mil），绝对值不得超过 maxShiftAllowed/2；",
+    "- tweaks 最多 4 条，只动确实需要动的元件；没有必要时给空数组；",
+    "- 不要给绝对坐标，不要要求整体重排；",
+    "- 只能从 allowedDesignators 里挑元件，名单以外的建议一律被丢弃；",
+    "- 位号丝印由本地算法随动排布，你不需要（也不允许）安排位号位置；",
+    "- 元件占位已含丝印（位号文字），不要把元件推向丝印会相压的位置；spacing 里是当前的密度与最小间距；",
+    "- 优先解决 DRC 违规、去耦电容离电源引脚过远、连接器附近拥挤这三类问题；",
+    "- 若当前结果已可接受，approve=true 且 tweaks 为空。"
+  ].join("\n");
+
+  function applyTweaks(tweaks, maxShift) {
+    var byDes = {};
+    ctx.comps.forEach(function (c) { byDes[c.designator] = c; });
+    var wanted = [], skipped = [];
+
+    // 上限 4 条：AI 是微调，不是重排
+    (tweaks || []).slice(0, 4).forEach(function (t) {
+      var c = byDes[t && t.designator];
+      if (!c) { skipped.push(String(t && t.designator)); return; }
+      if (c.locked) { skipped.push(c.designator + "(锁定)"); return; }
+      if (c.virtual) { skipped.push(c.designator + "(障碍)"); return; }
+      var dx = Number(t.dx) || 0, dy = Number(t.dy) || 0;
+      var cap = maxShift / 2;
+      if (Math.abs(dx) > cap) dx = Math.sign(dx) * cap;
+      if (Math.abs(dy) > cap) dy = Math.sign(dy) * cap;
+      wanted.push({ id: c.id, designator: c.designator, x: c.x + dx, y: c.y + dy });
+    });
+
+    if (!wanted.length) return { positions: [], skipped: skipped, unresolved: 0 };
+    var legal = legalize(
+      wanted.map(function (w) { return { id: w.id, x: w.x, y: w.y }; }),
+      ctx.comps.concat(ctx.obstacles || []),
+      ctx.bbox
+    );
+    return { positions: legal.positions, skipped: skipped, unresolved: legal.unresolved.length };
+  }
+
+  function renderMetrics(before, after, unresolved, desStat) {
+    var m = $("aiMetrics");
+    m.innerHTML = "";
+    show(m);
+    function metric(k, v, cls) {
+      var d = document.createElement("div");
+      d.className = "metric";
+      d.innerHTML = '<span class="k">' + esc(k) + '</span><span class="v ' + (cls || "") + '">' + esc(v) + "</span>";
+      m.appendChild(d);
+    }
+    var delta = before.total > 0 ? (before.total - after.total) / before.total * 100 : 0;
+    metric("代价", num(before.total) + "→" + num(after.total), delta >= 0 ? "good" : "bad");
+    metric("线长 mil", num(before.wl) + "→" + num(after.wl), after.wl <= before.wl ? "good" : "bad");
+    metric("变化", (delta >= 0 ? "-" : "+") + num(Math.abs(delta), 1) + "%", delta >= 0 ? "good" : "bad");
+    var pairs = countOverlapPairs();
+    metric("重叠", pairs + " 对", pairs === 0 ? "good" : "bad");
+    if (unresolved) metric("解不开", unresolved + " 个", "bad");
+    if (desStat && (desStat.moved || desStat.failed || desStat.hidden)) {
+      metric("位号", desStat.hidden ? "隐藏 " + desStat.hidden : "重排 " + desStat.moved +
+        (desStat.failed ? "（" + desStat.failed + " 未竟）" : ""), desStat.failed ? "bad" : "good");
+    }
+  }
+
+  function renderChanges(moves) {
+    var wrap = $("aiChangesWrap"), body = $("aiChanges");
+    body.innerHTML = "";
+    if (!moves.length) { hide(wrap); return; }
+    moves.slice(0, 40).forEach(function (m) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(m.designator) + '</td>' +
+        '<td class="num">' + (m.dx >= 0 ? "+" : "") + num(m.dx) + '</td>' +
+        '<td class="num">' + (m.dy >= 0 ? "+" : "") + num(m.dy) + '</td>' +
+        "<td>" + esc(m.reason || "") + "</td>";
+      body.appendChild(tr);
+    });
+    show(wrap);
+  }
+
+  /**
+   * 一句话闭环：
+   *   本地约束优化 → 应用 → 布线 → DRC → AI 审核 + 微调 → 再应用 → 再复验 …
+   * 收敛或轮次用尽才汇报
+   */
+  async function runClosedLoop(opts) {
+    if (!edaReady()) { fail("未连接到 EDA"); return; }
+    if (!ctx.comps.length) { fail("没有元件，请先刷新板况"); return; }
+    var goal = $("aiGoal").value.trim();
+    var maxShift = Number($("maxShift").value) || 120;
+    var maxRounds = opts && opts.noAi ? 0 : Number($("maxRounds").value);
+    var t0 = Date.now();
+
+    resetLog();
+    hide($("aiMetrics"));
+    hide($("aiChangesWrap"));
+    hide($("aiNote"));
+    $("btnRun").disabled = true;
+    $("btnLocalOnly").disabled = true;
+
+    if (!baseline) baseline = ctx.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+    $("btnRollback").disabled = false;
+
+    var beforeCost = fullCost();
+    var drc = { state: "unknown", total: -1, counts: {} };
+    var mode = silkModeNow();
+    var gap = layoutGap();
+    var growOn = $("growOnFail").checked && maxRounds === 0;
+    var growRounds = growOn ? Math.max(0, Number($("growRounds").value) || 0) : 0;
+    var attempts = 1 + growRounds;
+
+    // 位号基线：重试前后要能原样复位
+    var desBase = (await readSilkTexts()).map(function (m) { return { id: m.id, x: m.x, y: m.y, align: m.align }; });
+
+    logLine("① 本地约束优化（位移 ≤" + maxShift + " mil，间距 " + gap + " mil，" +
+      (MODE_TEXT[mode.mode] || mode.mode) + "：位号距 " + DENSITY.silkGap + " mil，重叠为硬约束）");
+
+    try {
+      var local = null, route = null, desStat = { moved: 0, failed: 0, hidden: 0 }, attemptUsed = 0;
+
+      for (var attempt = 0; attempt < attempts; attempt++) {
+        if (attempt > 0) {
+          await applyPositions(baseline, "AI布局-间距重排-复位");
+          await restoreDesignators(desBase);
+          gap = Math.round(gap * 1.35);
+          logLine("  布通率不足 → 第 " + attempt + "/" + growRounds + " 次重排，间距拉到 " + gap + " mil");
+        }
+
+        local = localPass(maxShift, gap);
+        if (!local.moves.length) {
+          logLine("  没有可改进的位移，收工。");
+          renderMetrics(beforeCost, local.after, local.unresolved);
+          done("当前布局已接近局部最优，无需调整");
+          return;
+        }
+        await applyPositions(local.positions, "AI布局-本地优化" + (attempt ? "-第" + (attempt + 1) + "轮" : ""));
+        logLine("  移动 " + local.moves.length + " 个，代价 " + num(local.before.total) + "→" + num(local.after.total));
+
+        // 位号：按新坐标重排 / 隐藏。先重读一次，坐标与位号才是当前的
+        var r0 = await readComponents();
+        ctx.comps = r0.list; ctx.nets = r0.nets; ctx.obstacles = r0.obstacles || [];
+        var marksNow = r0.silkMarks || [];
+        desStat = { moved: 0, failed: 0, hidden: 0 };
+
+        if (mode.mode === "place") {
+          var plan = planDesignators(ctx.comps, marksNow, { bbox: ctx.bbox, clearance: DENSITY.silkGap + 4 });
+          desStat.moved = await applyDesignatorPlan(plan, "AI布局-位号排布");
+          desStat.failed = plan.failed.length;
+          logLine("  位号重排 " + desStat.moved + " 个（间距 " + (DENSITY.silkGap + 4) + " mil）" +
+            (desStat.failed ? "，" + desStat.failed + " 个挤不开留原位" : "") +
+            "，位号自检 " + plan.pairsAfter + " 对相压");
+        } else if (mode.mode === "ignore" && mode.hide) {
+          desStat.hidden = await hideDesignators(marksNow, true, "AI布局-隐藏位号");
+          logLine("  已隐藏 " + desStat.hidden + " 个位号（" + (desStat.hidden ? "等效删位号，可撤销" : "没有可隐藏的位号") + "）");
+        }
+
+        route = await reroute();
+        if (route) logLine("  自动布线 " + (route.error ? "失败：" + route.error : route.routed + "/" + route.total + " 网"));
+
+        attemptUsed = attempt;
+        var incomplete = route && !route.error && route.total > 0 && route.routed < route.total;
+        if (incomplete && growOn && attempt < attempts - 1) continue;
+
+        var rr2 = await readComponents();
+        ctx.comps = rr2.list; ctx.nets = rr2.nets; ctx.obstacles = rr2.obstacles || [];
+        break;
+      }
+
+      logLine("  应用后：重叠 " + countOverlapPairs() + " 对，未解 " + (local.unresolved || 0) + " 个" +
+        (attemptUsed ? "（重排 " + attemptUsed + " 次）" : ""));
+      drc = await drcQuiet();
+      logLine("② DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
+      $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
+
+      var moves = local.moves.slice();
+      renderChanges(moves);
+      renderMetrics(beforeCost, fullCost(), local.unresolved, desStat);
+
+      if (maxRounds > 0 && cfg.base) {
+        for (var round = 1; round <= maxRounds; round++) {
+          if (drc.total === 0 && countOverlapPairs() === 0) break;
+          logLine("③ AI 审核第 " + round + " 轮（只发变更清单 + DRC 摘要）");
+          var payload = buildReviewPayload(goal, moves, drc);
+          var out;
+          try {
+            out = await callModel(REVIEW_SYS, JSON.stringify(payload), {});
+          } catch (e) {
+            logLine("  AI 调用失败：" + String((e && e.message) || e));
+            break;
+          }
+          var review;
+          try { review = parseJsonLoose(out.content); }
+          catch (e) { logLine("  AI 返回不是合法 JSON，停止本轮"); break; }
+
+          logLine("  评审：" + (review.approve ? "认可" : "需调整") +
+            (review.summary ? " · " + review.summary : "") +
+            (review.issues && review.issues.length ? " · 问题 " + review.issues.length + " 条" : ""));
+
+          if (!review.tweaks || !review.tweaks.length) { logLine("  无二次微调建议"); break; }
+
+          var tw = applyTweaks(review.tweaks, maxShift);
+          if (!tw.positions.length) { logLine("  微调无有效项"); break; }
+
+          var changed = [];
+          tw.positions.forEach(function (p) {
+            var c = null;
+            for (var k = 0; k < ctx.comps.length; k++) if (ctx.comps[k].id === p.id) c = ctx.comps[k];
+            if (c && (Math.abs(c.x - p.x) > 1 || Math.abs(c.y - p.y) > 1)) {
+              changed.push({ id: p.id, designator: c.designator, x: p.x, y: p.y, dx: p.x - c.x, dy: p.y - c.y, reason: "AI 微调" });
+            }
+          });
+          if (!changed.length) { logLine("  微调后无实际位移"); break; }
+
+          await applyPositions(tw.positions, "AI布局-微调" + round);
+          logLine("  应用 " + changed.length + " 条微调" + (tw.skipped.length ? "，忽略 " + tw.skipped.length + " 条" : ""));
+          changed.forEach(function (m) { moves.push(m); });
+
+          var route2 = await reroute();
+          if (route2) logLine("  重新布线 " + (route2.error ? "失败：" + route2.error : route2.routed + "/" + route2.total + " 网"));
+
+          var r2 = await readComponents();
+          ctx.comps = r2.list; ctx.nets = r2.nets; ctx.obstacles = r2.obstacles || [];
+
+          // AI 只动元件，位号由本地按新坐标重排（AI 不参与、也不会把位号挤在一起）
+          if (mode.mode === "place") {
+            var plan2 = planDesignators(ctx.comps, r2.silkMarks || [], { bbox: ctx.bbox, clearance: DENSITY.silkGap + 4 });
+            var n2 = await applyDesignatorPlan(plan2, "AI布局-位号重排" + round);
+            if (n2 || plan2.failed.length) {
+              logLine("  位号随动重排 " + n2 + " 个" + (plan2.failed.length ? "，" + plan2.failed.length + " 个挤不开" : ""));
+              desStat.moved += n2;
+              desStat.failed = plan2.failed.length;
+            }
+          }
+
+          drc = await drcQuiet();
+          logLine("  DRC：" + (drc.total === 0 ? "无违规" : drc.total + " 条违规 " + JSON.stringify(drc.counts)));
+          renderChanges(moves);
+          renderMetrics(beforeCost, fullCost(), local.unresolved, desStat);
+        }
+      } else if (maxRounds > 0) {
+        logLine("③ 未填接口地址，跳过 AI 审核（只跑本地 + 复验）");
+      }
+
+      var finalCost = fullCost();
+      var pairs = countOverlapPairs();
+      var secs = ((Date.now() - t0) / 1000).toFixed(1);
+      var pct = beforeCost.total > 0 ? ((beforeCost.total - finalCost.total) / beforeCost.total * 100).toFixed(1) : "0";
+
+      var routeInfo = route ? (route.error ? "布线失败" : route.routed + "/" + route.total + " 网") : "未布线";
+      var desInfo = desStat && desStat.hidden ? "位号隐藏 " + desStat.hidden :
+        desStat && (desStat.moved || desStat.failed) ? "位号重排 " + desStat.moved +
+          (desStat.failed ? "（" + desStat.failed + " 个挤不开）" : "") : "";
+
+      var summary = "完成：移动 " + moves.length + " 个元件，代价 " + num(beforeCost.total) + "→" + num(finalCost.total) +
+        "（" + pct + "%），" + routeInfo + "，DRC " + (drc.total === 0 ? "无违规" : drc.total + " 条") +
+        "，重叠 " + pairs + " 对" + (desInfo ? "，" + desInfo : "") +
+        (attemptUsed ? "，加间距重排 " + attemptUsed + " 次" : "") + "，耗时 " + secs + "s。";
+      if (pairs > 0) logLine("  重叠对象：" + overlapPairList().slice(0, 6).join("、"));
+      logLine("④ " + summary);
+      showNote($("aiNote"), summary + (drc.total === 0 && pairs === 0 ? "" : " 不满意可点「回滚」，或用 EDA 的 Ctrl+Z。"),
+        drc.total === 0 && pairs === 0 ? "ok" : "");
+      var routedAll = !route || route.error || route.total === 0 || route.routed >= route.total;
+      if (drc.total === 0 && pairs === 0 && routedAll && !(desStat && desStat.failed)) done("闭环完成，已达标");
+      else fail("闭环完成，但仍需处理 DRC / 重叠 / 未布通");
+    } catch (e) {
+      fail("闭环中断：" + String((e && e.message) || e));
+      logLine("✗ " + String((e && e.message) || e));
+    } finally {
+      $("btnRun").disabled = false;
+      $("btnLocalOnly").disabled = false;
+    }
+  }
+
+  async function rollbackAll() {
+    if (!baseline) { fail("没有可回滚的基线"); return; }
+    busy("回滚…");
+    try {
+      var n = await applyPositions(baseline, "AI布局-回滚");
+      baseline = null;
+      $("btnRollback").disabled = true;
+      await refresh();
+      done("已回滚 " + n + " 个元件（走线不回滚，需要时 Ctrl+Z）");
+    } catch (e) {
+      fail("回滚失败：" + String((e && e.message) || e));
+    }
+  }
+
+  // ---------------------------------------------------------------- 本地预览
+  function previewLocal() {
+    if (!ctx.comps.length) { fail("没有元件，请先刷新板况"); return; }
+    var movable = ctx.comps.filter(function (c) { return !c.locked; }).length;
+    if (!movable) { fail("所有元件都已锁定"); return; }
+    var maxShift = Number($("maxShift").value) || 120;
+    busy("本地求解中…");
+
+    setTimeout(function () {
+      try {
+        var local = localPass(maxShift);
+        pendingLocal = local.moves.length ? local : null;
+
+        var body = $("optBody");
+        body.innerHTML = "";
+        [
+          ["综合代价", num(local.before.total), num(local.after.total)],
+          ["总线长 (mil)", num(local.before.wl), num(local.after.wl)],
+          ["重叠面积", num(local.before.overlap), num(local.after.overlap)],
+          ["出框量", num(local.before.out), num(local.after.out)],
+          ["待移动", "—", local.moves.length + " 个（≤" + maxShift + "mil）"]
+        ].forEach(function (r) {
+          var tr = document.createElement("tr");
+          tr.innerHTML = "<td>" + r[0] + '</td><td class="num">' + r[1] + '</td><td class="num">' + r[2] + "</td>";
+          body.appendChild(tr);
+        });
+        show($("optResult"));
+
+        var pct = local.before.total > 0 ? (local.before.total - local.after.total) / local.before.total * 100 : 0;
+        if (!local.moves.length) {
+          showNote($("optNote"), "当前布局已接近局部最优，无需调整。", "ok");
+          $("btnApply").disabled = true;
+        } else {
+          showNote($("optNote"), "代价下降 " + num(pct, 1) + "%，重叠面积 0 说明没有挤压。应用后需重新布线。");
+          $("btnApply").disabled = false;
+        }
+        done("本地求解完成，下降 " + num(pct, 1) + "%");
+      } catch (e) {
+        fail("求解失败：" + String((e && e.message) || e));
+      }
+    }, 30);
+  }
+
+  async function applyLocal() {
+    if (!pendingLocal) { fail("没有待应用的布局"); return; }
+    $("btnApply").disabled = true;
+    busy("应用本地求解结果…");
+    try {
+      if (!baseline) baseline = ctx.comps.map(function (c) { return { id: c.id, x: c.x, y: c.y }; });
+      $("btnRollback").disabled = false;
+      var n = await applyPositions(pendingLocal.positions, "AI布局-本地求解");
+      var route = await reroute();
+      var r = await readComponents();
+      ctx.comps = r.list; ctx.nets = r.nets; ctx.obstacles = r.obstacles || [];
+      $("optCost").textContent = "当前代价 " + num(fullCost().total);
+      $("netCount").textContent = ctx.nets.length + " / " + countOverlapPairs() + " 对";
+      hide($("optResult"));
+      pendingLocal = null;
+      done("已应用 " + n + " 个位置" + (route ? "，布线 " + route.routed + "/" + route.total + " 网" : "") + "，可 Ctrl+Z");
+    } catch (e) {
+      fail("应用失败：" + String((e && e.message) || e));
+      $("btnApply").disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- DRC
+  async function runDrc() {
+    busy("正在跑 DRC…");
+    try {
+      var res = await drcQuiet();
+      var body = $("drcBody");
+      body.innerHTML = "";
+      var keys = Object.keys(res.counts || {});
+      if (!keys.length) {
+        var tr0 = document.createElement("tr");
+        tr0.innerHTML = '<td>无违规</td><td class="num">0</td>';
+        body.appendChild(tr0);
+        showNote($("drcNote"), "DRC 通过，没有发现违规项。", "ok");
+      } else {
+        keys.forEach(function (k) {
+          var tr = document.createElement("tr");
+          tr.innerHTML = "<td>" + esc(k) + '</td><td class="num">' + res.counts[k] + "</td>";
+          body.appendChild(tr);
+        });
+        showNote($("drcNote"), res.failedRules > 0
+          ? "有 " + res.failedRules + " 条规则检查失败，结果可能不完整。"
+          : "共 " + res.total + " 条违规，按类型归类见上表。");
+      }
+      show($("drcResult"));
+      $("drcStamp").textContent = new Date().toLocaleTimeString();
+      $("drcState").textContent = res.state;
+      done("DRC 完成：" + (res.total ? res.total + " 条违规" : "无违规"));
+    } catch (e) {
+      fail("DRC 执行失败：" + String((e && e.message) || e));
+    }
+  }
+
+  // ---------------------------------------------------------------- 绑定
+  fillStackupOptions();
+  fillProviders();
+  loadCfg();
+
+  $("aiProvider").addEventListener("change", function () {
+    var p = providerById(this.value);
+    if (p.base) $("aiBase").value = p.base;
+    if (p.model) $("aiModel").value = p.model;
+    cfg.provider = p.id;
+    updateBackendText();
+  });
+  $("aiRelay").addEventListener("change", function () {
+    cfg.relay = this.checked;
+    updateBackendText();
+  });
+
+  // 摆放密度：档位联动间距数值，改数值则自动变「自定义」
+  $("density").addEventListener("change", function () {
+    var k = this.value;
+    if (k !== "custom" && DENSITY_PRESETS[k]) $("minGap").value = DENSITY_PRESETS[k].gap;
+    applyDensity(k, Number($("minGap").value), $("silkMode").value, ctx.comps, Number($("silkGap").value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
+    updateDensityText();
+    done("摆放密度：" + DENSITY.label + "（间距 " + DENSITY.gap + "mil，实际布局间距 " + layoutGap() + "mil，" +
+      (MODE_TEXT[DENSITY.mode] || DENSITY.mode) + "，位号距 " + DENSITY.silkGap + "mil）");
+  });
+  $("minGap").addEventListener("input", function () {
+    $("density").value = "custom";
+    applyDensity("custom", Number(this.value), $("silkMode").value, ctx.comps, Number($("silkGap").value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
+    updateDensityText();
+  });
+  $("silkMode").addEventListener("change", function () {
+    applyDensity($("density").value, Number($("minGap").value), this.value, ctx.comps, Number($("silkGap").value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
+    updateDensityText();
+    done("位号处理：" + (MODE_TEXT[this.value] || this.value) + "（布局间距 " + layoutGap() + "mil）");
+  });
+  $("silkHide").addEventListener("change", function () {
+    applyDensity($("density").value, Number($("minGap").value), $("silkMode").value, ctx.comps, Number($("silkGap").value));
+    updateDensityText();
+  });
+  $("silkGap").addEventListener("input", function () {
+    applyDensity($("density").value, Number($("minGap").value), $("silkMode").value, ctx.comps, Number(this.value));
+    applySilkFactor(ctx.obstacles || [], 1, 0);
+    updateDensityText();
+  });
+  $("silkFont").addEventListener("change", function () {
+    var v = Number(this.value);
+    if (v > 0 && v !== SILK_FONT) { SILK_FONT = v; refresh(); }
+  });
+
+  $("stackupPick").addEventListener("change", function () {
+    var v = this.value;
+    if (v === "__board__") { useBoardStack(); done("已切回当前板实际叠层"); }
+    else { usePresetStack(v); done("已切换层压结构：" + v); }
+  });
+
+  $("btnRefresh").addEventListener("click", refresh);
+  $("btnCalc").addEventListener("click", function () { calcImp(false); });
+  $("btnSaveCfg").addEventListener("click", saveCfg);
+  $("btnTest").addEventListener("click", testConnection);
+  $("btnRun").addEventListener("click", function () { runClosedLoop(); });
+  $("btnLocalOnly").addEventListener("click", function () { runClosedLoop({ noAi: true }); });
+  $("btnRollback").addEventListener("click", rollbackAll);
+  $("btnPreview").addEventListener("click", previewLocal);
+  $("btnApply").addEventListener("click", applyLocal);
+  $("btnDrc").addEventListener("click", runDrc);
+
+  async function consumeIntent() {
+    var intent = "";
+    try { if (eda && eda.sys_Storage) intent = eda.sys_Storage.getExtensionUserConfig("panelIntent") || ""; } catch (e) {}
+    if (!intent) return;
+    try { if (eda && eda.sys_Storage) await eda.sys_Storage.setExtensionUserConfig("panelIntent", ""); } catch (e) {}
+    if (intent === "ai") $("aiGoal").focus();
+  }
+
+  setStatus("就绪");
+  refresh().then(function () { setTimeout(consumeIntent, 500); });
+})();
+</script>
+</body>
+</html>

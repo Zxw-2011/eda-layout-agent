@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    name: 测试与可核验产物
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 单元测试（全量，含规划/优化/事务/DRC/CPW/扩展）
+        run: npm test
+
+      - name: 层压库数据自洽校验
+        run: node extension/dev/check-stackups.js
+
+      - name: 层压库代码副本防漂移
+        run: node extension/dev/sync-stackups.js --check
+
+      - name: 多模型脚本链路自测（mock，不计赛事加分）
+        run: node tools/compat-check.mjs --mock
+
+      - name: Benchmark 验收判定
+        run: node tools/benchmark.mjs --check
+
+      - name: 上传可核验产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-reports
+          path: |
+            docs/benchmark-报告.md
+            docs/模型兼容性实测.md
+            reports/*.json
+          if-no-files-found: warn
