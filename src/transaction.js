@@ -44,7 +44,7 @@ export class Transaction {
     if (this.state !== 'ACTIVE') throw new Error('事务未激活');
     return {
       mode: 'dry-run',
-      operations: this.operations.map(o => ({ target: o.target, change: o.change })),
+      operations: this.operations.map(({ apply, ...o }) => o),
       count: this.operations.length
     };
   }
@@ -57,7 +57,7 @@ export class Transaction {
       status: 'committed',
       before: this.snapshot,
       after: currentState,
-      operations: this.operations.map(o => ({ target: o.target, change: o.change })),
+      operations: this.operations.map(({ apply, ...o }) => o),
       timestamp: new Date().toISOString()
     };
     return this.report;
