@@ -3,7 +3,7 @@
   "board": "tests/fixtures/board.sample.json",
   "seed": 42,
   "real": false,
-  "timestamp": "2026-12-08T12:19:06.215Z",
+  "timestamp": "2026-12-08T12:46:17.909Z",
   "plan": {
     "layers": 4,
     "boardThickness": 1.6,

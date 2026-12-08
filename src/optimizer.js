@@ -4,19 +4,10 @@
  * 固定随机种子 → 可复现。
  */
 
-/** 可复现的伪随机数生成器 (mulberry32)。 */
-export function makeRng(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+import { makeRng as coreRng, manhattan as dist, clamp } from './algorithm-core.js';
 
-/** 曼哈顿距离。 */
-function dist(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
+/** 可复现的伪随机数生成器 (mulberry32)。由共享核心提供，保持导出兼容。 */
+export function makeRng(seed) { return coreRng(seed); }
 
 /** 计算目标函数。components: [{id,x,y,module,nets}]；nets: [[id,id,...]] */
 export function cost(components, nets, opts = {}) {
@@ -65,7 +56,7 @@ export function optimize({ components, nets, constraints = {}, seed = 42, iterat
     if (op < 0.5) {
       // 平移
       candidate[i].x = clamp(candidate[i].x + (rng() - 0.5) * 400, 0, bounds.x);
-      candidate[i].y = clamp(candidate[i].y + (rng() - 0.5) * 400, 0, bounds.y);
+      candidate[i].y = clamp(candidate[i].y + (rng() - 0.5) * 400, 0, bounds.y); // clamp 来自共享核心
     } else {
       // 交换
       const j = Math.floor(rng() * candidate.length);
@@ -83,5 +74,3 @@ export function optimize({ components, nets, constraints = {}, seed = 42, iterat
   }
   return { components: best, cost: bestCost, history, seed, iterations };
 }
-
-function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }

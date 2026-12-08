@@ -15,7 +15,7 @@
     "https://tools.jlc.com/jlcTools/",
     "https://jlcpcb.com/hk/impedance"
   ],
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-08",
   "dkTable": {
     "PP7628": 4.4,
     "PP3313": 4.1,
@@ -40,9 +40,25 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.53mm（FR4 含铜）", "mm": 1.53, "dk": 4.6 },
-        { "name": "L2", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.53mm（FR4 含铜）",
+          "mm": 1.53,
+          "dk": 4.6
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -56,13 +72,51 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1 RC49%", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.1mm H/HOZ 含铜", "mm": 1.065, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1 RC49%", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1 RC49%",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.1mm H/HOZ 含铜",
+          "mm": 1.065,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1 RC49%",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -76,15 +130,65 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.9mm H/HOZ 含铜", "mm": 0.865, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.9mm H/HOZ 含铜",
+          "mm": 0.865,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -98,17 +202,79 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1 RC54%", "mm": 0.1164, "dk": 4.16 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.4mm H/HOZ 不含铜", "mm": 0.4, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1 RC54%", "mm": 0.1164, "dk": 4.16 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1 RC54%",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.4mm H/HOZ 不含铜",
+          "mm": 0.4,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1 RC54%",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -122,17 +288,79 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.15mm H/HOZ 不含铜", "mm": 0.15, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.15mm H/HOZ 不含铜",
+          "mm": 0.15,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -146,15 +374,65 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.6mm H/HOZ 不含铜", "mm": 0.6, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.6mm H/HOZ 不含铜",
+          "mm": 0.6,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -168,17 +446,79 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.25mm H/HOZ 不含铜", "mm": 0.25, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.25mm H/HOZ 不含铜",
+          "mm": 0.25,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -192,17 +532,79 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.5mm H/HOZ 不含铜", "mm": 0.5, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.5mm H/HOZ 不含铜",
+          "mm": 0.5,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -216,13 +618,51 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.3mm H/HOZ 含铜", "mm": 1.265, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.3mm H/HOZ 含铜",
+          "mm": 1.265,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -236,15 +676,65 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1", "mm": 0.107, "dk": 4.1 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.1mm H/HOZ 含铜", "mm": 1.065, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1", "mm": 0.107, "dk": 4.1 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1",
+          "mm": 0.107,
+          "dk": 4.1
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.1mm H/HOZ 含铜",
+          "mm": 1.065,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1",
+          "mm": 0.107,
+          "dk": 4.1
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -258,13 +748,51 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.3mm H/HOZ 含铜", "mm": 1.265, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.3mm H/HOZ 含铜",
+          "mm": 1.265,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -278,15 +806,65 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1", "mm": 0.084, "dk": 3.91 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.1mm H/HOZ 含铜", "mm": 1.065, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1", "mm": 0.084, "dk": 3.91 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.084,
+          "dk": 3.91
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.1mm H/HOZ 含铜",
+          "mm": 1.065,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.084,
+          "dk": 3.91
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -300,13 +878,51 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1 RC54%", "mm": 0.1164, "dk": 4.16 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.3mm H/HOZ 含铜", "mm": 1.265, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1 RC54%", "mm": 0.1164, "dk": 4.16 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1 RC54%",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.3mm H/HOZ 含铜",
+          "mm": 1.265,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1 RC54%",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -320,17 +936,79 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.124, "dk": 4.16 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1 RC54%", "mm": 0.1164, "dk": 4.16 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.6mm H/HOZ 不含铜", "mm": 0.6, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1 RC54%", "mm": 0.1164, "dk": 4.16 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.124, "dk": 4.16 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.124,
+          "dk": 4.16
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1 RC54%",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.6mm H/HOZ 不含铜",
+          "mm": 0.6,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1 RC54%",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.124,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -344,15 +1022,65 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.124, "dk": 4.16 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.9mm H/HOZ 含铜", "mm": 0.865, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.124, "dk": 4.16 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.124,
+          "dk": 4.16
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.9mm H/HOZ 含铜",
+          "mm": 0.865,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.124,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -366,15 +1094,65 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.124, "dk": 4.16 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 1.1mm H/HOZ 含铜", "mm": 1.065, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.124, "dk": 4.16 },
-        { "name": "L4", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.124,
+          "dk": 4.16
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.1mm H/HOZ 含铜",
+          "mm": 1.065,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.124,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -388,17 +1166,77 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.55mm H/H 不含铜", "mm": 0.55, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 2116 ×1", "mm": 0.1088, "dk": 4.16 },
-        { "name": "L4", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.55mm H/H 不含铜", "mm": 0.55, "dk": 4.6 },
-        { "name": "L5", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "L6", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.55mm H/H 不含铜",
+          "mm": 0.55,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.1088,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.55mm H/H 不含铜",
+          "mm": 0.55,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -412,17 +1250,77 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.4mm H/HOZ 不含铜", "mm": 0.4, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2028, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.4mm H/HOZ 不含铜", "mm": 0.4, "dk": 4.6 },
-        { "name": "L5", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L6", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.4mm H/HOZ 不含铜",
+          "mm": 0.4,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2028,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.4mm H/HOZ 不含铜",
+          "mm": 0.4,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -436,19 +1334,91 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.2mm H/HOZ 不含铜", "mm": 0.2, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2028, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.2mm H/HOZ 不含铜", "mm": 0.2, "dk": 4.6 },
-        { "name": "L5", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.218, "dk": 4.4 },
-        { "name": "L6", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.2mm H/HOZ 不含铜",
+          "mm": 0.2,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2028,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.2mm H/HOZ 不含铜",
+          "mm": 0.2,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.218,
+          "dk": 4.4
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -462,17 +1432,77 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.55mm H/H 不含铜", "mm": 0.55, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 7628 ×1", "mm": 0.2104, "dk": 4.4 },
-        { "name": "L4", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.55mm H/H 不含铜", "mm": 0.55, "dk": 4.6 },
-        { "name": "L5", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L6", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.55mm H/H 不含铜",
+          "mm": 0.55,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.55mm H/H 不含铜",
+          "mm": 0.55,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     },
     {
@@ -486,17 +1516,639 @@
       "copperOuterOz": 1,
       "copperInnerOz": 0.5,
       "layers": [
-        { "name": "L1", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L2", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.6mm H/HOZ 不含铜", "mm": 0.6, "dk": 4.6 },
-        { "name": "L3", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 3313 ×1 RC57%", "mm": 0.0994, "dk": 4.1 },
-        { "name": "L4", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "CORE", "kind": "core", "label": "芯板 0.6mm H/HOZ 不含铜", "mm": 0.6, "dk": 4.6 },
-        { "name": "L5", "kind": "copper", "label": "内层铜厚 0.5oz", "mm": 0.0152 },
-        { "name": "PP", "kind": "pp", "label": "PP 1080 ×1 RC67%", "mm": 0.0764, "dk": 3.91 },
-        { "name": "L6", "kind": "copper", "label": "外层铜厚 1oz", "mm": 0.035 }
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.6mm H/HOZ 不含铜",
+          "mm": 0.6,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1 RC57%",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.6mm H/HOZ 不含铜",
+          "mm": 0.6,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1 RC67%",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0410H-7628",
+      "group": "四层 1.0mm",
+      "note": "由官方 4 层 7628 结构按芯板 0.4788mm 递推至 1.0mm 成品厚（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 4,
+      "nominalMm": 1.0,
+      "finishedMm": 1.0,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.4788mm H/HOZ 含铜",
+          "mm": 0.4788,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0412H-7628",
+      "group": "四层 1.2mm",
+      "note": "由官方 4 层 7628 结构按芯板 0.6788mm 递推至 1.2mm 成品厚（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 4,
+      "nominalMm": 1.2,
+      "finishedMm": 1.2,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.6788mm H/HOZ 含铜",
+          "mm": 0.6788,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0420H-7628",
+      "group": "四层 2.0mm",
+      "note": "由官方 4 层 7628 结构按芯板 1.4788mm 递推至 2.0mm 成品厚（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 4,
+      "nominalMm": 2.0,
+      "finishedMm": 2.0,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 1.4788mm H/HOZ 含铜",
+          "mm": 1.4788,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 7628 ×1",
+          "mm": 0.2104,
+          "dk": 4.4
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0612H-3313",
+      "group": "六层 1.2mm",
+      "note": "由官方 6 层 3313/2116 结构按芯板 0.3188mm 递推至 1.2mm 成品厚（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 6,
+      "nominalMm": 1.2,
+      "finishedMm": 1.2,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.377mm H/HOZ 不含铜",
+          "mm": 0.377,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.377mm H/HOZ 不含铜",
+          "mm": 0.377,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0620H-3313",
+      "group": "六层 2.0mm",
+      "note": "由官方 6 层 3313/2116 结构按芯板 0.7188mm 递推至 2.0mm 成品厚（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 6,
+      "nominalMm": 2.0,
+      "finishedMm": 2.0,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.777mm H/HOZ 不含铜",
+          "mm": 0.777,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.777mm H/HOZ 不含铜",
+          "mm": 0.777,
+          "dk": 4.6
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 3313 ×1",
+          "mm": 0.0994,
+          "dk": 4.1
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0816H-1080",
+      "group": "八层 1.6mm",
+      "note": "8 层对称叠层，按官方材料厚度递推至 1.6mm（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 8,
+      "nominalMm": 1.6,
+      "finishedMm": 1.6,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.5084mm H/HOZ 不含铜",
+          "mm": 0.5084,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.5084mm H/HOZ 不含铜",
+          "mm": 0.5084,
+          "dk": 4.6
+        },
+        {
+          "name": "L7",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L8",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
+      ]
+    },
+    {
+      "id": "JLC0820H-1080",
+      "group": "八层 2.0mm",
+      "note": "8 层对称叠层，按官方材料厚度递推至 2.0mm（非官方原始代号，材料厚度为官方值）",
+      "copperLayers": 8,
+      "nominalMm": 2.0,
+      "finishedMm": 2.0,
+      "tolerance": "±10%",
+      "copperOuterOz": 1,
+      "copperInnerOz": 0.5,
+      "layers": [
+        {
+          "name": "L1",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L2",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.7084mm H/HOZ 不含铜",
+          "mm": 0.7084,
+          "dk": 4.6
+        },
+        {
+          "name": "L3",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L4",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 2116 ×1",
+          "mm": 0.1164,
+          "dk": 4.16
+        },
+        {
+          "name": "L5",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L6",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "CORE",
+          "kind": "core",
+          "label": "芯板 0.7084mm H/HOZ 不含铜",
+          "mm": 0.7084,
+          "dk": 4.6
+        },
+        {
+          "name": "L7",
+          "kind": "copper",
+          "label": "内层铜厚 0.5oz",
+          "mm": 0.0152
+        },
+        {
+          "name": "PP",
+          "kind": "pp",
+          "label": "PP 1080 ×1",
+          "mm": 0.0764,
+          "dk": 3.91
+        },
+        {
+          "name": "L8",
+          "kind": "copper",
+          "label": "外层铜厚 1oz",
+          "mm": 0.035
+        }
       ]
     }
   ]

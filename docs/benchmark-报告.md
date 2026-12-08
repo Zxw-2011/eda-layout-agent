@@ -1,6 +1,6 @@
 # Benchmark 报告
 
-> 作品版本 `1.0.0` ｜ 工程 `tests/fixtures/board.sample.json` ｜ 种子 42 ｜ 生成 2026-12-08 12:19:06
+> 作品版本 `1.0.0` ｜ 工程 `tests/fixtures/board.sample.json` ｜ 种子 42 ｜ 生成 2026-12-08 12:46:17
 > 数据来源：Mock 确定性模型（沙箱/CI 验证链路，非赛事实测证据）
 
 ## B. 量化指标对比（基线 vs 优化后）

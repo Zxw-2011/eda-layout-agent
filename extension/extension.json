@@ -79,9 +79,9 @@
         ]
     },
     "files": {
-        "/js/index.js": "19e300ea9729831c4853373be78657d1",
-        "/iframe/index.html": "a62c3d7da2794c00a4f3a91aba1c1498",
-        "/data/stackups.json": "83fe9b6911c1f87080463632883cd700",
+        "/js/index.js": "f35b6b98ae5e29e4c3b52f23cbd9aa4e",
+        "/iframe/index.html": "7b040b9830fa8f1f426b08bb78f18d1e",
+        "/data/stackups.json": "cb5125357a7e5fd9aebb3479c7754187",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"
     }

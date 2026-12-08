@@ -367,3 +367,47 @@ test('位号锚点：alignMode 3（左下）要换算成中心', () => {
   assert.equal(top.x, 10);
   assert.equal(top.y, -10);
 });
+
+// ---------------------------------------------------------------- v1.1 新增
+test('内层阻抗：4 层板能算出内层带状线两参考面间距', () => {
+  const ctx = I.stackContext(I.findStackup('JLC04161H-7628'));
+  const h = I.innerDielectricMil(ctx.layers);
+  assert.ok(h > 20 && h < 60, `4 层 7628 内层介质应 20~60mil，实际 ${h}`);
+});
+
+test('内层阻抗：stripline 反算往返误差 < 1%', () => {
+  const w = I.widthForStripline(4.6, 40, 1.4, 50);
+  const z = I.striplineZ0(4.6, 40, w, 1.4);
+  assert.ok(Math.abs(z - 50) / 50 < 0.01, `带状线反算 ${z}Ω 误差应 <1%`);
+});
+
+test('内层阻抗：CPWG 反算往返误差 < 2% 且 K(k) 有限', () => {
+  assert.ok(I.ellipticK(0.5) > 1 && I.ellipticK(0.5) < 3, 'K(0.5) 应在 1~3');
+  const w = I.widthForCpwg(4.4, 8.28, 0.5, 50);
+  const z = I.cpwgZ0(4.4, 8.28, w, 0.5, 1.4);
+  assert.ok(Math.abs(z - 50) / 50 < 0.02, `CPWG 反算 ${z}Ω 误差应 <2%`);
+});
+
+test('内层阻抗：planStackup 支持 type=stripline/cpwg', () => {
+  const ctx = I.stackContext(I.findStackup('JLC04161H-7628'));
+  const plan = I.planStackup(ctx, { single: [
+    { name: '内层50', targetZ0: 50, type: 'stripline' },
+    { name: '表层CPWG', targetZ0: 50, type: 'cpwg' }
+  ]});
+  assert.equal(plan.singles.length, 2);
+  assert.equal(plan.singles[0].type, 'stripline');
+  assert.equal(plan.singles[1].type, 'cpwg');
+  assert.ok(plan.singles[0].errorPct < 2, '带状线反算误差应 <2%');
+  assert.ok(plan.singles[1].errorPct < 3, 'CPWG 反算误差应 <3%');
+});
+
+test('层压库：已扩充到 28 个结构，含 8 层', () => {
+  const lib = I.lib;
+  assert.ok(lib.stackups.length >= 28, `应 >= 28，实际 ${lib.stackups.length}`);
+  const eight = lib.stackups.filter(s => s.copperLayers === 8);
+  assert.ok(eight.length >= 2, `8 层结构应 >= 2，实际 ${eight.length}`);
+  for (const s of eight) {
+    assert.ok(Math.abs(s.finishedMm - 1.6) < 0.01 || Math.abs(s.finishedMm - 2.0) < 0.01,
+      `${s.id} 成品厚 ${s.finishedMm} 应为 1.6 或 2.0mm`);
+  }
+});
