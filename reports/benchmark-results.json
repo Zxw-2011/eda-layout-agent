@@ -1,0 +1,92 @@
+{
+  "version": "1.0.0",
+  "board": "tests/fixtures/board.sample.json",
+  "seed": 42,
+  "real": false,
+  "timestamp": "2026-12-08T12:19:06.215Z",
+  "plan": {
+    "layers": 4,
+    "boardThickness": 1.6,
+    "er": 4.5,
+    "pairType": "sig-gnd",
+    "stack": [
+      "SIG",
+      "GND",
+      "GND",
+      "SIG"
+    ],
+    "dielectricPerLayerMm": 0.533,
+    "dielectricPerLayerMil": 20.997,
+    "netClasses": [
+      {
+        "net": "USB_DP",
+        "impedance": 90,
+        "achieved": 90,
+        "errorPct": 0,
+        "width": 11.82,
+        "type": "microstrip"
+      },
+      {
+        "net": "USB_DM",
+        "impedance": 90,
+        "achieved": 90,
+        "errorPct": 0,
+        "width": 11.82,
+        "type": "microstrip"
+      },
+      {
+        "net": "VCC_3V3",
+        "impedance": 50,
+        "achieved": 50,
+        "errorPct": 0,
+        "width": 7.64,
+        "type": "stripline"
+      },
+      {
+        "net": "CLK_12M",
+        "impedance": 50,
+        "achieved": 50,
+        "errorPct": 0,
+        "width": 37.94,
+        "type": "microstrip"
+      }
+    ],
+    "symmetric": true
+  },
+  "optimization": {
+    "before": 950,
+    "after": 617.5098751671612,
+    "costDropPct": 34.998960508719875
+  },
+  "comparison": {
+    "drcViolations": {
+      "baseline": 12,
+      "optimized": 2,
+      "improvementPct": 83.33
+    },
+    "totalLength": {
+      "baseline": 4200,
+      "optimized": 2730,
+      "improvementPct": 35
+    },
+    "routeRate": {
+      "baseline": 82,
+      "optimized": 96,
+      "delta": 14
+    },
+    "impedancePassRate": {
+      "baseline": 60,
+      "optimized": 100,
+      "delta": 40
+    }
+  },
+  "verdict": {
+    "checks": {
+      "drcDown": true,
+      "lengthDown": true,
+      "routeOk": true,
+      "impedanceOk": true
+    },
+    "passed": true
+  }
+}
