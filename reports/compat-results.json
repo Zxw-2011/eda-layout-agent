@@ -1,7 +1,7 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "mock": true,
-  "timestamp": "2026-12-08T12:46:17.793Z",
+  "timestamp": "2026-12-08T14:53:07.235Z",
   "results": [
     {
       "id": "deepseek",
@@ -258,6 +258,156 @@
       "vendor": "自定义",
       "name": "自定义（OpenAI 兼容）",
       "model": "",
+      "status": "PASS",
+      "keyConfigured": false,
+      "cases": [
+        {
+          "id": "case1",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "id": "jlc-agent",
+      "vendor": "嘉立创",
+      "name": "嘉立创自有 Agent",
+      "model": "",
+      "status": "PASS",
+      "keyConfigured": false,
+      "cases": [
+        {
+          "id": "case1",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "id": "dshqoder",
+      "vendor": "深度求索",
+      "name": "DSHQoder",
+      "model": "deepseek-chat",
+      "status": "PASS",
+      "keyConfigured": false,
+      "cases": [
+        {
+          "id": "case1",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "id": "qoder",
+      "vendor": "阿里云",
+      "name": "Qoder",
+      "model": "qwen-plus",
+      "status": "PASS",
+      "keyConfigured": false,
+      "cases": [
+        {
+          "id": "case1",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "id": "trae",
+      "vendor": "字节跳动",
+      "name": "Trae",
+      "model": "doubao-pro-32k",
+      "status": "PASS",
+      "keyConfigured": false,
+      "cases": [
+        {
+          "id": "case1",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "id": "codex",
+      "vendor": "OpenAI",
+      "name": "OpenAI Codex",
+      "model": "gpt-4o-mini",
+      "status": "PASS",
+      "keyConfigured": false,
+      "cases": [
+        {
+          "id": "case1",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case2",
+          "passed": true,
+          "ms": 0
+        },
+        {
+          "id": "case3",
+          "passed": true,
+          "ms": 0
+        }
+      ]
+    },
+    {
+      "id": "antigravity",
+      "vendor": "Google",
+      "name": "Google Antigravity",
+      "model": "gemini-1.5-flash",
       "status": "PASS",
       "keyConfigured": false,
       "cases": [

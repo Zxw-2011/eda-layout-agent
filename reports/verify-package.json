@@ -1,0 +1,286 @@
+{
+  "summary": {
+    "claims": 11,
+    "codeOk": 11,
+    "localOnly": 1,
+    "testsPass": 150,
+    "testsFail": 0,
+    "testsOk": true,
+    "generatedAt": "2026-12-08T14:53:07.672Z"
+  },
+  "claims": [
+    {
+      "id": "A1",
+      "goal": "叠层阻抗规划器输出合法层序",
+      "how": "npm test -- --test-name-pattern=planner",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/planner.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/planner.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/cpw.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "A2",
+      "goal": "模拟退火布局优化收敛且可复现",
+      "how": "npm test -- --test-name-pattern=optimizer",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/optimizer.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/optimizer.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "A3",
+      "goal": "事务失败整体回滚",
+      "how": "npm test -- --test-name-pattern=transaction",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/transaction.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/transaction.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "A4",
+      "goal": "DRC 客观验证",
+      "how": "真实工程运行 PCB_Drc.check()（需本地 EDA）",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "src/verifier.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "docs/API签名核验.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
+    },
+    {
+      "id": "A5",
+      "goal": "变更报告可核验",
+      "how": "查看生成的 report.json",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/transaction.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/drc-repair.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "A6",
+      "goal": "共面波导阻抗求解",
+      "how": "npm test -- --test-name-pattern=CPW",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "tests/cpw.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "A7",
+      "goal": "DRC 违规自动修复闭环",
+      "how": "npm test -- --test-name-pattern=drc",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/drc-repair.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/drc-repair.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "V1",
+      "goal": "高层语义 MCP 工具（立项承诺）",
+      "how": "npm run mcp（stdio JSON-RPC）",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/mcp-tools.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "bin/mcp-server.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "docs/MCP接入说明.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "V2",
+      "goal": "多模型兼容自动化（赛事明文加分）",
+      "how": "npm run compat:mock（离线自测，不计分）/ npm run compat（实测计分）",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "tools/providers.mjs",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tools/compat-check.mjs",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "V3",
+      "goal": "可复现 benchmark 与 CI/Pages",
+      "how": "npm run bench / npm run pages:build",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "tools/benchmark.mjs",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": ".github/workflows/ci.yml",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": ".github/workflows/pages.yml",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    },
+    {
+      "id": "V4",
+      "goal": "v1.3 技术增量：精度/等长/拥堵/DRC扩展",
+      "how": "npm test -- --test-name-pattern=\"precision|equal-length|congestion|extended\"",
+      "localOnly": false,
+      "codeEvidence": [
+        {
+          "file": "src/planner.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/equal-length.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/optimizer.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/drc-repair.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "代码证据齐全"
+    }
+  ],
+  "testEvidence": {
+    "skipped": false,
+    "tests": 150,
+    "pass": 150,
+    "fail": 0,
+    "rawTail": "# tests 150\n# pass 150\n# fail 0\n# cancelled 0\n# skipped 0"
+  }
+}

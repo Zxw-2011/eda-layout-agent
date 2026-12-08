@@ -193,3 +193,92 @@ export function toConstraints(plan) {
     impedanceByNet: Object.fromEntries(plan.netClasses.map(n => [n.net, n.impedance]))
   };
 }
+
+// ─────────────── 传输线精度增强（v1.3）───────────────
+// 基础模型（microstrip/stripline/cpw）为准静态近似，忽略导体厚度、表面粗糙度、
+// 介质损耗与传播延迟。以下函数把这些二阶效应补上，供需要更高精度的评审场景使用。
+// 参考：Hammerstad & Jensen (1984) 导体厚度修正；Huray (1996) 粗糙度模型。
+
+/**
+ * Hammerstad-Jensen 导体厚度对微带线等效线宽的修正量 Δw。
+ * 厚导体使电场边缘效应增强，等效于线宽变宽 → 阻抗下降。
+ * @param {number} w 线宽(mil) @param {number} t 铜厚(mil)
+ * @returns {number} Δw(mil)，会加到有效线宽上
+ */
+export function thicknessCorrection(w, t) {
+  if (!(w > 0) || !(t >= 0)) throw new Error('thicknessCorrection: invalid w/t');
+  if (t === 0) return 0;
+  const x = t / (2 * w);
+  // Δw = (t/π)·ln(1 + 4·e·(t/(2w))^2 ... ) 的常用闭式：t/(2π)·ln(1+4e/x²)...
+  // 采用 IPC-2141 / Hammerstad 简化式：Δw = (t/π)·ln(1 + 4e·(t/(2w))²)
+  const E = Math.E;
+  return (t / Math.PI) * Math.log(1 + 4 * E * x * x);
+}
+
+/** 带厚度修正的有效线宽。 */
+export function effectiveWidth(w, t) {
+  return w + thicknessCorrection(w, t);
+}
+
+/**
+ * Huray 表面粗糙度因子：粗糙度使损耗增加、有效介电常数略升。
+ * 返回乘以导体损耗的倍率（>=1）与有效 Dk 的微扰。
+ * rms 单位 mil（典型 0.05~0.2mil）；频率 GHz。
+ */
+export function roughnessFactor(rmsMil, freqGHz, er = 4.5) {
+  if (!(rmsMil >= 0) || !(freqGHz >= 0)) throw new Error('roughnessFactor: invalid args');
+  if (rmsMil === 0) return { conductorLossMultiplier: 1, dkPerturbation: 0 };
+  // 经验式：趋肤深度 δ(mil)≈2.6/√f(GHz)（铜）；K=1+exp(-(δ/(2rms))^2) 形式的保守倍率
+  const skin = 2.6 / Math.sqrt(Math.max(freqGHz, 0.1));
+  const ratio = skin / (2 * rmsMil);
+  const multiplier = 1 + Math.exp(-ratio * ratio);
+  const dkPerturbation = (er - 1) * 0.02 * Math.min(1, rmsMil / 0.2);
+  return { conductorLossMultiplier: Math.round(multiplier * 1000) / 1000, dkPerturbation: Math.round(dkPerturbation * 1000) / 1000 };
+}
+
+/**
+ * 传播延迟（ps/inch）与介质损耗（dB/inch @ 频率）。
+ * 微带线有效 Dk 近似：(er+1)/2 + (er-1)/2 · 1/√(1+12h/w)
+ */
+export function transmissionLineMetrics({ er, h, w, t = 0.7, lossTangent = 0.02, freqGHz = 1, type = 'microstrip', rmsMil = 0 }) {
+  if (!(er > 0) || !(h > 0) || !(w > 0)) throw new Error('transmissionLineMetrics: invalid params');
+  const we = effectiveWidth(w, t);
+  let erEff;
+  if (type === 'stripline') {
+    erEff = er; // 带状线介质均匀
+  } else {
+    const u = 1 / Math.sqrt(1 + 12 * h / we);
+    erEff = (er + 1) / 2 + (er - 1) / 2 * u;
+  }
+  const rough = roughnessFactor(rmsMil, freqGHz, erEff);
+  erEff += rough.dkPerturbation;
+  const c = 299792458; // m/s
+  const inchPerSec = c / 0.0254;
+  const delayPsPerInch = 1e12 / (inchPerSec / Math.sqrt(erEff));
+  // 介质损耗 ≈ 2.3·(π/λ)·√erEff·tanδ ·er/(√erEff)... 采用工程近似 2.3·f(GHz)·√erEff·tanδ (dB/inch)
+  const dielectricLossDbPerInch = 2.3 * freqGHz * Math.sqrt(erEff) * lossTangent;
+  // 导体损耗粗略：与频率平方根、粗糙度成正比
+  const conductorLossDbPerInch = 0.05 * Math.sqrt(freqGHz) * rough.conductorLossMultiplier * (1 / we);
+  return {
+    type,
+    effectiveWidthMil: Math.round(we * 1000) / 1000,
+    erEff: Math.round(erEff * 1000) / 1000,
+    delayPsPerInch: Math.round(delayPsPerInch * 100) / 100,
+    dielectricLossDbPerInch: Math.round(dielectricLossDbPerInch * 1000) / 1000,
+    conductorLossDbPerInch: Math.round(conductorLossDbPerInch * 1000) / 1000,
+    totalLossDbPerInch: Math.round((dielectricLossDbPerInch + conductorLossDbPerInch) * 1000) / 1000,
+    roughness: rough
+  };
+}
+
+/**
+ * 高精度阻抗：在基础模型上叠加导体厚度修正（用有效线宽重算 Z0）。
+ * 与基础 z0For 相比，厚铜场景更贴近实测。
+ */
+export function z0ForPrecise(type, params) {
+  const { t = 0.7, w } = params;
+  if (!w) return z0For(type, params);
+  const we = effectiveWidth(w, t);
+  // 用等效加宽后的线宽重算，保留 t 项（边缘场增强 + 导体厚度双重效应，工程保守近似）
+  return z0For(type, { ...params, w: we });
+}

@@ -17,8 +17,42 @@ export const PROVIDERS = [
   { id: 'anthropic',   name: 'Anthropic Claude',    vendor: 'Anthropic', style: 'anthropic', base: 'https://api.anthropic.com',                         path: '/v1/messages',   model: 'claude-3-5-sonnet-latest', envKey: 'ANTHROPIC_API_KEY' },
   { id: 'gemini',      name: 'Google Gemini',       vendor: 'Google',    style: 'gemini',    base: 'https://generativelanguage.googleapis.com/v1beta',  path: '',               model: 'gemini-1.5-flash',        envKey: 'GEMINI_API_KEY' },
   { id: 'ollama',      name: '本地 Ollama',         vendor: '本地',       style: 'ollama',    base: 'http://127.0.0.1:11434',                            path: '/api/chat',     model: 'qwen2.5:14b',             envKey: 'OLLAMA_API_KEY' },
-  { id: 'custom',      name: '自定义（OpenAI 兼容）', vendor: '自定义',    style: 'openai',    base: '',                                                  path: '/chat/completions', model: '',                        envKey: 'CUSTOM_API_KEY' }
+  { id: 'custom',      name: '自定义（OpenAI 兼容）', vendor: '自定义',    style: 'openai',    base: '',                                                  path: '/chat/completions', model: '',                        envKey: 'CUSTOM_API_KEY' },
+
+  // ── v1.3 新增：赛事活动页列出的 Agent 宿主形态 ──
+  // ⚠️ 计数规则（赛事原文）：同一作品版本 + 同一组样例，只统计实测通过的厂商，同一家厂商只计一次。
+  // 下列平台大多与已有厂商"同厂"，实测通过也只计该厂一次；列出仅为方便接入，不虚增厂商数。
+  { id: 'jlc-agent',   name: '嘉立创自有 Agent',     vendor: '嘉立创',     style: 'openai',    base: '',                                                  path: '/chat/completions', model: '',                        envKey: 'JLC_AGENT_API_KEY', official: true, pendingSince: '2026-12-20', note: '官方预告 12/20 前开放；base/model 待官方公布后填；属独立厂商，实测通过可新计一家' },
+  { id: 'dshqoder',    name: 'DSHQoder',             vendor: '深度求索',   style: 'openai',    base: '',                                                  path: '/chat/completions', model: 'deepseek-chat',           envKey: 'DEEPSEEK_API_KEY',  sameVendorAs: 'deepseek', note: '与 deepseek 同厂，只计一次' },
+  { id: 'qoder',       name: 'Qoder',                vendor: '阿里云',     style: 'openai',    base: '',                                                  path: '/chat/completions', model: 'qwen-plus',               envKey: 'QWEN_API_KEY',       sameVendorAs: 'qwen', note: '与 qwen 同厂，只计一次' },
+  { id: 'trae',        name: 'Trae',                 vendor: '字节跳动',   style: 'openai',    base: '',                                                  path: '/chat/completions', model: 'doubao-pro-32k',          envKey: 'ARK_API_KEY',        sameVendorAs: 'ark', note: '与火山方舟同厂（字节），只计一次' },
+  { id: 'codex',       name: 'OpenAI Codex',         vendor: 'OpenAI',     style: 'openai',    base: 'https://api.openai.com/v1',                         path: '/chat/completions', model: 'gpt-4o-mini',             envKey: 'OPENAI_API_KEY',     sameVendorAs: 'openai', note: '与 openai 同厂，只计一次' },
+  { id: 'antigravity', name: 'Google Antigravity',   vendor: 'Google',     style: 'gemini',    base: 'https://generativelanguage.googleapis.com/v1beta',  path: '',                    model: 'gemini-1.5-flash',        envKey: 'GEMINI_API_KEY',     sameVendorAs: 'gemini', note: '与 gemini 同厂（Google），只计一次' }
 ];
+
+/**
+ * 赛事计分视角的厂商去重列表：每个厂商只出现一次，返回可用于实测计分的厂商集合。
+ * 嘉立创自有 Agent 作为独立厂商计入（若已实测通过）。
+ */
+export function scorableVendors() {
+  const vendors = new Map();
+  for (const p of PROVIDERS) {
+    if (!p.vendor || p.vendor === '自定义' || p.vendor === '本地') continue;
+    // 同厂别名：用 sameVendorAs 指向的主厂商归一
+    const key = p.sameVendorAs ? (providerById(p.sameVendorAs)?.vendor || p.vendor) : p.vendor;
+    if (!vendors.has(key)) vendors.set(key, []);
+    vendors.get(key).push(p.id);
+  }
+  return vendors; // Map<vendor, providerId[]>
+}
+
+/** 判断某 provider 是否能在当前配置下实测（base/model 齐全且非待开放）。 */
+export function isTestable(p, { env = process.env } = {}) {
+  if (p.pendingSince && !p.base) return false;
+  if (!p.base && p.id !== 'custom') return false; // 别名平台需用户填 base
+  if (!p.model) return false;
+  return true;
+}
 
 export function providerById(id) {
   return PROVIDERS.find(p => p.id === id) || null;

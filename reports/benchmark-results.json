@@ -1,9 +1,9 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "board": "tests/fixtures/board.sample.json",
   "seed": 42,
   "real": false,
-  "timestamp": "2026-12-08T12:46:17.909Z",
+  "timestamp": "2026-12-08T14:53:07.097Z",
   "plan": {
     "layers": 4,
     "boardThickness": 1.6,
