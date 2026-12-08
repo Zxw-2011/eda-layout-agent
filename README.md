@@ -211,6 +211,29 @@ eda-layout-agent/
 
 ---
 
+## 六·五、v1.1.0 高层语义 MCP 工具
+
+立项交付项「高层语义 MCP 工具」已落地。`bin/mcp-server.js` 是一个标准 MCP Server（stdio / JSON-RPC 2.0，协议 2024-11-05），供 Claude Code / WorkBuddy / Cursor / Cline / Gemini CLI 直接接入。**暴露的是工程语义工具，不是官方 `invoke` 原语的转发壳**——这是相对官方 `--mcp` 的差异化。
+
+| 类别 | 工具 |
+|---|---|
+| 规划 | `plan_stackup` 层序与线宽求解、`compute_impedance` 阻抗正反算 |
+| 优化 | `optimize_layout` 模拟退火布局（固定种子可复现） |
+| 事务护栏 | `preview_change` Dry-Run、`commit_change` 提交、`rollback_change` 回滚 |
+| 核验 | `verify_board` 四项指标、`repair_drc` 违规修复、`verify_netlist` BOM/网表核验 |
+| 其他 | `check_ampacity` 载流核算、`plan_designators` 位号模板、`probe_api` 现场探针 |
+
+```bash
+npm run mcp        # Mock 模式：离线，无需 EDA，12 工具全可用
+npm run mcp:real   # 真实模式：需本机嘉立创 EDA 专业版
+```
+
+各家 Agent 的 `mcp.json` 配置样例、工具清单、真实模式前置条件见 [docs/MCP接入说明.md](docs/MCP接入说明.md)。
+
+> 全量测试 **105/105 通过**（其中 MCP 21/21）。安全：本 Server 不接触任何模型 API Key；密钥由 `compat-check` 单独从环境变量读取，职责分离。
+
+---
+
 ## 七、编辑器扩展（插件）
 
 除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.9.0.eext`，
