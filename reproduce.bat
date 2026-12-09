@@ -51,8 +51,7 @@ echo   - docs\benchmark-报告.md    （量化指标）
 echo   - docs\模型兼容性实测.md    （mock 自测，不计分）
 echo   - site\index.html          （在线演示页）
 echo.
-echo 提示：真实 EDA 验证 / 多模型实测 / 演示视频需在本地桌面客户端完成，
-echo       详见迁移包内 01-开电脑后-AI任务单.md
+echo 提示：真实 EDA 验证 / 多模型实测 / 演示视频需在本地桌面客户端完成。
 exit /b 0
 
 :fail
