@@ -3146,13 +3146,47 @@ var edaEsbuildExportName = (function () {
     return n;
   }
 
+  /** 未旋转时的原始文字尺寸：宽 = 字数×字宽 + 边距，高 = 1.2×字号 */
+  function textSize0(mark) {
+    var fs = Number(mark && mark.fs) || SILK_FONT;
+    var n = String((mark && mark.text) || "").length;
+    return { w0: n * fs * 0.68 + fs * 0.25, h0: fs * 1.2 };
+  }
+
+  /** 旋转角归一到 0/90/180/270，避免 450° / -90° 把包络算错 */
+  function normRot(rot) {
+    var r = Math.round((Number(rot) || 0) / 90) * 90;
+    return ((r % 360) + 360) % 360;
+  }
+
+  /** 给定旋转角的轴对齐半宽/半高：0/180 原样，90/270 交换 */
+  function textBoxAt(w0, h0, rot) {
+    var swap = normRot(rot) === 90;
+    return { hw: (swap ? h0 : w0) / 2, hh: (swap ? w0 : h0) / 2 };
+  }
+
+  function hitsAny(rect, list, gap) {
+    for (var i = 0; i < (list || []).length; i++) if (rectHit(rect, list[i], gap)) return true;
+    return false;
+  }
+
+  /** orientation: auto（优先水平，放不下才整体竖排）/ horizontal / vertical */
+  function normalizeOrientation(value) {
+    var v = String(value == null ? "auto" : value).toLowerCase();
+    if (v === "horizontal" || v === "h" || v === "水平" || v === "0") return "horizontal";
+    if (v === "vertical" || v === "v" || v === "垂直" || v === "竖排" || v === "90") return "vertical";
+    return "auto";
+  }
+
   /**
-   * 位号排布：把每个位号文字摆到元件四周"不压焊盘、不压别人位号、不出板"的位置。
+   * 位号排布：按焊盘/已放位号/板框的硬约束，找一个**全板同向**的位置。
    *
-   * 这和"把丝印折进元件占位"是两件事：那个只会把元件撑大，位号本身还在原地压字；
-   * 这里才真的动文字坐标（applyDesignatorPlan 落到 pcb_PrimitiveAttribute.modify）。
+   * 方向不是逐件自由选：auto 先整板试水平，只有水平出现挤不开的位号才整板试竖排。
+   * 水平/竖直强制档则只试单一方向。这样看板时所有位号朝向一致，不会横竖混排。
    *
-   * 候选顺序：原位 → 下/上/右/左 → 四角 → 更外两圈，取第一个合法位置。
+   * 候选打分会优先保留原位（哪怕只是原地转向），其次是离元件近的位置，
+   * 避免"取第一个合法方位"导致位号被甩到奇怪的角上。
+   * orientationOnly=true 时只在原位附近微调，适合「只统一方向」菜单。
    */
   function planDesignators(comps, marks, opts) {
     var o = opts || {};
@@ -3160,10 +3194,13 @@ var edaEsbuildExportName = (function () {
     var clearance = o.clearance == null ? 12 : Math.max(0, Number(o.clearance) || 0);
     var padGap = o.padGap == null ? 6 : Math.max(0, Number(o.padGap) || 0);
     var edge = o.edge == null ? (bbox && bbox.margin != null ? bbox.margin : 15) : o.edge;
+    var orient = normalizeOrientation(o.orientation);
+    var orientationOnly = !!o.orientationOnly;
+    var rotPenalty = o.rotPenalty == null ? 30 : Number(o.rotPenalty) || 0;
+    var keepBonus = o.keepBonus == null ? 160 : Number(o.keepBonus) || 0;
+    var rots = orient === "horizontal" ? [0] : orient === "vertical" ? [90] : [0, 90];
 
-    var res = { moves: [], kept: 0, failed: [], boxes: [], pads: 0 };
-
-    // 所有焊盘当硬障碍（含自己的）
+    // 焊盘是硬障碍（含自己的），只算一次
     var padRects = [];
     for (var i = 0; i < comps.length; i++) {
       var c = comps[i];
@@ -3174,11 +3211,8 @@ var edaEsbuildExportName = (function () {
       var pT = c.padT == null ? c.hh : c.padT;
       padRects.push({ x0: c.x - pL, x1: c.x + pR, y0: c.y - pB, y1: c.y + pT, id: c.id });
     }
-    res.pads = padRects.length;
 
-    // 先挂位号，再用传入的 marks 覆盖（marks 是刚读到的真实坐标）
     attachMarks(comps, marks);
-
     var tasks = [];
     for (i = 0; i < comps.length; i++) {
       var cc = comps[i];
@@ -3189,81 +3223,127 @@ var edaEsbuildExportName = (function () {
     // 大件先占位：它四周最紧，晚占就没地方了
     tasks.sort(function (a, b) { return b.area - a.area; });
 
-    var placed = [];
-    for (i = 0; i < tasks.length; i++) {
-      var t = tasks[i], comp = t.comp, mk = t.mark;
-      var hw = mk.hw, hh = mk.hh;
-      var pL = comp.padL == null ? comp.hw : comp.padL;
-      var pR = comp.padR == null ? comp.hw : comp.padR;
-      var pB = comp.padB == null ? comp.hh : comp.padB;
-      var pT = comp.padT == null ? comp.hh : comp.padT;
-      var px0 = comp.x - pL, px1 = comp.x + pR;
-      var py0 = comp.y - pB, py1 = comp.y + pT;
+    function planForRotation(rot) {
+      var res = {
+        moves: [], kept: 0, failed: [], boxes: [], pads: padRects.length, pairsAfter: 0,
+        orientation: rot === 0 ? "horizontal" : "vertical", rotation: rot,
+        horizontal: 0, vertical: 0, rotated: 0, unchanged: 0
+      };
+      var placed = [];
 
-      var cands = [{ x: mk.cx, y: mk.cy, why: "keep" }];
-      var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
-      for (var r = 0; r < rings.length; r++) {
-        var g = rings[r];
-        cands.push({ x: comp.x, y: py0 - g - hh, why: "below" });
-        cands.push({ x: comp.x, y: py1 + g + hh, why: "above" });
-        cands.push({ x: px1 + g + hw, y: comp.y, why: "right" });
-        cands.push({ x: px0 - g - hw, y: comp.y, why: "left" });
-        cands.push({ x: px1 + g + hw, y: py0 - g - hh, why: "右下" });
-        cands.push({ x: px0 - g - hw, y: py0 - g - hh, why: "左下" });
-        cands.push({ x: px1 + g + hw, y: py1 + g + hh, why: "右上" });
-        cands.push({ x: px0 - g - hw, y: py1 + g + hh, why: "左上" });
-      }
+      for (var i = 0; i < tasks.length; i++) {
+        var comp = tasks[i].comp;
+        var mk = tasks[i].mark;
+        var sz = textSize0(mk);
+        var curRot = normRot(mk.rot);
+        var tb = textBoxAt(sz.w0, sz.h0, rot);
+        var hw = tb.hw, hh = tb.hh;
+        var pL = comp.padL == null ? comp.hw : comp.padL;
+        var pR = comp.padR == null ? comp.hw : comp.padR;
+        var pB = comp.padB == null ? comp.hh : comp.padB;
+        var pT = comp.padT == null ? comp.hh : comp.padT;
+        var px0 = comp.x - pL, px1 = comp.x + pR;
+        var py0 = comp.y - pB, py1 = comp.y + pT;
 
-      var pick = null;
-      for (var k = 0; k < cands.length; k++) {
-        var cd = cands[k];
-        var rect = rectOf(cd.x, cd.y, hw, hh);
-        if (!rectInBoard(rect, bbox, edge)) continue;
-        var bad = false;
-        for (var q = 0; q < padRects.length; q++) {
-          if (rectHit(rect, padRects[q], padGap)) { bad = true; break; }
+        // 原位（含"原地转向"）永远先试：统一方向不该顺带把位号甩远
+        var cands = [{
+          x: mk.cx, y: mk.cy, rot: rot, pen: -keepBonus,
+          why: rot === curRot ? "原位" : "原地转向"
+        }];
+
+        if (orientationOnly) {
+          // 只统一方向：允许 10/20/30mil 的就近避让，不做整板重排
+          var steps = [10, 20, 30];
+          for (var s = 0; s < steps.length; s++) {
+            var d0 = steps[s];
+            cands.push({ x: mk.cx + d0, y: mk.cy, rot: rot, pen: s * 8, why: "右移" });
+            cands.push({ x: mk.cx - d0, y: mk.cy, rot: rot, pen: s * 8, why: "左移" });
+            cands.push({ x: mk.cx, y: mk.cy + d0, rot: rot, pen: s * 8, why: "上移" });
+            cands.push({ x: mk.cx, y: mk.cy - d0, rot: rot, pen: s * 8, why: "下移" });
+          }
+        } else {
+          var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
+          for (var r = 0; r < rings.length; r++) {
+            var g = rings[r];
+            var dirs = [
+              { x: comp.x, y: py0 - g - hh, why: "下方" },
+              { x: comp.x, y: py1 + g + hh, why: "上方" },
+              { x: px1 + g + hw, y: comp.y, why: "右侧" },
+              { x: px0 - g - hw, y: comp.y, why: "左侧" },
+              { x: px1 + g + hw, y: py0 - g - hh, why: "右下" },
+              { x: px0 - g - hw, y: py0 - g - hh, why: "左下" },
+              { x: px1 + g + hw, y: py1 + g + hh, why: "右上" },
+              { x: px0 - g - hw, y: py1 + g + hh, why: "左上" }
+            ];
+            for (var d = 0; d < dirs.length; d++) {
+              cands.push({
+                x: dirs[d].x, y: dirs[d].y, rot: rot,
+                pen: r * 10 + (/[角]/.test(dirs[d].why) ? 12 : 0),
+                why: dirs[d].why
+              });
+            }
+          }
         }
-        if (bad) continue;
-        for (q = 0; q < placed.length; q++) {
-          if (rectHit(rect, placed[q], clearance)) { bad = true; break; }
+
+        var best = null;
+        for (var k = 0; k < cands.length; k++) {
+          var cd = cands[k];
+          var rect = rectOf(cd.x, cd.y, hw, hh);
+          if (!rectInBoard(rect, bbox, edge)) continue;
+          if (hitsAny(rect, padRects, padGap)) continue;
+          if (hitsAny(rect, placed, clearance)) continue;
+
+          var dComp = Math.sqrt((cd.x - comp.x) * (cd.x - comp.x) + (cd.y - comp.y) * (cd.y - comp.y));
+          var dOld = Math.sqrt((cd.x - mk.cx) * (cd.x - mk.cx) + (cd.y - mk.cy) * (cd.y - mk.cy));
+          var score = dComp + dOld * 0.15 + cd.pen + (rot !== curRot ? rotPenalty : 0);
+          if (!best || score < best.score) best = { cand: cd, rect: rect, score: score };
         }
-        if (bad) continue;
-        pick = cd;
-        break;
+
+        var pick = best ? best.cand : null;
+        var finalRot = pick ? rot : curRot;
+        if (!pick) {
+          // 挤不开就留原位：宁可留着，也不要把位号甩到板外
+          pick = { x: mk.cx, y: mk.cy, rot: curRot, why: "unresolved" };
+          res.failed.push(comp.designator);
+        }
+        placed.push(rectOf(pick.x, pick.y, hw, hh));
+
+        if (finalRot === 0) res.horizontal++; else res.vertical++;
+        if (finalRot !== curRot) res.rotated++;
+        if (pick.why === "原位") { res.kept++; res.unchanged++; }
+        else if (pick.why === "unresolved") { /* 只计入 failed */ }
+        else {
+          res.moves.push({
+            id: mk.id,
+            designator: comp.designator,
+            x: Math.round(pick.x),
+            y: Math.round(pick.y),
+            fromX: Math.round(mk.cx),
+            fromY: Math.round(mk.cy),
+            rot: finalRot,
+            fromRot: curRot,
+            why: pick.why
+          });
+        }
       }
 
-      if (!pick) {
-        // 挤不开就留在原位：宁可留着，也不要把位号甩到板外
-        pick = { x: mk.cx, y: mk.cy, why: "unresolved" };
-        res.failed.push(comp.designator);
+      res.boxes = placed;
+      var pairs = 0;
+      for (var a = 0; a < placed.length; a++) {
+        for (var b = a + 1; b < placed.length; b++) if (rectHit(placed[a], placed[b], 0)) pairs++;
       }
-
-      var box = rectOf(pick.x, pick.y, hw, hh);
-      placed.push(box);
-
-      if (pick.why === "keep") res.kept++;
-      else if (pick.why === "unresolved") { /* 计入 failed，不产生位移 */ }
-      else {
-        res.moves.push({
-          id: mk.id,
-          designator: comp.designator,
-          x: Math.round(pick.x),
-          y: Math.round(pick.y),
-          fromX: Math.round(mk.cx),
-          fromY: Math.round(mk.cy),
-          why: pick.why
-        });
-      }
+      res.pairsAfter = pairs;
+      return res;
     }
 
-    res.boxes = placed;
-    // 自检：位号框之间还剩几对相压
-    var pairs = 0;
-    for (i = 0; i < placed.length; i++) {
-      for (var j = i + 1; j < placed.length; j++) if (rectHit(placed[i], placed[j], 0)) pairs++;
+    var plans = [];
+    for (var p = 0; p < rots.length; p++) plans.push(planForRotation(rots[p]));
+    var chosen = plans[0];
+    if (orient === "auto" && plans.length > 1) {
+      // 水平优先：只有水平真的挤不开更多位号，才整板改竖排
+      if (plans[1].failed.length < plans[0].failed.length) chosen = plans[1];
     }
-    res.pairsAfter = pairs;
-    return res;
+    return chosen;
   }
 
   /**
@@ -3283,7 +3363,10 @@ var edaEsbuildExportName = (function () {
       for (var i = 0; i < plan.moves.length; i++) {
         var m = plan.moves[i];
         if (!m || !m.id) continue;
-        await eda.pcb_PrimitiveAttribute.modify(m.id, { x: m.x, y: m.y, alignMode: 5 });
+        await eda.pcb_PrimitiveAttribute.modify(m.id, {
+          x: m.x, y: m.y, alignMode: 5,
+          rotation: m.rot == null ? 0 : normRot(m.rot)
+        });
         n++;
       }
       if (own) {
@@ -3637,6 +3720,7 @@ var edaEsbuildExportName = (function () {
             await eda.pcb_PrimitiveAttribute.modify(marks0[r].id, {
               x: marks0[r].x, y: marks0[r].y,
               alignMode: marks0[r].align || 5,
+              rotation: marks0[r].rot == null ? 0 : marks0[r].rot,
               valueVisible: true
             });
           }
@@ -3677,7 +3761,7 @@ var edaEsbuildExportName = (function () {
 
         // 位号：按新坐标重排（或隐藏）。marks 重新读，坐标才是当前的
         var marksNow = await readSilkTexts();
-        var desMoved = 0, desFailed = 0;
+        var desMoved = 0, desFailed = 0, desRotated = 0, desOrientation = "";
         if (mode.mode === "place") {
           var live = state.comps.map(function (c) {
             var mv = null;
@@ -3688,9 +3772,14 @@ var edaEsbuildExportName = (function () {
             copy.x = mv.x; copy.y = mv.y;
             return copy;
           });
-          var plan = planDesignators(live, marksNow, { bbox: state.bbox, clearance: silkGap + 4 });
+          var plan = planDesignators(live, marksNow, {
+            bbox: state.bbox, clearance: silkGap + 4,
+            orientation: cfg.silkOrientation || cfg.desOrientation || "auto"
+          });
           desMoved = await applyDesignatorPlan(plan, groupId);
           desFailed = plan.failed.length;
+          desRotated = plan.rotated;
+          desOrientation = plan.orientation === "vertical" ? "竖排" : "水平";
         } else if (mode.mode === "ignore" && mode.hide) {
           await hideDesignators(marksNow, true, groupId);
         }
@@ -3724,7 +3813,12 @@ var edaEsbuildExportName = (function () {
           for (var b1 = a1 + 1; b1 < afterAll.length; b1++) if (overlaps(afterAll[a1], afterAll[b1], 0)) pairs++;
         }
 
-        out = { gap: gap, moves: moves.length, before: before, after: after, pairs: pairs, route: route, desMoved: desMoved, desFailed: desFailed, unresolved: legal.unresolved.length };
+        out = {
+          gap: gap, moves: moves.length, before: before, after: after, pairs: pairs,
+          route: route, desMoved: desMoved, desFailed: desFailed,
+          desRotated: desRotated, desOrientation: desOrientation,
+          unresolved: legal.unresolved.length
+        };
 
         var incomplete = route && !route.error && route.total > 0 && route.routed < route.total;
         if (incomplete && grow && attempt < attempts - 1) continue;
@@ -3739,7 +3833,9 @@ var edaEsbuildExportName = (function () {
       var routeText = !r1 ? "未布线" : r1.error ? "布线失败" : r1.routed + "/" + r1.total + " 网";
       await toast(
         "布局已更新：" + out.moves + " 个元件，间距 " + out.gap + " mil" +
-        (mode.mode === "place" ? "，位号重排 " + out.desMoved + " 个" + (out.desFailed ? "（" + out.desFailed + " 个实在挤不开）" : "") : "") +
+        (mode.mode === "place" ? "，位号" + (out.desOrientation || "水平") + "重排 " + out.desMoved + " 个" +
+          (out.desRotated ? "（转向 " + out.desRotated + " 个）" : "") +
+          (out.desFailed ? "（" + out.desFailed + " 个实在挤不开）" : "") : "") +
         (mode.mode === "ignore" && mode.hide ? "，已隐藏位号" : "") + "\n" +
         "· 代价 " + out.before.total.toFixed(0) + " → " + out.after.total.toFixed(0) +
         "，重叠 " + out.pairs + " 对\n" +
@@ -3753,6 +3849,57 @@ var edaEsbuildExportName = (function () {
         try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {}
       }
       await toast("布局优化失败，已回滚：" + String((e && e.message) || e));
+    }
+  }
+
+  /**
+   * 菜单/面板入口：只统一位号方向。
+   * 元件不动；位号在原地（必要时 ±30mil 内避让）转成同向，整组可撤销。
+   */
+  async function unifyDesignatorDirection() {
+    var groupId = null;
+    try {
+      var state = await collectState();
+      var marks = state.silkMarks || (await readSilkTexts());
+      var desMarks = [];
+      for (var i = 0; i < marks.length; i++) if (marks[i] && marks[i].isDes) desMarks.push(marks[i]);
+      if (!desMarks.length) {
+        await toast("没读到可见位号，方向统一没有对象。");
+        return;
+      }
+
+      var cfg = await readCfg();
+      var orientation = cfg.silkOrientation || cfg.desOrientation || "auto";
+      var silkGap = cfg.silkGap == null ? SILK_GAP : Math.max(0, Number(cfg.silkGap) || 0);
+      var plan = planDesignators(state.comps, desMarks, {
+        bbox: state.bbox,
+        clearance: silkGap + 4,
+        padGap: 6,
+        orientation: orientation,
+        orientationOnly: true
+      });
+
+      var g = await eda.pcb_Document.beginCommandGroup("AI布局-统一位号方向");
+      groupId = g && g.groupId;
+      var n = await applyDesignatorPlan(plan, groupId);
+      if (groupId) { await eda.pcb_Document.commitCommandGroup(groupId); groupId = null; }
+      await eda.pcb_Document.save();
+
+      var d0 = normalizeOrientation(orientation);
+      var finalDir = plan.orientation === "vertical" ? "竖排" : "水平";
+      await toast(
+        "位号方向：" + finalDir + "统一" + (d0 === "auto" ? "（自动档，水平优先）" : "") + "\n" +
+        "· 调整 " + n + " 个，其中转向 " + plan.rotated + " 个\n" +
+        "· 原位不动 " + plan.unchanged + " 个" +
+        (plan.failed.length ? "，挤不开 " + plan.failed.length + " 个：" + plan.failed.slice(0, 6).join("、") : "") + "\n" +
+        (plan.failed.length ? "挤不开的位号保持原样，避免压焊盘/出板框。\n" : "") +
+        "可 Ctrl+Z 整组撤销。"
+      );
+    } catch (e) {
+      if (groupId) {
+        try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {}
+      }
+      await toast("统一位号方向失败，已回滚：" + String((e && e.message) || e));
     }
   }
 
@@ -3853,6 +4000,7 @@ var edaEsbuildExportName = (function () {
     aiLayout: aiLayout,
     aiSettings: aiSettings,
     localOptimize: localOptimize,
+    unifyDesignatorDirection: unifyDesignatorDirection,
     showStackupPlan: showStackupPlan,
     runHealthCheck: runHealthCheck,
     _internal: {
@@ -3888,6 +4036,11 @@ var edaEsbuildExportName = (function () {
       applySilkFactor: applySilkFactor,
       attachMarks: attachMarks,
       planDesignators: planDesignators,
+      textSize0: textSize0,
+      normRot: normRot,
+      textBoxAt: textBoxAt,
+      normalizeOrientation: normalizeOrientation,
+      hitsAny: hitsAny,
       applyDesignatorPlan: applyDesignatorPlan,
       hideDesignators: hideDesignators,
       resolveSilkMode: resolveSilkMode,

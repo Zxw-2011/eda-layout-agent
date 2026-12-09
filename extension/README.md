@@ -160,7 +160,8 @@ await eda.pcb_PrimitiveAttribute.modify(id, { valueVisible: false }); // 隐藏�
 | 本地求解 | 不调 AI 的纯算法路径，预览 / 应用（同样受 maxShift 与重叠约束） |
 | DRC 体检 | `checkDetailed` 分组统计，只列 count>0 的类 |
 
-菜单：打开面板 / AI 布局 / AI 设置 / 叠层与阻抗（弹窗）/ 本地求解 / 一键体检。
+菜单：打开面板 / AI 布局 / AI 设置 / 叠层与阻抗（弹窗）/ 本地求解 / 统一位号方向 / 一键体检。
+面板里另有「位号方向」下拉（自动/水平/竖直）与「只统一方向」按钮：只改位号，不动元件，整组可撤销。
 
 ---
 

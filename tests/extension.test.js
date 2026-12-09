@@ -11,10 +11,10 @@ const api = new Function(src + '\n;return edaEsbuildExportName;')();
 const I = api._internal;
 
 test('扩展：导出菜单入口 + 内部算法', () => {
-  for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'showStackupPlan', 'runHealthCheck']) {
+  for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'unifyDesignatorDirection', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -366,6 +366,113 @@ test('位号锚点：alignMode 3（左下）要换算成中心', () => {
   const top = I.textCenterFromAnchor({ x: 0, y: 0, hw: 10, hh: 10, align: 1 });
   assert.equal(top.x, 10);
   assert.equal(top.y, -10);
+});
+
+// ---------------------------------------------------------------------------
+// 位号方向统一（全板同向、原地优先、可单独执行）
+// ---------------------------------------------------------------------------
+
+function makeRotMark(id, text, cx, cy, rot, fs) {
+  const f = fs || 45;
+  const sz = I.textSize0({ text, fs: f });
+  const box = I.textBoxAt(sz.w0, sz.h0, rot);
+  return {
+    id, text, isDes: true, fs: f, rot, align: 5,
+    x: cx, y: cy, cx, cy, hw: box.hw, hh: box.hh
+  };
+}
+
+test('方向换算：90° 宽高互换，负角/超 360° 归一', () => {
+  const sz = I.textSize0({ text: 'R1', fs: 45 });
+  const h0 = I.textBoxAt(sz.w0, sz.h0, 0);
+  const h90 = I.textBoxAt(sz.w0, sz.h0, 90);
+  assert.ok(Math.abs(h0.hw - h90.hh) < 0.001);
+  assert.ok(Math.abs(h0.hh - h90.hw) < 0.001);
+  assert.equal(I.normRot(-90), 270);
+  assert.equal(I.normRot(450), 90);
+  assert.equal(I.normalizeOrientation('H'), 'horizontal');
+  assert.equal(I.normalizeOrientation('竖排'), 'vertical');
+  assert.equal(I.normalizeOrientation('bad'), 'auto');
+});
+
+test('方向统一：默认优先水平，能原地转就不挪位', () => {
+  const comps = [{
+    id: 'c1', designator: 'R1', x: 1000, y: 1000,
+    hw: 20, hh: 10, hwL: 20, hwR: 20, hhB: 10, hhT: 10,
+    padL: 20, padR: 20, padB: 10, padT: 10, locked: false
+  }];
+  const marks = [makeRotMark('a1', 'R1', 1000, 1060, 90)];
+  const bbox = { x0: 800, y0: 800, x1: 1200, y1: 1300, margin: 10 };
+  const plan = I.planDesignators(comps, marks, { bbox, clearance: 16 });
+
+  assert.equal(plan.failed.length, 0);
+  assert.equal(plan.moves.length, 1);
+  assert.equal(plan.moves[0].rot, 0);
+  assert.equal(plan.moves[0].x, 1000);
+  assert.equal(plan.moves[0].y, 1060);
+  assert.equal(plan.moves[0].why, '原地转向');
+  assert.equal(plan.rotated, 1);
+  assert.equal(plan.horizontal, 1);
+  assert.equal(plan.vertical, 0);
+});
+
+test('方向统一：强制竖排时全板只有 90°', () => {
+  const comps = [0, 1].map((i) => ({
+    id: 'c' + i, designator: 'R' + (i + 1), x: 900 + i * 200, y: 1000,
+    hw: 20, hh: 10, hwL: 20, hwR: 20, hhB: 10, hhT: 10,
+    padL: 20, padR: 20, padB: 10, padT: 10, locked: false
+  }));
+  const marks = [
+    makeRotMark('a1', 'R1', 900, 1060, 0),
+    makeRotMark('a2', 'R2', 1100, 1060, 90)
+  ];
+  const bbox = { x0: 700, y0: 800, x1: 1300, y1: 1300, margin: 10 };
+  const plan = I.planDesignators(comps, marks, { bbox, clearance: 16, orientation: 'vertical' });
+
+  assert.equal(plan.rotation, 90);
+  assert.equal(plan.vertical, 2);
+  assert.equal(plan.horizontal, 0);
+  for (const m of plan.moves) assert.equal(m.rot, 90);
+});
+
+test('方向统一：auto 档全板同向，不受原始朝向混杂影响', () => {
+  const comps = [0, 1].map((i) => ({
+    id: 'c' + i, designator: 'R' + (i + 1), x: 900 + i * 200, y: 1000,
+    hw: 20, hh: 10, hwL: 20, hwR: 20, hhB: 10, hhT: 10,
+    padL: 20, padR: 20, padB: 10, padT: 10, locked: false
+  }));
+  const marks = [
+    makeRotMark('a1', 'R1', 900, 1060, 0),
+    makeRotMark('a2', 'R2', 1100, 1060, 90)
+  ];
+  const bbox = { x0: 700, y0: 800, x1: 1300, y1: 1300, margin: 10 };
+  const plan = I.planDesignators(comps, marks, { bbox, clearance: 16 });
+
+  assert.equal(plan.orientation, 'horizontal');
+  assert.equal(plan.failed.length, 0);
+  assert.equal(plan.horizontal, 2);
+  assert.equal(plan.vertical, 0);
+  assert.ok(plan.moves.some((m) => m.rot === 0 && m.fromRot === 90));
+});
+
+test('只统一方向：允许原位附近微调，不做整板重排', () => {
+  const comps = [{
+    id: 'c1', designator: 'U9', x: 500, y: 500,
+    hw: 40, hh: 20, hwL: 40, hwR: 40, hhB: 20, hhT: 20,
+    padL: 40, padR: 40, padB: 20, padT: 20, locked: false
+  }];
+  const marks = [makeRotMark('a9', 'U9', 500, 560, 90)];
+  const bbox = { x0: 300, y0: 300, x1: 700, y1: 700, margin: 10 };
+  const plan = I.planDesignators(comps, marks, {
+    bbox, clearance: 16, orientation: 'horizontal', orientationOnly: true
+  });
+
+  assert.equal(plan.failed.length, 0);
+  assert.equal(plan.moves.length, 1);
+  const m = plan.moves[0];
+  const d = Math.sqrt((m.x - 500) ** 2 + (m.y - 560) ** 2);
+  assert.ok(d <= 30, `只统一方向应原地或就近微调，实际位移 ${d.toFixed(1)}mil`);
+  assert.equal(m.rot, 0);
 });
 
 // ---------------------------------------------------------------- v1.1 新增

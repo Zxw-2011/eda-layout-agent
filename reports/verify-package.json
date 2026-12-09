@@ -3,10 +3,10 @@
     "claims": 11,
     "codeOk": 11,
     "localOnly": 1,
-    "testsPass": 150,
+    "testsPass": 155,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-08T15:00:24.668Z"
+    "generatedAt": "2026-12-09T17:11:16.893Z"
   },
   "claims": [
     {
@@ -278,9 +278,9 @@
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 150,
-    "pass": 150,
+    "tests": 155,
+    "pass": 155,
     "fail": 0,
-    "rawTail": "# tests 150\n# pass 150\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 155\n# pass 155\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

@@ -538,6 +538,17 @@
       <label class="field"><input type="checkbox" id="silkHide" /> 隐藏位号</label>
     </div>
     <div class="row">
+      <label class="field">位号方向
+        <select id="silkOrientation">
+          <option value="auto" selected>自动（优先水平）</option>
+          <option value="horizontal">水平</option>
+          <option value="vertical">竖直</option>
+        </select>
+      </label>
+      <button id="btnUnifyDirection" class="small">只统一方向</button>
+      <span class="hint">全板同向，不改元件</span>
+    </div>
+    <div class="row">
       <label class="field"><input type="checkbox" id="growOnFail" checked /> 布通率&lt;100% 加间距重排</label>
       <label class="field">最多 <input type="number" id="growRounds" value="2" min="0" max="4" step="1" style="width:36px" /> 次</label>
       <span class="hint">仅本地</span>
@@ -3573,10 +3584,42 @@
     return n;
   }
 
+  /** 未旋转时的原始文字尺寸 */
+  function textSize0(mark) {
+    var fs = Number(mark && mark.fs) || SILK_FONT;
+    var n = String((mark && mark.text) || "").length;
+    return { w0: n * fs * 0.68 + fs * 0.25, h0: fs * 1.2 };
+  }
+
+  /** 旋转角归一到 0/90/180/270 */
+  function normRot(rot) {
+    var r = Math.round((Number(rot) || 0) / 90) * 90;
+    return ((r % 360) + 360) % 360;
+  }
+
+  /** 90/270 时宽高互换 */
+  function textBoxAt(w0, h0, rot) {
+    var swap = normRot(rot) === 90;
+    return { hw: (swap ? h0 : w0) / 2, hh: (swap ? w0 : h0) / 2 };
+  }
+
+  function hitsAny(rect, list, gap) {
+    for (var i = 0; i < (list || []).length; i++) if (rectHit(rect, list[i], gap)) return true;
+    return false;
+  }
+
+  /** auto（优先水平，放不下才整体竖排）/ horizontal / vertical */
+  function normalizeOrientation(value) {
+    var v = String(value == null ? "auto" : value).toLowerCase();
+    if (v === "horizontal" || v === "h" || v === "水平" || v === "0") return "horizontal";
+    if (v === "vertical" || v === "v" || v === "垂直" || v === "竖排" || v === "90") return "vertical";
+    return "auto";
+  }
+
   /**
-   * 位号排布：把每个位号摆到元件四周"不压焊盘、不压别人位号、不出板"的位置。
-   * 候选顺序：原位 → 下/上/右/左 → 四角 → 更外两圈，取第一个合法位置。
-   * 挤不开就留原位并计入 failed，绝不把位号甩出板外。
+   * 位号排布：按焊盘/已放位号/板框硬约束找位置，并保证全板方向统一。
+   * auto 先整板试水平，只有水平挤不开的位号更多才整板改竖排；
+   * horizontal / vertical 强制单一方向。原位合法时优先"原地转向"，不把位号甩远。
    */
   function planDesignators(comps, marks, opts) {
     var o = opts || {};
@@ -3584,8 +3627,11 @@
     var clearance = o.clearance == null ? SILK_GAP : Math.max(0, Number(o.clearance) || 0);
     var padGap = o.padGap == null ? 6 : Math.max(0, Number(o.padGap) || 0);
     var edge = o.edge == null ? (bbox && bbox.margin != null ? bbox.margin : 15) : o.edge;
-
-    var res = { moves: [], kept: 0, failed: [], boxes: [], pads: 0, pairsAfter: 0 };
+    var orient = normalizeOrientation(o.orientation);
+    var orientationOnly = !!o.orientationOnly;
+    var rotPenalty = o.rotPenalty == null ? 30 : Number(o.rotPenalty) || 0;
+    var keepBonus = o.keepBonus == null ? 160 : Number(o.keepBonus) || 0;
+    var rots = orient === "horizontal" ? [0] : orient === "vertical" ? [90] : [0, 90];
 
     var padRects = [];
     for (var i = 0; i < comps.length; i++) {
@@ -3595,12 +3641,10 @@
       var pR = c.padR == null ? c.hw : c.padR;
       var pB = c.padB == null ? c.hh : c.padB;
       var pT = c.padT == null ? c.hh : c.padT;
-      padRects.push({ x0: c.x - pL, x1: c.x + pR, y0: c.y - pB, y1: c.y + pT });
+      padRects.push({ x0: c.x - pL, x1: c.x + pR, y0: c.y - pB, y1: c.y + pT, id: c.id });
     }
-    res.pads = padRects.length;
 
     attachMarks(comps, marks);
-
     var tasks = [];
     for (i = 0; i < comps.length; i++) {
       var cc = comps[i];
@@ -3610,67 +3654,113 @@
     }
     tasks.sort(function (a, b) { return b.area - a.area; });
 
-    var placed = [];
-    for (i = 0; i < tasks.length; i++) {
-      var t = tasks[i], comp = t.comp, mk = t.mark;
-      var hw = mk.hw, hh = mk.hh;
-      var pL = comp.padL == null ? comp.hw : comp.padL;
-      var pR = comp.padR == null ? comp.hw : comp.padR;
-      var pB = comp.padB == null ? comp.hh : comp.padB;
-      var pT = comp.padT == null ? comp.hh : comp.padT;
-      var px0 = comp.x - pL, px1 = comp.x + pR;
-      var py0 = comp.y - pB, py1 = comp.y + pT;
+    function planForRotation(rot) {
+      var res = {
+        moves: [], kept: 0, failed: [], boxes: [], pads: padRects.length, pairsAfter: 0,
+        orientation: rot === 0 ? "horizontal" : "vertical", rotation: rot,
+        horizontal: 0, vertical: 0, rotated: 0, unchanged: 0
+      };
+      var placed = [];
 
-      var cands = [{ x: mk.cx, y: mk.cy, why: "keep" }];
-      var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
-      for (var r = 0; r < rings.length; r++) {
-        var g = rings[r];
-        cands.push({ x: comp.x, y: py0 - g - hh, why: "下方" });
-        cands.push({ x: comp.x, y: py1 + g + hh, why: "上方" });
-        cands.push({ x: px1 + g + hw, y: comp.y, why: "右侧" });
-        cands.push({ x: px0 - g - hw, y: comp.y, why: "左侧" });
-        cands.push({ x: px1 + g + hw, y: py0 - g - hh, why: "右下" });
-        cands.push({ x: px0 - g - hw, y: py0 - g - hh, why: "左下" });
-        cands.push({ x: px1 + g + hw, y: py1 + g + hh, why: "右上" });
-        cands.push({ x: px0 - g - hw, y: py1 + g + hh, why: "左上" });
+      for (var i = 0; i < tasks.length; i++) {
+        var comp = tasks[i].comp;
+        var mk = tasks[i].mark;
+        var sz = textSize0(mk);
+        var curRot = normRot(mk.rot);
+        var tb = textBoxAt(sz.w0, sz.h0, rot);
+        var hw = tb.hw, hh = tb.hh;
+        var pL = comp.padL == null ? comp.hw : comp.padL;
+        var pR = comp.padR == null ? comp.hw : comp.padR;
+        var pB = comp.padB == null ? comp.hh : comp.padB;
+        var pT = comp.padT == null ? comp.hh : comp.padT;
+        var px0 = comp.x - pL, px1 = comp.x + pR;
+        var py0 = comp.y - pB, py1 = comp.y + pT;
+
+        var cands = [{
+          x: mk.cx, y: mk.cy, rot: rot, pen: -keepBonus,
+          why: rot === curRot ? "原位" : "原地转向"
+        }];
+
+        if (orientationOnly) {
+          var steps = [10, 20, 30];
+          for (var s = 0; s < steps.length; s++) {
+            var d0 = steps[s];
+            cands.push({ x: mk.cx + d0, y: mk.cy, rot: rot, pen: s * 8, why: "右移" });
+            cands.push({ x: mk.cx - d0, y: mk.cy, rot: rot, pen: s * 8, why: "左移" });
+            cands.push({ x: mk.cx, y: mk.cy + d0, rot: rot, pen: s * 8, why: "上移" });
+            cands.push({ x: mk.cx, y: mk.cy - d0, rot: rot, pen: s * 8, why: "下移" });
+          }
+        } else {
+          var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
+          for (var r = 0; r < rings.length; r++) {
+            var g = rings[r];
+            var dirs = [
+              { x: comp.x, y: py0 - g - hh, why: "下方" },
+              { x: comp.x, y: py1 + g + hh, why: "上方" },
+              { x: px1 + g + hw, y: comp.y, why: "右侧" },
+              { x: px0 - g - hw, y: comp.y, why: "左侧" },
+              { x: px1 + g + hw, y: py0 - g - hh, why: "右下" },
+              { x: px0 - g - hw, y: py0 - g - hh, why: "左下" },
+              { x: px1 + g + hw, y: py1 + g + hh, why: "右上" },
+              { x: px0 - g - hw, y: py1 + g + hh, why: "左上" }
+            ];
+            for (var d = 0; d < dirs.length; d++) {
+              cands.push({
+                x: dirs[d].x, y: dirs[d].y, rot: rot,
+                pen: r * 10 + (/角/.test(dirs[d].why) ? 12 : 0),
+                why: dirs[d].why
+              });
+            }
+          }
+        }
+
+        var best = null;
+        for (var k = 0; k < cands.length; k++) {
+          var cd = cands[k];
+          var rect = rectOf(cd.x, cd.y, hw, hh);
+          if (!rectInBoard(rect, bbox, edge)) continue;
+          if (hitsAny(rect, padRects, padGap)) continue;
+          if (hitsAny(rect, placed, clearance)) continue;
+          var dComp = Math.sqrt((cd.x - comp.x) * (cd.x - comp.x) + (cd.y - comp.y) * (cd.y - comp.y));
+          var dOld = Math.sqrt((cd.x - mk.cx) * (cd.x - mk.cx) + (cd.y - mk.cy) * (cd.y - mk.cy));
+          var score = dComp + dOld * 0.15 + cd.pen + (rot !== curRot ? rotPenalty : 0);
+          if (!best || score < best.score) best = { cand: cd, rect: rect, score: score };
+        }
+
+        var pick = best ? best.cand : null;
+        var finalRot = pick ? rot : curRot;
+        if (!pick) {
+          pick = { x: mk.cx, y: mk.cy, rot: curRot, why: "unresolved" };
+          res.failed.push(comp.designator);
+        }
+        placed.push(rectOf(pick.x, pick.y, hw, hh));
+
+        if (finalRot === 0) res.horizontal++; else res.vertical++;
+        if (finalRot !== curRot) res.rotated++;
+        if (pick.why === "原位") { res.kept++; res.unchanged++; }
+        else if (pick.why === "unresolved") { /* 只计入 failed */ }
+        else {
+          res.moves.push({
+            id: mk.id, designator: comp.designator,
+            x: Math.round(pick.x), y: Math.round(pick.y),
+            fromX: Math.round(mk.cx), fromY: Math.round(mk.cy),
+            rot: finalRot, fromRot: curRot, why: pick.why
+          });
+        }
       }
 
-      var pick = null;
-      for (var k = 0; k < cands.length; k++) {
-        var cd = cands[k];
-        var rect = rectOf(cd.x, cd.y, hw, hh);
-        if (!rectInBoard(rect, bbox, edge)) continue;
-        var bad = false;
-        for (var q = 0; q < padRects.length; q++) if (rectHit(rect, padRects[q], padGap)) { bad = true; break; }
-        if (bad) continue;
-        for (q = 0; q < placed.length; q++) if (rectHit(rect, placed[q], clearance)) { bad = true; break; }
-        if (bad) continue;
-        pick = cd;
-        break;
+      res.boxes = placed;
+      for (var a = 0; a < placed.length; a++) {
+        for (var b = a + 1; b < placed.length; b++) if (rectHit(placed[a], placed[b], 0)) res.pairsAfter++;
       }
-
-      if (!pick) {
-        pick = { x: mk.cx, y: mk.cy, why: "unresolved" };
-        res.failed.push(comp.designator);
-      }
-
-      placed.push(rectOf(pick.x, pick.y, hw, hh));
-
-      if (pick.why === "keep") res.kept++;
-      else if (pick.why !== "unresolved") {
-        res.moves.push({
-          id: mk.id, designator: comp.designator,
-          x: Math.round(pick.x), y: Math.round(pick.y),
-          fromX: Math.round(mk.cx), fromY: Math.round(mk.cy), why: pick.why
-        });
-      }
+      return res;
     }
 
-    res.boxes = placed;
-    for (i = 0; i < placed.length; i++) {
-      for (var j = i + 1; j < placed.length; j++) if (rectHit(placed[i], placed[j], 0)) res.pairsAfter++;
-    }
-    return res;
+    var plans = [];
+    for (var p = 0; p < rots.length; p++) plans.push(planForRotation(rots[p]));
+    var chosen = plans[0];
+    if (orient === "auto" && plans.length > 1 && plans[1].failed.length < plans[0].failed.length) chosen = plans[1];
+    return chosen;
   }
 
   /** 位号排布落到画布：改 x/y 并统一居中对齐（居中后坐标即外框中心） */
@@ -3684,7 +3774,10 @@
       for (var i = 0; i < plan.moves.length; i++) {
         var m = plan.moves[i];
         if (!m || !m.id) continue;
-        await eda.pcb_PrimitiveAttribute.modify(m.id, { x: m.x, y: m.y, alignMode: 5 });
+        await eda.pcb_PrimitiveAttribute.modify(m.id, {
+          x: m.x, y: m.y, alignMode: 5,
+          rotation: m.rot == null ? 0 : normRot(m.rot)
+        });
         n++;
       }
       if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
@@ -3734,6 +3827,7 @@
         await eda.pcb_PrimitiveAttribute.modify(list[i].id, {
           x: list[i].x, y: list[i].y,
           alignMode: list[i].align || 5,
+          rotation: list[i].rot == null ? 0 : list[i].rot,
           valueVisible: true
         });
         n++;
@@ -3744,6 +3838,45 @@
     } catch (e) {
       if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
       return 0;
+    }
+  }
+
+  /** 只统一位号方向：元件不动，位号在原地（必要时 ±30mil 内避让）转成同向 */
+  async function unifyDesignatorDirection() {
+    var d = document;
+    var btn = $("btnUnifyDirection");
+    if (btn) btn.disabled = true;
+    busy("统一位号方向…");
+    resetLog();
+    try {
+      var r = await readComponents();
+      var bbox = await readBBox();
+      var marks = (r.silkMarks || []).filter(function (m) { return m && m.isDes; });
+      if (!marks.length) { fail("没读到可见位号"); logLine("方向统一没有对象"); return; }
+
+      var orient = silkOrientation();
+      var gap = Number(($("silkGap") && $("silkGap").value) || SILK_GAP);
+      if (!isFinite(gap) || gap < 0) gap = SILK_GAP;
+      var plan = planDesignators(r.list, marks, {
+        bbox: bbox, clearance: gap + 4, padGap: 6,
+        orientation: orient, orientationOnly: true
+      });
+      var n = await applyDesignatorPlan(plan, "AI布局-统一位号方向");
+      var finalDir = plan.orientation === "vertical" ? "竖排" : "水平";
+      logLine("位号方向统一：" + finalDir + (orient === "auto" ? "（自动档，水平优先）" : ""));
+      logLine("· 调整 " + n + " 个，其中转向 " + plan.rotated + " 个，原位不动 " + plan.unchanged + " 个" +
+        (plan.failed.length ? "，挤不开 " + plan.failed.length + " 个：" + plan.failed.slice(0, 6).join("、") : ""));
+      logLine("· 位号自检 " + plan.pairsAfter + " 对相压" + (plan.failed.length ? "（挤不开的保持原样）" : ""));
+      var msg = "位号已统一为" + finalDir + "：调整 " + n + " 个" +
+        (plan.failed.length ? "，" + plan.failed.length + " 个挤不开留原位" : "");
+      showNote($("aiNote"), msg, plan.failed.length ? "" : "ok");
+      done(msg);
+    } catch (e) {
+      fail("统一方向失败：" + String((e && e.message) || e));
+      logLine("✗ " + String((e && e.message) || e));
+    } finally {
+      if (btn) btn.disabled = false;
+      setStatus("", "");
     }
   }
 
@@ -3768,6 +3901,9 @@
   /** 当前模式 + 生效间距（重排位号时给元件多留 40% 空间放文字） */
   function silkModeNow() {
     return resolveSilkMode($("silkMode") ? $("silkMode").value : "place", $("silkHide") && $("silkHide").checked);
+  }
+  function silkOrientation() {
+    return normalizeOrientation($("silkOrientation") ? $("silkOrientation").value : "auto");
   }
   function layoutGap() {
     return Math.max(4, Math.round(DENSITY.gap * silkModeNow().gapScale));
@@ -3824,8 +3960,9 @@
   function updateDensityText(estimated) {
     var el = $("densityInfo");
     if (!el) return;
+    var dir = $("silkOrientation") && $("silkOrientation").value === "vertical" ? "竖排" : "水平";
     el.textContent = DENSITY.label + " · " + DENSITY.gap + "mil · " + (MODE_TEXT[DENSITY.mode] || DENSITY.mode) +
-      " · 位号距 " + (DENSITY.silkGap || 0) + "mil" + (estimated ? "（按字高估算）" : "");
+      " · 位号距 " + (DENSITY.silkGap || 0) + "mil · 方向 " + dir + (estimated ? "（按字高估算）" : "");
   }
   async function readComponents() {
     var comps = await eda.pcb_PrimitiveComponent.getAll();
@@ -4023,6 +4160,7 @@
     silkMode: "place",
     silkHide: false,
     silkGap: 16,
+    silkOrientation: "auto",
     silkFont: 40,
     growOnFail: true,
     growRounds: 2
@@ -4063,6 +4201,7 @@
     $("silkMode").value = cfg.silkMode || "place";
     $("silkHide").checked = !!cfg.silkHide;
     $("silkGap").value = cfg.silkGap == null ? 16 : cfg.silkGap;
+    if ($("silkOrientation")) $("silkOrientation").value = normalizeOrientation(cfg.silkOrientation || cfg.desOrientation || "auto");
     $("silkFont").value = cfg.silkFont == null ? 40 : cfg.silkFont;
     if (cfg.silkFont) SILK_FONT = Number(cfg.silkFont) || SILK_FONT;
     $("growOnFail").checked = cfg.growOnFail !== false;
@@ -4090,6 +4229,7 @@
     cfg.silkHide = $("silkHide").checked;
     cfg.silkGap = Number($("silkGap").value);
     if (!isFinite(cfg.silkGap) || cfg.silkGap < 0) cfg.silkGap = 16;
+    cfg.silkOrientation = silkOrientation();
     cfg.silkFont = Number($("silkFont").value) || 40;
     cfg.growOnFail = $("growOnFail").checked;
     cfg.growRounds = Number($("growRounds").value);
@@ -4531,7 +4671,9 @@
     var attempts = 1 + growRounds;
 
     // 位号基线：重试前后要能原样复位
-    var desBase = (await readSilkTexts()).map(function (m) { return { id: m.id, x: m.x, y: m.y, align: m.align }; });
+    var desBase = (await readSilkTexts()).map(function (m) {
+      return { id: m.id, x: m.x, y: m.y, align: m.align, rot: m.rot };
+    });
 
     logLine("① 本地约束优化（位移 ≤" + maxShift + " mil，间距 " + gap + " mil，" +
       (MODE_TEXT[mode.mode] || mode.mode) + "：位号距 " + DENSITY.silkGap + " mil，重叠为硬约束）");
@@ -4564,11 +4706,14 @@
         desStat = { moved: 0, failed: 0, hidden: 0 };
 
         if (mode.mode === "place") {
-          var plan = planDesignators(ctx.comps, marksNow, { bbox: ctx.bbox, clearance: DENSITY.silkGap + 4 });
+          var plan = planDesignators(ctx.comps, marksNow, {
+            bbox: ctx.bbox, clearance: DENSITY.silkGap + 4, orientation: silkOrientation()
+          });
           desStat.moved = await applyDesignatorPlan(plan, "AI布局-位号排布");
           desStat.failed = plan.failed.length;
-          logLine("  位号重排 " + desStat.moved + " 个（间距 " + (DENSITY.silkGap + 4) + " mil）" +
-            (desStat.failed ? "，" + desStat.failed + " 个挤不开留原位" : "") +
+          logLine("  位号重排 " + desStat.moved + " 个（间距 " + (DENSITY.silkGap + 4) + " mil，方向 " +
+            (plan.orientation === "vertical" ? "竖排" : "水平") + "，转向 " + plan.rotated + "）" +
+            (desStat.failed ? "，" + desStat.failed + " 个挤不开" : "") +
             "，位号自检 " + plan.pairsAfter + " 对相压");
         } else if (mode.mode === "ignore" && mode.hide) {
           desStat.hidden = await hideDesignators(marksNow, true, "AI布局-隐藏位号");
@@ -4644,7 +4789,9 @@
 
           // AI 只动元件，位号由本地按新坐标重排（AI 不参与、也不会把位号挤在一起）
           if (mode.mode === "place") {
-            var plan2 = planDesignators(ctx.comps, r2.silkMarks || [], { bbox: ctx.bbox, clearance: DENSITY.silkGap + 4 });
+            var plan2 = planDesignators(ctx.comps, r2.silkMarks || [], {
+              bbox: ctx.bbox, clearance: DENSITY.silkGap + 4, orientation: silkOrientation()
+            });
             var n2 = await applyDesignatorPlan(plan2, "AI布局-位号重排" + round);
             if (n2 || plan2.failed.length) {
               logLine("  位号随动重排 " + n2 + " 个" + (plan2.failed.length ? "，" + plan2.failed.length + " 个挤不开" : ""));
@@ -4851,6 +4998,12 @@
     applySilkFactor(ctx.obstacles || [], 1, 0);
     updateDensityText();
   });
+  if ($("silkOrientation")) $("silkOrientation").addEventListener("change", function () {
+    updateDensityText();
+    done("位号方向：" + (this.value === "vertical" ? "竖直" : this.value === "horizontal" ? "水平" : "自动（水平优先）") +
+      "；点「只统一方向」立即应用");
+  });
+  if ($("btnUnifyDirection")) $("btnUnifyDirection").addEventListener("click", unifyDesignatorDirection);
   $("silkFont").addEventListener("change", function () {
     var v = Number(this.value);
     if (v > 0 && v !== SILK_FONT) { SILK_FONT = v; refresh(); }

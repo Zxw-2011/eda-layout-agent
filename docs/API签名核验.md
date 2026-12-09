@@ -107,6 +107,7 @@ const list = await eda.pcb_PrimitiveAttribute.getAll();        // 可传 layer�
 | 层 | 3（顶层丝印） |
 | alignMode | 3（左下）/ 随旋转变化 |
 | `modify(id,{x,y,alignMode:5})` | 生效，回读坐标一致 |
+| `modify(id,{rotation:0/90})` | 生效，`getState_Rotation` 回读一致；方向统一依赖该字段 |
 | `modify(id,{valueVisible:false})` | 生效，`getAll` 里仍有该属性（可恢复） |
 | 命令组回滚 | 坐标与可见性都恢复 |
 
