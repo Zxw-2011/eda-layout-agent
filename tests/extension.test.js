@@ -508,9 +508,9 @@ test('内层阻抗：planStackup 支持 type=stripline/cpwg', () => {
   assert.ok(plan.singles[1].errorPct < 3, 'CPWG 反算误差应 <3%');
 });
 
-test('层压库：已扩充到 28 个结构，含 8 层', () => {
+test('层压库：对照嘉立创官网补全到 44 个结构，含 8 层', () => {
   const lib = I.lib;
-  assert.ok(lib.stackups.length >= 28, `应 >= 28，实际 ${lib.stackups.length}`);
+  assert.ok(lib.stackups.length >= 44, `应 >= 44，实际 ${lib.stackups.length}`);
   const eight = lib.stackups.filter(s => s.copperLayers === 8);
   assert.ok(eight.length >= 2, `8 层结构应 >= 2，实际 ${eight.length}`);
   for (const s of eight) {

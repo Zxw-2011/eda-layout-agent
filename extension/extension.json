@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "位号真正参与布局且全板方向统一：读 pcb_PrimitiveAttribute 的真实位号文字，按两种模式处理（重排位号/不管位号+可隐藏），支持水平/竖直/自动统一、只统一方向、布通率不足自动加间距重排；一句话目标→本地受约束优化→布线→DRC→大模型审核微调（白名单+位移上限）→复验，收敛才汇报、全程可回滚；支持 11 家模型，内置 21 种嘉立创层压结构",
-    "version": "0.9.1",
+    "description": "位号真正参与布局且全板方向统一：读 pcb_PrimitiveAttribute 的真实位号文字，按两种模式处理（重排位号/不管位号+可隐藏），支持水平/竖直/自动统一、只统一方向、布通率不足自动加间距重排；一句话目标→本地受约束优化→布线→DRC→大模型审核微调（白名单+位移上限）→复验，收敛才汇报、全程可回滚；支持 11 家模型，内置 44 种嘉立创层压结构，面板分区可折叠，阻抗仅 4 层以上显示",
+    "version": "0.9.2",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -30,36 +30,6 @@
                         "id": "aiLayoutAgentPanel",
                         "title": "打开面板",
                         "registerFn": "showPanel"
-                    },
-                    {
-                        "id": "aiLayoutAgentAi",
-                        "title": "AI 布局（大模型出方案）",
-                        "registerFn": "aiLayout"
-                    },
-                    {
-                        "id": "aiLayoutAgentAiCfg",
-                        "title": "AI 设置（模型 / Key）",
-                        "registerFn": "aiSettings"
-                    },
-                    {
-                        "id": "aiLayoutAgentStackup",
-                        "title": "叠层与阻抗规划（弹窗）",
-                        "registerFn": "showStackupPlan"
-                    },
-                    {
-                        "id": "aiLayoutAgentLocal",
-                        "title": "本地求解（离线兜底）",
-                        "registerFn": "localOptimize"
-                    },
-                    {
-                        "id": "aiLayoutAgentDirection",
-                        "title": "统一位号方向",
-                        "registerFn": "unifyDesignatorDirection"
-                    },
-                    {
-                        "id": "aiLayoutAgentCheck",
-                        "title": "一键体检（DRC + 重叠）",
-                        "registerFn": "runHealthCheck"
                     }
                 ]
             }
@@ -73,20 +43,15 @@
                         "id": "aiLayoutAgentSchPanel",
                         "title": "打开面板",
                         "registerFn": "showPanel"
-                    },
-                    {
-                        "id": "aiLayoutAgentSchStackup",
-                        "title": "叠层与阻抗规划（弹窗）",
-                        "registerFn": "showStackupPlan"
                     }
                 ]
             }
         ]
     },
     "files": {
-        "/js/index.js": "94c7e91c7a6f99dddd0b0a353b883bcd",
-        "/iframe/index.html": "ca39b816eea13db5030eb858c5d8cb58",
-        "/data/stackups.json": "cb5125357a7e5fd9aebb3479c7754187",
+        "/js/index.js": "e11f6626fa835d3a45a808cad68903c5",
+        "/iframe/index.html": "861a6782a771c2950958dee1e6edb398",
+        "/data/stackups.json": "36feb75753977d7088711892fce92b9d",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"
     }

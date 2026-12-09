@@ -123,6 +123,22 @@
   @keyframes pulse { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
 
   .scroll { max-height: 150px; overflow-y: auto; }
+
+  details.card > summary {
+    cursor: pointer; list-style: none; font-size: 13px; font-weight: 600;
+    color: var(--text); display: flex; align-items: center; gap: 7px;
+    min-height: 20px; user-select: none;
+  }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::before {
+    content: "▸"; font-size: 11px; color: var(--sub); transition: transform .15s ease;
+  }
+  details.card[open] > summary::before { transform: rotate(90deg); }
+  details.card > summary .hint { font-weight: 400; margin-left: auto; }
+  details.card[open] > summary { margin-bottom: 10px; }
+  .fold-actions { display: flex; gap: 5px; }
+  .fold-actions button { padding: 3px 7px; font-size: 11px; }
+  .low-layer-note { color: var(--sub); font-size: 11.5px; padding: 6px 8px; border-radius: 6px; background: rgba(127,127,127,.08); }
 </style>
 </head>
 <body>
@@ -132,13 +148,17 @@
     <h1>AI 布局助手</h1>
     <span id="projectName">正在连接 EDA…</span>
   </div>
-  <button id="btnRefresh" class="small">刷新</button>
+  <div class="fold-actions">
+    <button id="btnFoldAll" class="small" title="收起所有分区">收起</button>
+    <button id="btnUnfoldAll" class="small" title="展开所有分区">展开</button>
+    <button id="btnRefresh" class="small">刷新</button>
+  </div>
 </header>
 
 <main>
   <!-- 板况 -->
-  <section class="card">
-    <h2>当前板况</h2>
+  <details class="card" id="boardCard" open>
+    <summary>当前板况</summary>
     <div class="grid">
       <div class="kv"><span class="k">PCB 文档</span><span class="v" id="pcbName">—</span></div>
       <div class="kv"><span class="k">板框尺寸</span><span class="v" id="boardSize">—</span></div>
@@ -147,11 +167,12 @@
       <div class="kv"><span class="k">摆放密度 / 丝印</span><span class="v" id="densityInfo">—</span></div>
     </div>
     <div class="note hidden" id="stateNote"></div>
-  </section>
+    <div class="low-layer-note hidden" id="lowLayerNote">当前为 1/2 层板，嘉立创不做受控阻抗，阻抗规划已隐藏。</div>
+  </details>
 
   <!-- AI 闭环 -->
-  <section class="card ai">
-    <h2>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></h2>
+  <details class="card ai" id="aiCard" open>
+    <summary>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></summary>
 
     <div class="row">
       <input type="text" id="aiGoal" class="full"
@@ -253,11 +274,11 @@
       </div>
       <textarea id="aiHeaders" rows="2" placeholder='{"X-Api-Version":"2024-01-01"}'></textarea>
     </details>
-  </section>
+  </details>
 
   <!-- 叠层 -->
-  <section class="card">
-    <h2>叠层与阻抗 <span class="hint" id="stackSource"></span></h2>
+  <details class="card" id="stackCard">
+    <summary>叠层与阻抗 <span class="hint" id="stackSource"></span></summary>
     <select id="stackupPick">
       <option value="__board__">当前板实际叠层（从 EDA 读取）</option>
     </select>
@@ -291,11 +312,11 @@
       </table>
       <div class="note hidden" id="calcNote"></div>
     </div>
-  </section>
+  </details>
 
   <!-- 本地求解 -->
-  <section class="card">
-    <h2>本地求解（不调 AI） <span class="hint" id="optCost">—</span></h2>
+  <details class="card" id="localCard">
+    <summary>本地求解（不调 AI） <span class="hint" id="optCost">—</span></summary>
     <div class="row">
       <label class="field">迭代 <input type="number" id="iterations" value="24000" min="1000" max="120000" step="1000" /></label>
       <button id="btnPreview">预览</button>
@@ -305,11 +326,11 @@
       <table><tbody id="optBody"></tbody></table>
       <div class="note hidden" id="optNote"></div>
     </div>
-  </section>
+  </details>
 
   <!-- DRC -->
-  <section class="card">
-    <h2>DRC 体检 <span class="hint" id="drcStamp"></span></h2>
+  <details class="card" id="drcCard">
+    <summary>DRC 体检 <span class="hint" id="drcStamp"></span></summary>
     <div class="row">
       <button id="btnDrc" class="primary small">运行 DRC</button>
       <span class="hint" id="drcState"></span>
@@ -321,7 +342,7 @@
       </table>
       <div class="note hidden" id="drcNote"></div>
     </div>
-  </section>
+  </details>
 </main>
 
 <footer>
@@ -2833,6 +2854,1520 @@
             "mm": 0.035
           }
         ]
+      },
+      {
+        "id": "JLC04161H-1080B",
+        "group": "四层 1.6mm · 1080 系",
+        "note": "表层 1080+1080，表层介质 0.084mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6542,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 1.1mm H/HOZ with copper",
+            "mm": 1.065,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.084,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116D",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "表层 2116+7628，表层介质 0.124mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.4692,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.7mm H/HOZ without copper",
+            "mm": 0.7,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC04161H-2116E",
+        "group": "四层 1.6mm · 2116 系",
+        "note": "表层 2116+2116，表层介质 0.124mm",
+        "copperLayers": 4,
+        "nominalMm": 1.6,
+        "finishedMm": 1.4462,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.9mm H/HOZ with copper",
+            "mm": 0.865,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-2116A",
+        "group": "六层 1.6mm · 2116 系",
+        "note": "表层 2116+2116，表层介质 0.1164mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5564,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.13mm H/HOZ without copper",
+            "mm": 0.13,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.7 H/HOZ without copper",
+            "mm": 0.7,
+            "dk": 4.6
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.13mm H/HOZ without copper",
+            "mm": 0.13,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313C",
+        "group": "六层 1.6mm · 3313 系",
+        "note": "表层 3313+1080，表层介质 0.107mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.4524,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ without copper",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ without copper",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1",
+            "mm": 0.0784,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-1080B",
+        "group": "六层 1.6mm · 1080 系",
+        "note": "表层 1080+7628，表层介质 0.0764mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6044,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.10mm H/HOZ without copper",
+            "mm": 0.1,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.7 H/HOZ without copper",
+            "mm": 0.7,
+            "dk": 4.6
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.10mm H/HOZ without copper",
+            "mm": 0.1,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313B",
+        "group": "六层 1.6mm · 3313 系",
+        "note": "表层 3313+7628，表层介质 0.0994mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5504,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ without copper",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.4mm H/HOZ without copper",
+            "mm": 0.4,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313E",
+        "group": "六层 1.6mm · 3313 系",
+        "note": "表层 3313+7628，表层介质 0.0994mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.6504,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.10mm H/HOZ without copper",
+            "mm": 0.1,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.7 H/HOZ without copper",
+            "mm": 0.7,
+            "dk": 4.6
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.10mm H/HOZ without copper",
+            "mm": 0.1,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-1080C",
+        "group": "六层 1.6mm · 1080 系",
+        "note": "表层 1080+7628，表层介质 0.0764mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5544,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.075mm H/HOZ without copper",
+            "mm": 0.075,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.7 H/HOZ without copper",
+            "mm": 0.7,
+            "dk": 4.6
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.075mm H/HOZ without copper",
+            "mm": 0.075,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313A",
+        "group": "六层 1.6mm · 3313 系",
+        "note": "表层 3313+2116，表层介质 0.0994mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5384,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/Hwithout copper",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC67%",
+            "mm": 0.1088,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.55mm H/Hwithout copper",
+            "mm": 0.55,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.0994,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-2116B",
+        "group": "六层 1.6mm · 2116 系",
+        "note": "表层 2116+1080，表层介质 0.1164mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5164,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.5mm H/HOZ without copper",
+            "mm": 0.5,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.5mm H/HOZ without copper",
+            "mm": 0.5,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-2116",
+        "group": "六层 1.6mm · 2116 系",
+        "note": "表层 2116+2313，表层介质 0.127mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5944,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.127,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2313 ×1 RC67%",
+            "mm": 0.0964,
+            "dk": 4.1
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.30mm H/HOZ without copper",
+            "mm": 0.3,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2084,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2084,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.30mm H/HOZ without copper",
+            "mm": 0.3,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2313 ×1 RC67%",
+            "mm": 0.0964,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.127,
+            "dk": 4.16
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-7628B",
+        "group": "六层 1.6mm · 7628 系",
+        "note": "表层 7628+1080，表层介质 0.218mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5724,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.35mm H/HOZ without copper",
+            "mm": 0.35,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.35mm H/HOZ without copper",
+            "mm": 0.35,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-3313D",
+        "group": "六层 1.6mm · 3313 系",
+        "note": "表层 3313+1080，表层介质 0.107mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5424,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.25mm H/HOZ without copper",
+            "mm": 0.25,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.124,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1 RC67%",
+            "mm": 0.2104,
+            "dk": 4.4
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.25mm H/HOZ without copper",
+            "mm": 0.25,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 3313 ×1",
+            "mm": 0.107,
+            "dk": 4.1
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-2116C",
+        "group": "六层 1.6mm · 2116 系",
+        "note": "表层 2116+2116，表层介质 0.127mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5894,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.127,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC67%",
+            "mm": 0.1194,
+            "dk": 4.16
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.30mm H/HOZ without copper",
+            "mm": 0.3,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC67%",
+            "mm": 0.1194,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.127,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC67%",
+            "mm": 0.1194,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.30mm H/HOZ without copper",
+            "mm": 0.3,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1 RC67%",
+            "mm": 0.1194,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.127,
+            "dk": 4.16
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
+      },
+      {
+        "id": "JLC06161H-7628A",
+        "group": "六层 1.6mm · 7628 系",
+        "note": "表层 7628+7628，表层介质 0.218mm",
+        "copperLayers": 6,
+        "nominalMm": 1.6,
+        "finishedMm": 1.5884,
+        "tolerance": "±10%",
+        "layers": [
+          {
+            "name": "L1",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "L2",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.10mm H/HOZ without copper",
+            "mm": 0.1,
+            "dk": 4.6
+          },
+          {
+            "name": "L3",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 2116 ×1",
+            "mm": 0.1164,
+            "dk": 4.16
+          },
+          {
+            "name": "L4",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "CORE",
+            "kind": "core",
+            "label": "芯板 0.10mm H/HOZ without copper",
+            "mm": 0.1,
+            "dk": 4.6
+          },
+          {
+            "name": "L5",
+            "kind": "copper",
+            "label": "内层铜厚 0.5oz",
+            "mm": 0.0152
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 1080 ×1 RC67%",
+            "mm": 0.0764,
+            "dk": 3.91
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "PP",
+            "kind": "pp",
+            "label": "PP 7628 ×1",
+            "mm": 0.218,
+            "dk": 4.4
+          },
+          {
+            "name": "L6",
+            "kind": "copper",
+            "label": "外层铜厚 1oz",
+            "mm": 0.035
+          }
+        ]
       }
     ]
   };
@@ -2901,8 +4436,28 @@
 
   var activeStack = null;
 
+  /** 嘉立创受控阻抗只覆盖 4 层及以上；1/2 层板直接隐藏阻抗分区 */
+  function syncImpedanceVisibility() {
+    var card = $("stackCard");
+    if (!card) return;
+    var layers = activeStack ? Number(activeStack.copperLayers) || 0 : 0;
+    var low = layers > 0 && layers <= 2;
+    card.hidden = low;
+    if (low) card.open = false;
+    if (low) show($("lowLayerNote")); else hide($("lowLayerNote"));
+  }
+
+  function setAllFolds(open) {
+    var list = document.querySelectorAll("details.card");
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].hidden) continue;
+      list[i].open = !!open;
+    }
+  }
+
   function renderStack() {
     if (!activeStack) return;
+    syncImpedanceVisibility();
     $("stLayers").textContent = activeStack.copperLayers + " 层";
     $("stThick").textContent = num(activeStack.totalMil, 1) + " mil";
     $("stH").textContent = num(activeStack.hMil, 1) + " mil";
@@ -4681,6 +6236,8 @@
     else { usePresetStack(v); done("已切换层压结构：" + v); }
   });
 
+  if ($("btnFoldAll")) $("btnFoldAll").addEventListener("click", function () { setAllFolds(false); });
+  if ($("btnUnfoldAll")) $("btnUnfoldAll").addEventListener("click", function () { setAllFolds(true); });
   $("btnRefresh").addEventListener("click", refresh);
   $("btnCalc").addEventListener("click", function () { calcImp(false); });
   $("btnSaveCfg").addEventListener("click", saveCfg);
