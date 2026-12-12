@@ -2,8 +2,8 @@
     "name": "eda-layout-agent",
     "uuid": "4f3c8a2e5b7d4d1c9e6a0b3d8f2a7c51",
     "displayName": "AI 布局助手",
-    "description": "位号真正参与布局且全板方向统一：读 pcb_PrimitiveAttribute 的真实位号文字，按两种模式处理（重排位号/不管位号+可隐藏），支持水平/竖直/自动统一、只统一方向、布通率不足自动加间距重排；一句话目标→本地受约束优化→布线→DRC→大模型审核微调（白名单+位移上限）→复验，收敛才汇报、全程可回滚；支持 11 家模型，内置 44 种嘉立创层压结构，面板分区可折叠，阻抗仅 4 层以上显示",
-    "version": "0.9.2",
+    "description": "位号真正参与布局且全板方向统一；GND 网络不参与自动走线，改由顶/底（可选内层）铺铜承载，并自动打地孔阵列增强跨层过流，仅对铺铜够不到的地焊盘补线；一句话目标→本地受约束优化→信号布线→GND 铺铜/地孔→DRC→大模型审核微调→复验，全程可回滚；支持 11 家模型，内置 44 种嘉立创层压结构，面板分区可折叠，阻抗仅 4 层以上显示",
+    "version": "0.9.3",
     "publisher": "Zxw-2011",
     "categories": "layout",
     "keywords": [
@@ -49,8 +49,8 @@
         ]
     },
     "files": {
-        "/js/index.js": "e11f6626fa835d3a45a808cad68903c5",
-        "/iframe/index.html": "861a6782a771c2950958dee1e6edb398",
+        "/js/index.js": "dcd3d923b648ecdfc43f878a6086acb1",
+        "/iframe/index.html": "87db1d2965a2406fe951bbd698c0b94e",
         "/data/stackups.json": "36feb75753977d7088711892fce92b9d",
         "/locales/zh-Hans.json": "b5b4a2fb6fc60572974d76bec3fc6f0d",
         "/locales/en.json": "42049dd5fc01ec1e8a79ccb24bde288d"

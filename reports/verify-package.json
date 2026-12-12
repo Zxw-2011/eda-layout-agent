@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 11,
-    "codeOk": 11,
-    "localOnly": 1,
-    "testsPass": 155,
+    "claims": 12,
+    "codeOk": 12,
+    "localOnly": 2,
+    "testsPass": 160,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-09T17:59:20.958Z"
+    "generatedAt": "2026-12-12T04:56:17.885Z"
   },
   "claims": [
     {
@@ -274,13 +274,47 @@
       ],
       "codeOk": true,
       "verdict": "代码证据齐全"
+    },
+    {
+      "id": "V5",
+      "goal": "v0.9.3 增量：GND 交铺铜 + 地孔阵列 + 必要补线",
+      "how": "npm test -- --test-name-pattern=\"地网|布线参数|铺铜轮廓|地平面层|地孔阵列\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/extension.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "docs/API签名核验.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 155,
-    "pass": 155,
+    "tests": 160,
+    "pass": 160,
     "fail": 0,
-    "rawTail": "# tests 155\n# pass 155\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 160\n# pass 160\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

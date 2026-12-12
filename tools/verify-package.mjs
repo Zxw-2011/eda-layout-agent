@@ -149,6 +149,17 @@ const CLAIMS = [
       { file: 'src/drc-repair.js', contains: ['pushInsideBoard', 'EDGE_TYPES'] }
     ],
     how: 'npm test -- --test-name-pattern="precision|equal-length|congestion|extended"'
+  },
+  {
+    id: 'V5', goal: 'v0.9.3 增量：GND 交铺铜 + 地孔阵列 + 必要补线',
+    evidence: [
+      { file: 'extension/js/index.js', contains: ['isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure'] },
+      { file: 'extension/iframe/index.html', contains: ['gndSkip', 'gndViaPitch', 'btnGroundOnly', 'pcb_PrimitiveVia.create'] },
+      { file: 'tests/extension.test.js', contains: ['地网识别', '地孔阵列'] },
+      { file: 'docs/API签名核验.md', contains: ['pcb_PrimitiveVia.create', 'ignoreNets'] }
+    ],
+    how: 'npm test -- --test-name-pattern="地网|布线参数|铺铜轮廓|地平面层|地孔阵列"',
+    localOnly: true
   }
 ];
 

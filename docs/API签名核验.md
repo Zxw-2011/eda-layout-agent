@@ -19,6 +19,37 @@
 | `PCB_Drc.check` / `checkDetailed` | `pcb_Drc` | 存在 |
 | `EPCB_LayerId` | 文档层枚举 | 存在（注意下节） |
 
+### 官方文档签名（v0.9.3 GND 铺铜/地孔用，非本机实测）
+
+以下签名取自嘉立创 EDA 专业版官方 API 文档，代码按此调用；真实工程导入后的 GUI 复验仍需在本地完成。
+
+```js
+// pro-api.pcb_document.autorouting.html / pro-api.ipcb_autoroutingprops.html
+autoRouting(props?: {
+  RoutingNets?: 'selected' | 'selectedComponents' | string[];
+  ignoreNets?: string[];
+  existingPrimitiveMode?: 'keep' | 'remove';
+  optimization?: number;
+  cornerStyle?: EPCB_AutoRoutingCornerStyle;
+  layers?: TPCB_LayersOfCopper[];
+}) -> Promise<{ success, successNetsCount, totalNetsCount, failedNets[], duration }>
+
+// pro-api.pcb_primitivevia.create.html / .getall.html
+pcb_PrimitiveVia.create(net, x, y, holeDiameter, diameter, viaType?, blindRuleName?, solderMaskExpansion?, primitiveLock?)
+pcb_PrimitiveVia.getAll(net?, primitiveLock?) -> Promise<IPCB_PrimitiveVia[]>
+// 读回：getState_X/Y/HoleDiameter/Diameter/Net
+
+// pro-api.pcb_primitivepour.create.html / .getall.html / .rebuildallcopperregions.html
+pcb_PrimitivePour.create(net, layer, complexPolygon, pourFillMethod, preserveSilos,
+                         pourName, pourPriority, lineWidth, primitiveLock)
+pcb_PrimitivePour.getAll(net?, layer?, primitiveLock?) -> Promise<IPCB_PrimitivePour[]>
+pcb_PrimitivePour.rebuildAllCopperRegions() -> Promise<Array>
+
+// pro-api.epcb_layerid.html：TOP=1, BOTTOM=2, INNER_1=15, INNER_2=16, BOARD_OUTLINE=11
+```
+
+要点：`RoutingNets` / `ignoreNets` 同时给（`RoutingNets` 为主约束，`ignoreNets` 兜底）；地孔外径必须大于孔径；铺铜轮廓用显式顶点，`rebuildAllCopperRegions()` 返回空数组视为失败。
+
 ---
 
 ## 事务 API（实测签名）

@@ -14,7 +14,7 @@ test('扩展：导出菜单入口 + 内部算法', () => {
   for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'unifyDesignatorDirection', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -517,4 +517,79 @@ test('层压库：对照嘉立创官网补全到 44 个结构，含 8 层', () =
     assert.ok(Math.abs(s.finishedMm - 1.6) < 0.01 || Math.abs(s.finishedMm - 2.0) < 0.01,
       `${s.id} 成品厚 ${s.finishedMm} 应为 1.6 或 2.0mm`);
   }
+});
+
+// ---- v0.9.3：GND 交给铺铜 + 地孔阵列 ----
+test('地网识别：GND/VSS/AGND/PE/地 都要认出，电源和信号不能误判', () => {
+  for (const n of ['GND', 'gnd', 'AGND', 'DGND', 'PGND', 'VSS', 'VSSA', 'ANALOG_GND', 'GND_1', 'PE', 'EARTH', '地']) {
+    assert.equal(I.isGroundNet(n), true, `${n} 应识别为地网`);
+  }
+  for (const n of ['', 'VCC', 'BAT+', 'SIG', 'NC', '3V3', 'SCL']) {
+    assert.equal(I.isGroundNet(n), false, `${n} 不应识别为地网`);
+  }
+});
+
+test('网络拆分与布线参数：GND 排除，补线只跑地网', () => {
+  const split = I.splitNetsByGround([
+    { net: 'GND', pins: ['U1'] }, { net: 'VCC', pins: ['U1'] },
+    { net: 'AGND', pins: ['U2'] }, { net: 'SDA', pins: ['U2'] }
+  ]);
+  assert.deepEqual(split.ground, ['GND', 'AGND']);
+  assert.deepEqual(split.signal, ['VCC', 'SDA']);
+
+  const main = I.routingPropCandidates({ mode: 'remove', signal: split.signal, ground: split.ground });
+  assert.equal(main[0].existingPrimitiveMode, 'remove');
+  assert.deepEqual(main[0].ignoreNets, ['GND', 'AGND']);
+  assert.deepEqual(main[0].RoutingNets, ['VCC', 'SDA']);
+  assert.equal(main[1].ignoreNets, undefined, '老版本 EDA 应有兜底参数');
+  assert.deepEqual(main[1].RoutingNets, ['VCC', 'SDA'], '兜底也必须只布信号网');
+
+  const repair = I.routingPropCandidates({ mode: 'keep', ground: split.ground, repair: true });
+  assert.equal(repair.length, 1);
+  assert.equal(repair[0].existingPrimitiveMode, 'keep', '补线不能 remove 掉已建铜皮和地孔');
+  assert.deepEqual(repair[0].RoutingNets, ['GND', 'AGND']);
+});
+
+test('铺铜轮廓：显式顶点且按板框内缩', () => {
+  const poly = I.pourOutline({ x0: 100, y0: 200, x1: 900, y1: 1000, margin: 15 }, 22);
+  assert.deepEqual(poly, [122, 222, 'L', 878, 222, 878, 978, 122, 978, 122, 222]);
+  assert.equal(poly.filter(x => x === 'L').length, 1, '不能用 R 矩形模式');
+  assert.equal(I.pourOutline({ x0: 0, y0: 0, x1: 10, y1: 10 }, 22), null);
+});
+
+test('地平面层：2 层只铺顶底，4/6 层加内层', () => {
+  assert.deepEqual(I.planGroundLayers(2, 1), [1, 2]);
+  assert.deepEqual(I.planGroundLayers(1, 1), [1]);
+  assert.deepEqual(I.planGroundLayers(4, 1), [1, 2, 15]);
+  assert.deepEqual(I.planGroundLayers(6, 2), [1, 2, 15, 16]);
+  assert.deepEqual(I.planGroundLayers(6, 0), [1, 2]);
+});
+
+test('地孔阵列：避开元件、已有地孔与走线，且不出板', () => {
+  const bbox = { x0: 0, y0: 0, x1: 1000, y1: 1000, margin: 15 };
+  const base = { bbox, pitch: 500, hole: 12, diameter: 24 };
+  const all = I.planGroundVias(base);
+  assert.equal(all.vias.length, 4, '500mil 网格应落 4 个点');
+  assert.ok(all.vias.every(v => v.x >= 47 && v.x <= 953 && v.y >= 47 && v.y <= 953));
+
+  const withComp = I.planGroundVias(Object.assign({}, base, {
+    comps: [{ x: 550, y: 550, hw: 80, hh: 80 }]
+  }));
+  assert.equal(withComp.vias.length, 3, '压在元件焊盘上的点要跳过');
+
+  const withVia = I.planGroundVias(Object.assign({}, base, {
+    comps: [{ x: 550, y: 550, hw: 80, hh: 80 }],
+    existingVias: [{ x: 50, y: 50 }]
+  }));
+  assert.equal(withVia.vias.length, 2, '已有地孔位置不能重复打');
+
+  const withTrack = I.planGroundVias(Object.assign({}, base, {
+    comps: [{ x: 550, y: 550, hw: 80, hh: 80 }],
+    existingVias: [{ x: 50, y: 50 }],
+    tracks: [{ x1: 550, y1: 50, x2: 550, y2: 550, width: 10 }]
+  }));
+  assert.equal(withTrack.vias.length, 1, '走线上的点要跳过');
+  assert.deepEqual([withTrack.vias[0].x, withTrack.vias[0].y], [50, 550]);
+  assert.equal(withTrack.vias[0].hole, 12);
+  assert.equal(withTrack.vias[0].diameter, 24);
 });

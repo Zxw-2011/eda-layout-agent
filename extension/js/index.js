@@ -4997,6 +4997,278 @@ var edaEsbuildExportName = (function () {
   }
 
 
+  /* ---------------------------------------------------------------------- *
+   * GND 交给铺铜：网络识别 / 布线参数 / 铺铜轮廓 / 地孔阵列
+   * 这些是纯函数，Node 单测可直接调用；eda.* 只在 async 函数内部访问。
+   * ---------------------------------------------------------------------- */
+
+  /** 识别地网络：GND / AGND / DGND / VSS / PE / EARTH / 地 及带下标的变体 */
+  function isGroundNet(net) {
+    var s = String(net == null ? "" : net).trim().toLowerCase();
+    if (!s) return false;
+    if (/^(gnd|agnd|dgnd|pgnd|sgnd|fgnd|gnda|gndd|earth|pe|chassis|vss|vssa|vssd|vssio|地)$/.test(s)) return true;
+    // ANALOG_GND / GND_1 / GND-PWR / VSS_1 这类带前后缀的也算地
+    return /(^|[^a-z0-9])(gnd|vss|earth|地)([^a-z0-9]|$)/.test(s) ||
+      /^(agnd|dgnd|pgnd|sgnd|fgnd)[0-9_-]/.test(s);
+  }
+
+  /** 把网络表拆成「要布线的信号网」与「交给铺铜的地网」 */
+  function splitNetsByGround(nets) {
+    var signal = [], ground = [];
+    var list = Array.isArray(nets) ? nets : [];
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i] && (list[i].net || list[i].name);
+      if (!n) continue;
+      (isGroundNet(n) ? ground : signal).push(String(n));
+    }
+    return { signal: signal, ground: ground };
+  }
+
+  /** 构造 autoRouting 入参：GND 用 ignoreNets 排除，必要时用 RoutingNets 限定 */
+  function routingPropCandidates(o) {
+    var opt = o || {};
+    var base = { existingPrimitiveMode: opt.mode === "keep" ? "keep" : "remove", optimization: 1 };
+    var signal = (opt.signal || []).slice(0);
+    var ground = (opt.ground || []).slice(0);
+    var list = [];
+    if (opt.repair) {
+      if (ground.length) {
+        var rp = Object.assign({}, base);
+        rp.RoutingNets = ground;
+        list.push(rp);
+      }
+      return list;
+    }
+    if (opt.skipGround !== false && ground.length) {
+      var p = Object.assign({}, base);
+      if (signal.length) p.RoutingNets = signal;
+      p.ignoreNets = ground;
+      list.push(p);
+      // 老版本不认 ignoreNets 时，退回「只布信号网」，绝不退化成"连 GND 一起布"
+      if (signal.length) {
+        var q = Object.assign({}, base);
+        q.RoutingNets = signal;
+        list.push(q);
+      }
+      return list;
+    }
+    list.push(Object.assign({}, base));
+    return list;
+  }
+
+  /** 铺铜轮廓：必须显式顶点，['R',...] 模式在 pour 上生成不了铜皮 */
+  function pourOutline(bbox, inset) {
+    if (!bbox) return null;
+    var m = Number(inset);
+    if (!isFinite(m) || m < 0) m = 22;
+    var x0 = Number(bbox.x0) + m, y0 = Number(bbox.y0) + m;
+    var x1 = Number(bbox.x1) - m, y1 = Number(bbox.y1) - m;
+    if (!isFinite(x0) || !isFinite(y0) || !isFinite(x1) || !isFinite(y1) || x1 <= x0 || y1 <= y0) return null;
+    return [x0, y0, "L", x1, y0, x1, y1, x0, y1, x0, y0];
+  }
+
+  /** 需要铺 GND 的铜层：顶/底 + 可选内层（INNER_1=15, INNER_2=16） */
+  function planGroundLayers(layers, innerPlanes) {
+    var total = Math.max(0, Math.round(Number(layers) || 0));
+    var out = [];
+    if (total >= 1) out.push(1);
+    if (total >= 2) out.push(2);
+    var want = Math.max(0, Math.min(2, Math.round(Number(innerPlanes) || 0)));
+    for (var i = 0; i < want && total >= 4 + 2 * i; i++) out.push(15 + i);
+    return out;
+  }
+
+  function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var len2 = dx * dx + dy * dy;
+    var t = len2 > 0 ? ((px - x1) * dx + (py - y1) * dy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var qx = x1 + t * dx, qy = y1 + t * dy;
+    return Math.sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
+  }
+
+  /**
+   * 地孔网格：落点避开元件/焊盘包围盒、已有走线与已有地孔，离板边留余量。
+   * 只输出坐标与孔径，实际创建在 async 函数里做，保证纯函数可测。
+   */
+  function planGroundVias(o) {
+    var opt = o || {};
+    var bbox = opt.bbox || null;
+    if (!bbox) return { vias: [], candidates: 0, blocked: 0 };
+
+    var pitch = Number(opt.pitch);
+    if (!isFinite(pitch) || pitch <= 0) pitch = 250;
+    pitch = Math.max(80, Math.min(1200, pitch));
+    var hole = Number(opt.hole);
+    if (!isFinite(hole) || hole <= 0) hole = 12;
+    hole = Math.max(4, Math.min(60, hole));
+    var dia = Number(opt.diameter);
+    if (!isFinite(dia) || dia <= hole) dia = hole + 12;
+    dia = Math.max(hole + 4, Math.min(160, dia));
+    var gap = Number(opt.clearance);
+    if (!isFinite(gap) || gap < 0) gap = 8;
+    var edge = Number(opt.edge);
+    if (!isFinite(edge) || edge < 0) edge = 12;
+    var grid = Number(opt.grid) || 10;
+    var limit = Math.max(0, Math.min(2000, Number(opt.limit) || 400));
+    var radius = dia / 2 + gap;
+    var margin = (bbox.margin == null ? 15 : (Number(bbox.margin) || 0)) + edge + radius;
+    var x0 = Number(bbox.x0) + margin, x1 = Number(bbox.x1) - margin;
+    var y0 = Number(bbox.y0) + margin, y1 = Number(bbox.y1) - margin;
+
+    var vias = [], blocked = 0, candidates = 0;
+    var comps = opt.comps || [], tracks = opt.tracks || [], existing = opt.existingVias || [];
+    for (var gx = Math.ceil(x0 / grid) * grid; gx <= x1; gx += pitch) {
+      for (var gy = Math.ceil(y0 / grid) * grid; gy <= y1; gy += pitch) {
+        candidates++;
+        var bad = false, i, c, rect;
+        for (i = 0; i < comps.length; i++) {
+          c = comps[i];
+          if (!c) continue;
+          rect = {
+            x0: c.x - (c.padL == null ? c.hw || 0 : c.padL),
+            x1: c.x + (c.padR == null ? c.hw || 0 : c.padR),
+            y0: c.y - (c.padB == null ? c.hh || 0 : c.padB),
+            y1: c.y + (c.padT == null ? c.hh || 0 : c.padT)
+          };
+          if (gx >= rect.x0 - radius && gx <= rect.x1 + radius &&
+              gy >= rect.y0 - radius && gy <= rect.y1 + radius) { bad = true; break; }
+        }
+        if (!bad) {
+          for (i = 0; i < tracks.length; i++) {
+            var t = tracks[i];
+            if (!t) continue;
+            if (pointToSegmentDistance(gx, gy, t.x1, t.y1, t.x2, t.y2) <= radius + (t.width || 0) / 2) { bad = true; break; }
+          }
+        }
+        if (!bad) {
+          for (i = 0; i < existing.length; i++) {
+            var v = existing[i];
+            if (!v || !isFinite(v.x) || !isFinite(v.y)) continue;
+            if (Math.sqrt((gx - v.x) * (gx - v.x) + (gy - v.y) * (gy - v.y)) < dia + 2) { bad = true; break; }
+          }
+        }
+        if (bad) { blocked++; continue; }
+        vias.push({
+          x: Math.round(gx), y: Math.round(gy),
+          hole: hole, diameter: dia, net: opt.net || "GND"
+        });
+        if (vias.length >= limit) break;
+      }
+      if (vias.length >= limit) break;
+    }
+    return { vias: vias, candidates: candidates, blocked: blocked, pitch: pitch, hole: hole, diameter: dia };
+  }
+
+  /** 按候选参数逐档试布线：老版本 EDA 不认 ignoreNets 时退回基础参数 */
+  async function autoRoutingWithFallback(candidates) {
+    var last = null;
+    for (var i = 0; i < candidates.length; i++) {
+      try {
+        var r = await eda.pcb_Document.autoRouting(candidates[i]);
+        return {
+          props: candidates[i],
+          routed: r ? Number(r.successNetsCount) || 0 : 0,
+          total: r ? Number(r.totalNetsCount) || 0 : 0,
+          failed: (r && r.failedNets) || [],
+          error: null
+        };
+      } catch (e) { last = e; }
+    }
+    return { props: null, routed: 0, total: 0, failed: [], error: String((last && last.message) || last || "autoRouting 失败") };
+  }
+
+  /**
+   * 建 GND 铺铜 + 地孔阵列。
+   * 必须在「remove 模式」信号布线之后执行，否则新建的地孔会被下一次布线清掉。
+   */
+  async function ensureGroundInfrastructure(o) {
+    var opt = o || {};
+    var res = {
+      net: opt.net || "GND", layers: [], pours: 0, reused: 0, rebuilt: 0,
+      vias: 0, viaPlan: null, errors: []
+    };
+    var cfg = opt.cfg || {};
+    if (!res.net) return res;
+
+    if (eda.pcb_PrimitivePour && eda.pcb_MathPolygon) {
+      var outline = pourOutline(opt.bbox, cfg.gndPourInset);
+      if (!outline) {
+        res.errors.push("板框无效，跳过 GND 铺铜");
+      } else {
+        var layers = planGroundLayers(opt.copperLayers, cfg.gndInnerPlanes);
+        for (var i = 0; i < layers.length; i++) {
+          var ly = layers[i], old = [];
+          try { old = (await eda.pcb_PrimitivePour.getAll(res.net, ly)) || []; } catch (e) { res.errors.push("读取第 " + ly + " 层铺铜失败"); }
+          if (old.length) { res.reused++; continue; }
+          try {
+            var poly = eda.pcb_MathPolygon.createPolygon(outline);
+            var made = await eda.pcb_PrimitivePour.create(
+              res.net, ly, poly, "solid", false,
+              "AI_GND_L" + ly, 0, 8, false
+            );
+            if (made) { res.layers.push(ly); res.pours++; }
+          } catch (e2) {
+            res.errors.push("第 " + ly + " 层铺铜失败：" + String((e2 && e2.message) || e2));
+          }
+        }
+        try {
+          var built = await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+          res.rebuilt = built ? built.length : 0;
+          if (!res.rebuilt) res.errors.push("铺铜重建返回 0，请检查轮廓是否内缩板框");
+        } catch (e3) {
+          res.errors.push("铺铜重建失败：" + String((e3 && e3.message) || e3));
+        }
+      }
+    } else {
+      res.errors.push("当前 EDA 版本不支持铺铜 API");
+    }
+
+    if (cfg.gndVias !== false && eda.pcb_PrimitiveVia) {
+      var oldVias = [], trackObstacles = [];
+      try {
+        var vv = (await eda.pcb_PrimitiveVia.getAll(res.net)) || [];
+        for (var k = 0; k < vv.length; k++) {
+          try { oldVias.push({ x: vv[k].getState_X(), y: vv[k].getState_Y() }); } catch (e4) {}
+        }
+      } catch (e5) {}
+      try {
+        if (eda.pcb_PrimitiveLine && eda.pcb_PrimitiveLine.getAll) {
+          var ll = (await eda.pcb_PrimitiveLine.getAll()) || [];
+          for (var j = 0; j < ll.length; j++) {
+            try {
+              trackObstacles.push({
+                x1: ll[j].getState_StartX(), y1: ll[j].getState_StartY(),
+                x2: ll[j].getState_EndX(), y2: ll[j].getState_EndY(),
+                width: Number(ll[j].getState_LineWidth()) || 0
+              });
+            } catch (e6) {}
+          }
+        }
+      } catch (e7) {}
+
+      var plan = planGroundVias({
+        bbox: opt.bbox, comps: opt.comps, tracks: trackObstacles, existingVias: oldVias,
+        pitch: cfg.gndViaPitch, hole: cfg.gndViaHole, diameter: cfg.gndViaDia,
+        clearance: 8, edge: 12, net: res.net
+      });
+      res.viaPlan = { candidates: plan.candidates, blocked: plan.blocked, pitch: plan.pitch };
+      for (var m = 0; m < plan.vias.length; m++) {
+        var v = plan.vias[m];
+        try {
+          await eda.pcb_PrimitiveVia.create(v.net, v.x, v.y, v.hole, v.diameter);
+          res.vias++;
+        } catch (e8) {
+          if (res.errors.length < 4) res.errors.push("地孔 " + v.x + "," + v.y + " 创建失败");
+        }
+      }
+      if (res.vias && eda.pcb_PrimitivePour && eda.pcb_PrimitivePour.rebuildAllCopperRegions) {
+        try { await eda.pcb_PrimitivePour.rebuildAllCopperRegions(); } catch (e9) {}
+      }
+    }
+    return res;
+  }
+
   async function collectState() {
     var ctx = await getCurrentBoard();
     await eda.dmt_EditorControl.openDocument(ctx.pcbUuid);
@@ -5298,17 +5570,26 @@ var edaEsbuildExportName = (function () {
           await hideDesignators(marksNow, true, groupId);
         }
 
-        // 布通率检查：不足就加间距重来
-        var route = null;
+        // 布线：信号网单独布；GND 交给铺铜，只补铺铜够不到的地焊盘
+        var route = null, gndRoute = null, gndInfo = null;
+        var split = splitNetsByGround(state.nets);
         if (eda.pcb_Document.autoRouting) {
-          try {
-            var rr = await eda.pcb_Document.autoRouting({ existingPrimitiveMode: "remove", optimization: 1 });
-            route = {
-              routed: rr ? Number(rr.successNetsCount) || 0 : 0,
-              total: rr ? Number(rr.totalNetsCount) || 0 : 0
-            };
-          } catch (e) {
-            route = { error: String((e && e.message) || e) };
+          route = await autoRoutingWithFallback(routingPropCandidates({
+            mode: "remove", signal: split.signal, ground: split.ground,
+            skipGround: cfg.gndSkip !== false
+          }));
+          if (cfg.gndPour !== false && split.ground.length) {
+            // 必须放在 remove 布线之后：否则下一轮 remove 会把新建地孔清掉
+            var boardStack = await readBoardStack();
+            gndInfo = await ensureGroundInfrastructure({
+              net: split.ground[0], cfg: cfg, bbox: state.bbox,
+              comps: state.comps, copperLayers: boardStack.copperLayers
+            });
+            if (cfg.gndRepair !== false && !route.error) {
+              gndRoute = await autoRoutingWithFallback(routingPropCandidates({
+                mode: "keep", ground: split.ground, repair: true
+              }));
+            }
           }
         }
 
@@ -5329,7 +5610,8 @@ var edaEsbuildExportName = (function () {
 
         out = {
           gap: gap, moves: moves.length, before: before, after: after, pairs: pairs,
-          route: route, desMoved: desMoved, desFailed: desFailed,
+          route: route, gndRoute: gndRoute, gnd: gndInfo,
+          desMoved: desMoved, desFailed: desFailed,
           desRotated: desRotated, desOrientation: desOrientation,
           unresolved: legal.unresolved.length
         };
@@ -5345,6 +5627,12 @@ var edaEsbuildExportName = (function () {
 
       var r1 = out && out.route;
       var routeText = !r1 ? "未布线" : r1.error ? "布线失败" : r1.routed + "/" + r1.total + " 网";
+      var g1 = out && out.gnd;
+      var gndText = !g1 ? "" :
+        "· GND 铺铜 " + (g1.pours + g1.reused) + " 层 / 地孔 " + g1.vias + " 个" +
+        (out.gndRoute ? "，补线 " + out.gndRoute.routed + "/" + out.gndRoute.total + " 网" : "") +
+        (g1.rebuilt ? "，铜区 " + g1.rebuilt + " 块" : "") + "\n" +
+        (g1.errors && g1.errors.length ? "· 注意：" + g1.errors.join("；") + "\n" : "");
       await toast(
         "布局已更新：" + out.moves + " 个元件，间距 " + out.gap + " mil" +
         (mode.mode === "place" ? "，位号" + (out.desOrientation || "水平") + "重排 " + out.desMoved + " 个" +
@@ -5353,7 +5641,7 @@ var edaEsbuildExportName = (function () {
         (mode.mode === "ignore" && mode.hide ? "，已隐藏位号" : "") + "\n" +
         "· 代价 " + out.before.total.toFixed(0) + " → " + out.after.total.toFixed(0) +
         "，重叠 " + out.pairs + " 对\n" +
-        "· " + routeText + "\n" +
+        "· " + routeText + "\n" + gndText +
         (r1 && !r1.error && r1.total > 0 && r1.routed < r1.total ? "· 仍有未布通的网，可开「布通率不足自动加间距」再跑一次\n" : "") +
         (out.unresolved ? "· " + out.unresolved + " 个元件解不开，保持原位\n" : "") +
         "可 Ctrl+Z 整组撤销。"
@@ -5575,6 +5863,13 @@ var edaEsbuildExportName = (function () {
       readBoardStack: readBoardStack,
       drcResult: drcResult,
       summarizeViolations: summarizeViolations,
+      isGroundNet: isGroundNet,
+      splitNetsByGround: splitNetsByGround,
+      routingPropCandidates: routingPropCandidates,
+      pourOutline: pourOutline,
+      planGroundLayers: planGroundLayers,
+      planGroundVias: planGroundVias,
+      ensureGroundInfrastructure: ensureGroundInfrastructure,
       MIN_GAP: MIN_GAP,
       GRID: GRID,
       lib: JLC_LIB

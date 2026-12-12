@@ -193,6 +193,8 @@
   }
 
   var store = {};
+  var pours = [], vias = [], lines = [];
+  var mockSeq = 0;
 
   window.eda = {
     dmt_Project: {
@@ -243,6 +245,58 @@
         }];
       }
     },
+    // GND 铺铜 / 地孔预览用：按真实 API 的 getter 形状返回
+    pcb_MathPolygon: {
+      createPolygon: function (src) {
+        return { _src: src, getSource: function () { return src; } };
+      }
+    },
+    pcb_PrimitivePour: {
+      create: async function (net, layer, poly, fill, keepIsland, name, priority, width, lock) {
+        var rec = {
+          id: "pour_" + (++mockSeq), net: net, layer: layer,
+          poly: poly, fill: fill, name: name, priority: priority, width: width, lock: lock
+        };
+        rec.obj = {
+          getState_PrimitiveId: function () { return rec.id; },
+          getState_Net: function () { return rec.net; },
+          getState_Layer: function () { return rec.layer; },
+          getState_PrimitiveLock: function () { return rec.lock; }
+        };
+        pours.push(rec);
+        return rec.obj;
+      },
+      getAll: async function (net, layer) {
+        return pours.filter(function (p) {
+          return (net == null || p.net === net) && (layer == null || p.layer === Number(layer));
+        }).map(function (p) { return p.obj; });
+      },
+      rebuildAllCopperRegions: async function () {
+        return pours.map(function (p) { return { id: p.id, layer: p.layer }; });
+      }
+    },
+    pcb_PrimitiveVia: {
+      create: async function (net, x, y, hole, diameter) {
+        var rec = { id: "via_" + (++mockSeq), net: net, x: x, y: y, hole: hole, diameter: diameter };
+        rec.obj = {
+          getState_PrimitiveId: function () { return rec.id; },
+          getState_Net: function () { return rec.net; },
+          getState_X: function () { return rec.x; },
+          getState_Y: function () { return rec.y; },
+          getState_HoleDiameter: function () { return rec.hole; },
+          getState_Diameter: function () { return rec.diameter; }
+        };
+        vias.push(rec);
+        return rec.obj;
+      },
+      getAll: async function (net) {
+        return vias.filter(function (v) { return net == null || v.net === net; })
+          .map(function (v) { return v.obj; });
+      }
+    },
+    pcb_PrimitiveLine: {
+      getAll: async function () { return lines.slice(0); }
+    },
     pcb_PrimitiveAttribute: {
       getAll: async function (layer) {
         var out = [];
@@ -275,7 +329,12 @@
       commitCommandGroup: async function () { return true; },
       rollbackCommandGroup: async function () { return true; },
       save: async function () { return true; },
-      autoRouting: async function () {
+      autoRouting: async function (props) {
+        // GND 补线只跑地网，数量按地网模拟，避免演示页把信号网数错
+        if (props && Array.isArray(props.RoutingNets) && props.RoutingNets.length &&
+            props.RoutingNets.every(function (n) { return n === "GND" || n === "地"; })) {
+          return { success: true, successNetsCount: 1, totalNetsCount: 1, failedNets: [], duration: 120 };
+        }
         // __mockRouteFail 打开时先返回不完整，用来验证"布通率不足→加间距重排"
         var fail = typeof window !== "undefined" && window.__mockRouteFail;
         if (typeof fail === "number" && fail > 0) {
