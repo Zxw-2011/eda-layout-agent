@@ -95,6 +95,67 @@
   var byDes = {};
   comps.forEach(function (c) { byDes[c.getState_Designator()] = c; });
 
+  var pours = [], vias = [], lines = [], arcs = [];
+
+  // 预览用走线：顶层以横线为主，底层以竖线为主，另给两根斜向圆弧和接地过孔
+  (function seedRouting() {
+    function line(net, layer, x1, y1, x2, y2, width) {
+      return {
+        getState_Net: function () { return net; },
+        getState_Layer: function () { return layer; },
+        getState_StartX: function () { return x1; },
+        getState_StartY: function () { return y1; },
+        getState_EndX: function () { return x2; },
+        getState_EndY: function () { return y2; },
+        getState_LineWidth: function () { return width; }
+      };
+    }
+    function arc(net, layer, x1, y1, x2, y2, angle, width) {
+      return {
+        getState_Net: function () { return net; },
+        getState_Layer: function () { return layer; },
+        getState_StartX: function () { return x1; },
+        getState_StartY: function () { return y1; },
+        getState_EndX: function () { return x2; },
+        getState_EndY: function () { return y2; },
+        getState_ArcAngle: function () { return angle; },
+        getState_LineWidth: function () { return width; }
+      };
+    }
+    lines.push(
+      line('BAT+', 1, 760, 830, 1240, 830, 10),
+      line('VBUS', 1, 1080, 480, 1600, 480, 12),
+      line('THRES', 1, 1040, 720, 1580, 720, 10),
+      line('LED_A', 1, 1180, 1020, 1580, 1020, 8),
+      line('OUT', 1, 1260, 1160, 1600, 1160, 10),
+      line('GND', 2, 1050, 300, 1050, 1180, 12),
+      line('GND', 2, 1360, 300, 1360, 1180, 12),
+      line('GND', 2, 1700, 400, 1700, 1000, 12),
+      line('SDA', 2, 1180, 620, 1180, 980, 8),
+      line('CC1', 2, 1500, 620, 1500, 980, 8)
+    );
+    arcs.push(
+      arc('USB_D+', 1, 1120, 1360, 1280, 1420, 60, 8),
+      arc('USB_D-', 1, 1120, 1380, 1280, 1440, -60, 8)
+    );
+    var seedSeq = 0;
+    [['GND', 520, 120], ['GND', 1920, 120], ['GND', 520, 1480], ['GND', 1920, 1480],
+     ['GND', 1000, 200], ['GND', 1500, 200], ['GND', 1000, 1400], ['GND', 1500, 1400]
+    ].forEach(function (v) {
+      if (vias.some(function (x) { return x.net === v[0] && x.x === v[1] && x.y === v[2]; })) return;
+      var rec = { id: 'via_seed_' + (++seedSeq), net: v[0], x: v[1], y: v[2], hole: 12, diameter: 24 };
+      rec.obj = {
+        getState_PrimitiveId: function () { return rec.id; },
+        getState_Net: function () { return rec.net; },
+        getState_X: function () { return rec.x; },
+        getState_Y: function () { return rec.y; },
+        getState_HoleDiameter: function () { return rec.hole; },
+        getState_Diameter: function () { return rec.diameter; }
+      };
+      vias.push(rec);
+    });
+  })();
+
   // ---- 属性图元（位号就是 key="Designator" 的属性，跟元件一起动）----
   var attrs = [];
   var attrById = {};
@@ -193,7 +254,6 @@
   }
 
   var store = {};
-  var pours = [], vias = [], lines = [];
   var mockSeq = 0;
 
   window.eda = {
@@ -295,7 +355,20 @@
       }
     },
     pcb_PrimitiveLine: {
-      getAll: async function () { return lines.slice(0); }
+      getAll: async function (net, layer) {
+        return lines.filter(function (l) {
+          return (net == null || l.getState_Net() === net) &&
+            (layer == null || Number(l.getState_Layer()) === Number(layer));
+        });
+      }
+    },
+    pcb_PrimitiveArc: {
+      getAll: async function (net, layer) {
+        return arcs.filter(function (a) {
+          return (net == null || a.getState_Net() === net) &&
+            (layer == null || Number(a.getState_Layer()) === Number(layer));
+        });
+      }
     },
     pcb_PrimitiveAttribute: {
       getAll: async function (layer) {

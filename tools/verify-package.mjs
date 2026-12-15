@@ -160,6 +160,17 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="地网|布线参数|铺铜轮廓|地平面层|地孔阵列"',
     localOnly: true
+  },
+  {
+    id: 'V6', goal: 'v0.9.4 增量：分层布线走向可视化 + 布通率读数',
+    evidence: [
+      { file: 'extension/js/index.js', contains: ['arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate', 'copperLayerLabel'] },
+      { file: 'extension/iframe/index.html', contains: ['routeCard', 'routeMap', 'routeLayerPick', 'pcb_PrimitiveArc.getAll', 'updateRoutePanel'] },
+      { file: 'tests/extension.test.js', contains: ['圆弧折线近似', '走向分类', '布线快照'] },
+      { file: 'docs/API签名核验.md', contains: ['pcb_PrimitiveArc.getAll', 'getState_ArcAngle'] }
+    ],
+    how: 'npm test -- --test-name-pattern="层名映射|圆弧折线|走向分类|布通率|布线快照"',
+    localOnly: true
   }
 ];
 

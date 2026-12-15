@@ -45,6 +45,12 @@ pcb_PrimitivePour.create(net, layer, complexPolygon, pourFillMethod, preserveSil
 pcb_PrimitivePour.getAll(net?, layer?, primitiveLock?) -> Promise<IPCB_PrimitivePour[]>
 pcb_PrimitivePour.rebuildAllCopperRegions() -> Promise<Array>
 
+// pro-api.pcb_primitiveline.getall.html / pcb_primitivearc.getall.html
+pcb_PrimitiveLine.getAll(net?, layer?, primitiveLock?) -> Promise<IPCB_PrimitiveLine[]>
+// 读回：getState_StartX/Y、getState_EndX/Y、getState_LineWidth、getState_Layer、getState_Net
+pcb_PrimitiveArc.getAll(net?, layer?, primitiveLock?) -> Promise<IPCB_PrimitiveArc[]>
+// 读回：上述字段 + getState_ArcAngle()（只有起终点和夹角，无圆心）
+
 // pro-api.epcb_layerid.html：TOP=1, BOTTOM=2, INNER_1=15, INNER_2=16, BOARD_OUTLINE=11
 ```
 

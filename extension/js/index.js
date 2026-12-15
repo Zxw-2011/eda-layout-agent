@@ -5269,6 +5269,168 @@ var edaEsbuildExportName = (function () {
     return res;
   }
 
+  /* ---------------------------------------------------------------------- *
+   * 面板布线快照：分层走向统计 + 圆弧折线近似（纯函数，可 Node 单测）
+   * ---------------------------------------------------------------------- */
+
+  var COPPER_LAYER_LABELS = {
+    0: "贯穿过孔", 1: "顶层 TOP", 2: "底层 BOTTOM",
+    15: "内层1 INNER_1", 16: "内层2 INNER_2", 17: "内层3 INNER_3", 18: "内层4 INNER_4",
+    19: "内层5 INNER_5", 20: "内层6 INNER_6", 21: "内层7 INNER_7", 22: "内层8 INNER_8",
+    23: "内层9 INNER_9", 24: "内层10 INNER_10", 25: "内层11 INNER_11", 26: "内层12 INNER_12",
+    27: "内层13 INNER_13", 28: "内层14 INNER_14", 29: "内层15 INNER_15", 30: "内层16 INNER_16"
+  };
+
+  function copperLayerLabel(id, externalName) {
+    var n = Number(id);
+    return COPPER_LAYER_LABELS[n] || externalName || ("铜层 " + id);
+  }
+
+  /** 把 EDA 的 start/end/arcAngle 圆弧近似成折线，用于面板画走向 */
+  function arcPolyline(x1, y1, x2, y2, angle, segments) {
+    var sx = Number(x1), sy = Number(y1), ex = Number(x2), ey = Number(y2);
+    var deg = Number(angle) || 0;
+    var n = Math.max(6, Math.min(48, Math.round(Number(segments) || 16)));
+    var dx = ex - sx, dy = ey - sy;
+    var chord = Math.sqrt(dx * dx + dy * dy);
+    if (!isFinite(chord) || chord < 1e-6) return [{ x: sx, y: sy }, { x: ex, y: ey }];
+    var a = Math.abs(deg) % 360;
+    if (a < 1 || a > 359 || a === 180) return [{ x: sx, y: sy }, { x: ex, y: ey }];
+
+    var theta = a * Math.PI / 180;
+    var r = chord / (2 * Math.sin(theta / 2));
+    var h = Math.sqrt(Math.max(0, r * r - (chord / 2) * (chord / 2)));
+    var mx = (sx + ex) / 2, my = (sy + ey) / 2;
+    var ux = -dy / chord, uy = dx / chord;
+    var side = deg > 0 ? -1 : 1;
+    var cx = mx + ux * h * side, cy = my + uy * h * side;
+    var a1 = Math.atan2(sy - cy, sx - cx);
+    var a2 = Math.atan2(ey - cy, ex - cx);
+    var delta = a2 - a1;
+    while (delta > Math.PI) delta -= 2 * Math.PI;
+    while (delta < -Math.PI) delta += 2 * Math.PI;
+    if (side > 0 && delta < 0) delta += 2 * Math.PI;
+    if (side < 0 && delta > 0) delta -= 2 * Math.PI;
+
+    var pts = [];
+    for (var i = 0; i <= n; i++) {
+      var t = a1 + delta * i / n;
+      pts.push({ x: cx + r * Math.cos(t), y: cy + r * Math.sin(t) });
+    }
+    return pts;
+  }
+
+  /** 按导线斜率归类走向：横 / 竖 / 斜 45°，按长度加权 */
+  function directionOf(x1, y1, x2, y2) {
+    var dx = Math.abs(Number(x2) - Number(x1));
+    var dy = Math.abs(Number(y2) - Number(y1));
+    if (!isFinite(dx) || !isFinite(dy)) return "diag";
+    if (dy <= dx * 0.15) return "h";
+    if (dx <= dy * 0.15) return "v";
+    return "diag";
+  }
+
+  function segmentLength(x1, y1, x2, y2) {
+    var dx = Number(x2) - Number(x1), dy = Number(y2) - Number(y1);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  /**
+   * 汇总当前板布线快照。
+   * 入参是已经从 eda 图元读成普通对象的 lines/arcs/vias，避免纯函数依赖 EDA。
+   */
+  function summarizeRouting(o) {
+    var opt = o || {};
+    var buckets = {};
+    var extNames = opt.layerNames || {};
+
+    function bucket(id) {
+      var key = String(id == null ? 1 : id);
+      if (!buckets[key]) {
+        buckets[key] = {
+          id: key, label: copperLayerLabel(key, extNames[key]),
+          segments: 0, arcs: 0, vias: 0, groundVias: 0,
+          lengthMil: 0, hMil: 0, vMil: 0, diagMil: 0,
+          items: [], bounds: null
+        };
+      }
+      return buckets[key];
+    }
+
+    function addBounds(b, x, y) {
+      if (!isFinite(x) || !isFinite(y)) return;
+      if (!b.bounds) b.bounds = { x0: x, x1: x, y0: y, y1: y };
+      else {
+        b.bounds.x0 = Math.min(b.bounds.x0, x); b.bounds.x1 = Math.max(b.bounds.x1, x);
+        b.bounds.y0 = Math.min(b.bounds.y0, y); b.bounds.y1 = Math.max(b.bounds.y1, y);
+      }
+    }
+
+    var lines = opt.lines || [], arcs = opt.arcs || [], vias = opt.vias || [];
+    var i, ln, b, pts, j, len;
+    for (i = 0; i < lines.length; i++) {
+      ln = lines[i];
+      if (!ln || !isFinite(ln.x1) || !isFinite(ln.y1) || !isFinite(ln.x2) || !isFinite(ln.y2)) continue;
+      b = bucket(ln.layer);
+      len = segmentLength(ln.x1, ln.y1, ln.x2, ln.y2);
+      b.segments++; b.lengthMil += len;
+      b[directionOf(ln.x1, ln.y1, ln.x2, ln.y2) + "Mil"] += len;
+      b.items.push({ kind: "line", x1: ln.x1, y1: ln.y1, x2: ln.x2, y2: ln.y2, net: ln.net || "", width: Number(ln.width) || 0, layer: String(ln.layer || 1) });
+      addBounds(b, ln.x1, ln.y1); addBounds(b, ln.x2, ln.y2);
+    }
+    for (i = 0; i < arcs.length; i++) {
+      ln = arcs[i];
+      if (!ln || !isFinite(ln.x1) || !isFinite(ln.y1) || !isFinite(ln.x2) || !isFinite(ln.y2)) continue;
+      b = bucket(ln.layer);
+      pts = arcPolyline(ln.x1, ln.y1, ln.x2, ln.y2, ln.angle, 16);
+      b.arcs++;
+      len = 0;
+      for (j = 1; j < pts.length; j++) len += segmentLength(pts[j - 1].x, pts[j - 1].y, pts[j].x, pts[j].y);
+      b.lengthMil += len;
+      b[directionOf(ln.x1, ln.y1, ln.x2, ln.y2) + "Mil"] += len;
+      b.items.push({ kind: "arc", points: pts, net: ln.net || "", width: Number(ln.width) || 0, layer: String(ln.layer || 1) });
+      for (j = 0; j < pts.length; j++) addBounds(b, pts[j].x, pts[j].y);
+    }
+    for (i = 0; i < vias.length; i++) {
+      ln = vias[i];
+      if (!ln || !isFinite(ln.x) || !isFinite(ln.y)) continue;
+      b = bucket(ln.layer == null ? 0 : ln.layer);
+      b.vias++;
+      if (isGroundNet(ln.net)) b.groundVias++;
+      b.items.push({ kind: "via", x: ln.x, y: ln.y, hole: Number(ln.hole) || 0, diameter: Number(ln.diameter) || 0, net: ln.net || "", layer: String(ln.layer == null ? 0 : ln.layer) });
+      addBounds(b, ln.x, ln.y);
+    }
+
+    var layers = Object.keys(buckets).map(function (k) {
+      var x = buckets[k], total = x.lengthMil || 1;
+      x.hPct = Math.round(x.hMil / total * 1000) / 10;
+      x.vPct = Math.round(x.vMil / total * 1000) / 10;
+      x.diagPct = Math.round(x.diagMil / total * 1000) / 10;
+      x.lengthMil = Math.round(x.lengthMil);
+      return x;
+    });
+    layers.sort(function (a, b) { return Number(a.id) - Number(b.id); });
+    var totalLen = 0, viaCount = 0, gndViaCount = 0;
+    for (i = 0; i < layers.length; i++) {
+      totalLen += layers[i].lengthMil;
+      viaCount += layers[i].vias;
+      gndViaCount += layers[i].groundVias;
+    }
+    return {
+      layers: layers, totalLengthMil: Math.round(totalLen),
+      viaCount: viaCount, groundViaCount: gndViaCount,
+      bbox: opt.bbox || null
+    };
+  }
+
+  /** 布通率百分比；无网络时返回 null（面板显示「—」） */
+  function routeRate(routed, total) {
+    var t = Number(total) || 0;
+    if (!t) return null;
+    var r = Math.max(0, Number(routed) || 0);
+    return Math.round(Math.min(100, r / t * 100) * 10) / 10;
+  }
+
   async function collectState() {
     var ctx = await getCurrentBoard();
     await eda.dmt_EditorControl.openDocument(ctx.pcbUuid);
@@ -5870,6 +6032,11 @@ var edaEsbuildExportName = (function () {
       planGroundLayers: planGroundLayers,
       planGroundVias: planGroundVias,
       ensureGroundInfrastructure: ensureGroundInfrastructure,
+      copperLayerLabel: copperLayerLabel,
+      arcPolyline: arcPolyline,
+      directionOf: directionOf,
+      summarizeRouting: summarizeRouting,
+      routeRate: routeRate,
       MIN_GAP: MIN_GAP,
       GRID: GRID,
       lib: JLC_LIB

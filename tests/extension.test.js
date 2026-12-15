@@ -14,7 +14,7 @@ test('扩展：导出菜单入口 + 内部算法', () => {
   for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'unifyDesignatorDirection', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -592,4 +592,66 @@ test('地孔阵列：避开元件、已有地孔与走线，且不出板', () =>
   assert.deepEqual([withTrack.vias[0].x, withTrack.vias[0].y], [50, 550]);
   assert.equal(withTrack.vias[0].hole, 12);
   assert.equal(withTrack.vias[0].diameter, 24);
+});
+
+// ---- v0.9.4：分层布线走向 + 布通率读数 ----
+test('层名映射：TOP/BOTTOM/内层与过孔层 fixed', () => {
+  assert.equal(I.copperLayerLabel(1), '顶层 TOP');
+  assert.equal(I.copperLayerLabel(2), '底层 BOTTOM');
+  assert.equal(I.copperLayerLabel(15), '内层1 INNER_1');
+  assert.equal(I.copperLayerLabel(7, 'Custom'), 'Custom');
+  assert.equal(I.copperLayerLabel(0), '贯穿过孔');
+});
+
+test('圆弧折线近似：端点对齐且按段数采样', () => {
+  const pts = I.arcPolyline(0, 0, 100, 0, 90, 8);
+  assert.equal(pts.length, 9);
+  assert.ok(Math.abs(pts[0].x) < 1e-6 && Math.abs(pts[0].y) < 1e-6, '起点应落在 (0,0)');
+  assert.ok(Math.abs(pts[8].x - 100) < 1e-6 && Math.abs(pts[8].y) < 1e-6, '终点应落在 (100,0)');
+  const straight = I.arcPolyline(0, 0, 100, 0, 0, 8);
+  assert.deepEqual(straight, [{ x: 0, y: 0 }, { x: 100, y: 0 }], '0° 按直线处理');
+});
+
+test('走向分类：横线/竖线/45度斜线', () => {
+  assert.equal(I.directionOf(0, 0, 100, 3), 'h');
+  assert.equal(I.directionOf(0, 0, 3, 100), 'v');
+  assert.equal(I.directionOf(0, 0, 80, 80), 'diag');
+});
+
+test('布通率：无网络显示空，正常四舍五入，异常值夹到 0~100', () => {
+  assert.equal(I.routeRate(7, 8), 87.5);
+  assert.equal(I.routeRate(0, 0), null);
+  assert.equal(I.routeRate(3, 0), null);
+  assert.equal(I.routeRate(200, 100), 100);
+  assert.equal(I.routeRate(-5, 100), 0);
+});
+
+test('布线快照：按层统计长度、走向占比与地孔数', () => {
+  const snap = I.summarizeRouting({
+    lines: [
+      { layer: 1, net: 'VCC', x1: 0, y1: 0, x2: 100, y2: 0, width: 10 },
+      { layer: 1, net: 'VCC', x1: 0, y1: 0, x2: 0, y2: 100, width: 10 },
+      { layer: 2, net: 'SDA', x1: 0, y1: 0, x2: 100, y2: 100, width: 8 }
+    ],
+    arcs: [{ layer: 1, net: 'USB', x1: 0, y1: 0, x2: 100, y2: 0, angle: 90, width: 8 }],
+    vias: [
+      { layer: 0, net: 'GND', x: 10, y: 10, hole: 12, diameter: 24 },
+      { layer: 0, net: 'VCC', x: 20, y: 20, hole: 12, diameter: 24 }
+    ],
+    bbox: { x0: 0, y0: 0, x1: 1000, y1: 1000, margin: 15 }
+  });
+  assert.equal(snap.layers.length, 3, '顶层/底层/过孔层各一组');
+  const top = snap.layers.find(l => l.id === '1');
+  const bottom = snap.layers.find(l => l.id === '2');
+  const thru = snap.layers.find(l => l.id === '0');
+  assert.equal(top.segments, 2);
+  assert.equal(top.arcs, 1);
+  assert.ok(top.hMil > 100 && top.hMil < 300, '顶层横线 + 圆弧长度');
+  assert.equal(top.vMil, 100);
+  assert.ok(Math.abs(top.hPct + top.vPct + top.diagPct - 100) < 0.3, '占比合计应接近 100%');
+  assert.equal(bottom.diagPct, 100, '底层单条斜线应为 100% 斜向');
+  assert.equal(thru.vias, 2);
+  assert.equal(thru.groundVias, 1);
+  assert.equal(snap.viaCount, 2);
+  assert.equal(snap.groundViaCount, 1);
 });

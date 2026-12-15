@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 12,
-    "codeOk": 12,
-    "localOnly": 2,
-    "testsPass": 160,
+    "claims": 13,
+    "codeOk": 13,
+    "localOnly": 3,
+    "testsPass": 165,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-12T04:56:17.885Z"
+    "generatedAt": "2026-12-15T13:22:53.867Z"
   },
   "claims": [
     {
@@ -308,13 +308,47 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V6",
+      "goal": "v0.9.4 增量：分层布线走向可视化 + 布通率读数",
+      "how": "npm test -- --test-name-pattern=\"层名映射|圆弧折线|走向分类|布通率|布线快照\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/extension.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "docs/API签名核验.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 160,
-    "pass": 160,
+    "tests": 165,
+    "pass": 165,
     "fail": 0,
-    "rawTail": "# tests 160\n# pass 160\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 165\n# pass 165\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }
