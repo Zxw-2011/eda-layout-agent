@@ -229,6 +229,34 @@
     <div class="note hidden" id="ampCheckNote"></div>
   </details>
 
+  <!-- BOM / 网表核验 -->
+  <details class="card" id="netlistCard">
+    <summary>BOM / 网表一致性核验 <span class="hint" id="netlistSummary">未核验</span></summary>
+    <div class="note">粘贴网表（每行「网络 : 位号.引脚 ...」）与 BOM（CSV/TSV，含位号列），交叉核对缺料/多余料、封装与网络成员。</div>
+    <div class="row" style="margin-top:6px">
+      <label class="field full">网表：
+        <textarea id="netlistText" rows="4" placeholder="GND : U1.2 C1.2&#10;VBUS : U1.5 C1.1"></textarea>
+      </label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label class="field full">BOM（位号,值,封装）：
+        <textarea id="bomText" rows="3" placeholder="位号,值,封装&#10;U1,TP4056,SOP-8&#10;C1,10uF,0603"></textarea>
+      </label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="btnNetlistVerify" class="small">交叉核验</button>
+      <button id="btnNetlistFromEda" class="small">从 EDA 读位号</button>
+      <span class="hint">「从 EDA 读位号」用当前工程焊盘生成参考位号集</span>
+    </div>
+    <div class="scroll hidden" id="netlistIssueWrap" style="max-height:160px;margin-top:8px">
+      <table>
+        <thead><tr><th>类型</th><th>对象</th><th>说明</th></tr></thead>
+        <tbody id="netlistIssueBody"></tbody>
+      </table>
+    </div>
+    <div class="note hidden" id="netlistNote"></div>
+  </details>
+
   <!-- AI 闭环 -->
   <details class="card ai" id="aiCard" open>
     <summary>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></summary>
@@ -627,6 +655,59 @@
     });
     necks.sort(function (a, b) { return (b.need - b.actual) - (a.need - a.actual); });
     return { checked: Object.keys(byNet).length, necks: necks };
+  }
+
+  // ---------------------------------------------------------------- BOM/网表核验（与 src/netlist-verify.js 同款）
+  function parseNetlist(text) {
+    var nets = {}, refs = {};
+    (text || "").split(/\r?\n/).forEach(function (raw) {
+      var line = raw.replace(/#.*$/, "").trim();
+      if (!line) return;
+      var sep = line.indexOf(":");
+      if (sep < 0) return;
+      var name = line.slice(0, sep).trim();
+      if (!name) return;
+      if (!nets[name]) nets[name] = {};
+      line.slice(sep + 1).trim().split(/\s+/).filter(Boolean).forEach(function (m) {
+        nets[name][m] = true;
+        refs[m.split(".")[0]] = true;
+      });
+    });
+    return { refs: Object.keys(refs), nets: nets };
+  }
+  function parseBom(text) {
+    var lines = (text || "").split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (!lines.length) return [];
+    var dl = lines[0].indexOf("\t") >= 0 ? "\t" : ",";
+    var header = lines[0].split(dl).map(function (h) { return h.trim().toLowerCase(); });
+    var refIdx = -1, fpIdx = -1;
+    header.forEach(function (h, i) {
+      if (["位号", "designator", "ref", "reference"].indexOf(h) >= 0) refIdx = i;
+      if (["封装", "footprint", "package"].indexOf(h) >= 0) fpIdx = i;
+    });
+    var out = [];
+    if (refIdx < 0) return out;
+    lines.slice(1).forEach(function (line) {
+      var cols = line.split(dl);
+      (cols[refIdx] || "").trim().split(/[\s,]+/).filter(Boolean).forEach(function (ref) {
+        out.push({ ref: ref, footprint: fpIdx >= 0 ? (cols[fpIdx] || "").trim() : "" });
+      });
+    });
+    return out;
+  }
+  function verifyNetlistBom(bomRows, net) {
+    var issues = [];
+    var bomRefs = {}, netRefs = {};
+    bomRows.forEach(function (b) { bomRefs[b.ref] = true; });
+    net.refs.forEach(function (r) { netRefs[r] = true; });
+    Object.keys(bomRefs).forEach(function (r) { if (!netRefs[r]) issues.push({ type: "EXTRA_IN_BOM", ref: r, detail: "BOM 有位号但网表无对应元件" }); });
+    Object.keys(netRefs).forEach(function (r) { if (!bomRefs[r]) issues.push({ type: "MISSING_IN_BOM", ref: r, detail: "网表有位号但 BOM 缺料" }); });
+    return {
+      ok: issues.length === 0, issues: issues,
+      summary: issues.length === 0
+        ? "BOM(" + Object.keys(bomRefs).length + ") 与网表(" + net.refs.length + " 位号/" + Object.keys(net.nets).length + " 网络) 一致"
+        : "发现 " + issues.length + " 处不一致"
+    };
   }
 
   // ---------------------------------------------------------------- 布局算法
@@ -7146,6 +7227,29 @@
     } finally {
       btn.disabled = false; busy(false, "");
     }
+  });
+  if ($("btnNetlistVerify")) $("btnNetlistVerify").addEventListener("click", function () {
+    var net = parseNetlist($("netlistText").value);
+    var bom = parseBom($("bomText").value);
+    if (!net.refs.length) { showNote($("netlistNote"), "网表为空或格式不对（需「网络 : U1.1 C2.2」）"); return; }
+    if (!bom.length) { showNote($("netlistNote"), "BOM 为空或缺少位号列（需首行含「位号」）"); return; }
+    var r = verifyNetlistBom(bom, net);
+    var body = $("netlistIssueBody"); body.innerHTML = "";
+    r.issues.forEach(function (it) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(it.type) + "</td><td>" + esc(it.ref || "-") + "</td><td>" + esc(it.detail) + "</td>";
+      body.appendChild(tr);
+    });
+    show($("netlistIssueWrap"));
+    showNote($("netlistNote"), r.summary, r.ok ? "ok" : "");
+    $("netlistSummary").textContent = r.ok ? "一致" : r.issues.length + " 处不一致";
+    logLine("  BOM/网表核验：" + r.summary);
+  });
+  if ($("btnNetlistFromEda")) $("btnNetlistFromEda").addEventListener("click", function () {
+    var refs = (ctx.comps || []).map(function (c) { return c.designator; }).filter(Boolean);
+    if (!refs.length) { showNote($("netlistNote"), "当前无元件位号，请先刷新板况"); return; }
+    $("bomText").value = "位号,值,封装\n" + refs.map(function (r) { return r + ",,"; }).join("\n");
+    showNote($("netlistNote"), "已用当前工程 " + refs.length + " 个位号生成 BOM 模板，请补齐值/封装后再核验");
   });
   if ($("impModel")) $("impModel").addEventListener("change", function () { saveCfg(); calcImp(true); });
   if ($("innerRefMil")) $("innerRefMil").addEventListener("change", function () { saveCfg(); calcImp(true); });

@@ -3785,6 +3785,54 @@ var edaEsbuildExportName = (function () {
     return { checked: Object.keys(byNet).length, necks: necks };
   }
 
+  // ---------------------------------------------------------------- BOM/网表核验，与 src/netlist-verify.js 同款（Map/Set）
+  function parseNetlist(text) {
+    var nets = new Map(), refs = new Set();
+    (text || "").split(/\r?\n/).forEach(function (raw) {
+      var line = raw.replace(/#.*$/, "").trim();
+      if (!line) return;
+      var sep = line.indexOf(":");
+      if (sep < 0) return;
+      var name = line.slice(0, sep).trim();
+      if (!name) return;
+      if (!nets.has(name)) nets.set(name, new Set());
+      line.slice(sep + 1).trim().split(/\s+/).filter(Boolean).forEach(function (m) {
+        nets.get(name).add(m);
+        refs.add(m.split(".")[0]);
+      });
+    });
+    return { refs: refs, nets: nets };
+  }
+  function parseBom(text) {
+    var lines = (text || "").split(/\r?\n/).filter(function (l) { return l.trim(); });
+    if (!lines.length) return new Map();
+    var dl = lines[0].indexOf("\t") >= 0 ? "\t" : ",";
+    var header = lines[0].split(dl).map(function (h) { return h.trim().toLowerCase(); });
+    var refIdx = header.findIndex(function (h) { return ["位号", "designator", "ref", "reference"].indexOf(h) >= 0; });
+    var fpIdx = header.findIndex(function (h) { return ["封装", "footprint", "package"].indexOf(h) >= 0; });
+    var map = new Map();
+    if (refIdx < 0) return map;
+    lines.slice(1).forEach(function (line) {
+      var cols = line.split(dl);
+      (cols[refIdx] || "").trim().split(/[\s,]+/).filter(Boolean).forEach(function (ref) {
+        map.set(ref, { footprint: fpIdx >= 0 ? (cols[fpIdx] || "").trim() : "" });
+      });
+    });
+    return map;
+  }
+  function verifyNetlistBom(bom, net) {
+    var issues = [];
+    var bomRefs = new Set(bom.keys()), netRefs = net.refs;
+    bomRefs.forEach(function (ref) { if (!netRefs.has(ref)) issues.push({ type: "EXTRA_IN_BOM", ref: ref, detail: "BOM 有位号但网表无对应元件" }); });
+    netRefs.forEach(function (ref) { if (!bomRefs.has(ref)) issues.push({ type: "MISSING_IN_BOM", ref: ref, detail: "网表有位号但 BOM 缺料" }); });
+    return {
+      ok: issues.length === 0, issueCount: issues.length, issues: issues,
+      summary: issues.length === 0
+        ? "BOM(" + bomRefs.size + ") 与网表(" + netRefs.size + " 位号/" + net.nets.size + " 网络) 一致"
+        : "发现 " + issues.length + " 处不一致（" + Array.from(new Set(issues.map(function (i) { return i.type; }))).join(", ") + "）"
+    };
+  }
+
   function stackContext(rec) {
     var layers = (rec && rec.layers) || [];
     var totalMm = 0;
@@ -6045,6 +6093,9 @@ var edaEsbuildExportName = (function () {
       ampMinWidth: ampMinWidth,
       parseNetCurrents: parseNetCurrents,
       ampCheckTraces: ampCheckTraces,
+      parseNetlist: parseNetlist,
+      parseBom: parseBom,
+      verifyNetlistBom: verifyNetlistBom,
       polygonPoints: polygonPoints,
       padExtent: padExtent,
       readSilkTexts: readSilkTexts,

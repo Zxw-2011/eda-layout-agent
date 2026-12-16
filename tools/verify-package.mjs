@@ -182,6 +182,17 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="载流"',
     localOnly: true
+  },
+  {
+    id: 'V8', goal: 'v0.9.7 增量：BOM 与网表一致性反向核验',
+    evidence: [
+      { file: 'extension/js/index.js', contains: ['parseNetlist', 'parseBom', 'verifyNetlistBom', 'EXTRA_IN_BOM', 'MISSING_IN_BOM'] },
+      { file: 'extension/iframe/index.html', contains: ['netlistCard', 'netlistText', 'bomText', 'btnNetlistVerify', 'btnNetlistFromEda'] },
+      { file: 'tests/extension.test.js', contains: ['BOM/网表：解析网表', 'BOM/网表：交叉核验'] },
+      { file: 'src/netlist-verify.js', contains: ['parseNetlist', 'parseBom', 'verify'] }
+    ],
+    how: 'npm test -- --test-name-pattern="BOM/网表"',
+    localOnly: true
   }
 ];
 

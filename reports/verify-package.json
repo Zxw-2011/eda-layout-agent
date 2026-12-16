@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 14,
-    "codeOk": 14,
-    "localOnly": 4,
-    "testsPass": 169,
+    "claims": 15,
+    "codeOk": 15,
+    "localOnly": 5,
+    "testsPass": 172,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-16T14:00:44.515Z"
+    "generatedAt": "2026-12-16T14:04:02.532Z"
   },
   "claims": [
     {
@@ -376,13 +376,47 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V8",
+      "goal": "v0.9.7 增量：BOM 与网表一致性反向核验",
+      "how": "npm test -- --test-name-pattern=\"BOM/网表\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/extension.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/netlist-verify.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 169,
-    "pass": 169,
+    "tests": 172,
+    "pass": 172,
     "fail": 0,
-    "rawTail": "# tests 169\n# pass 169\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 172\n# pass 172\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

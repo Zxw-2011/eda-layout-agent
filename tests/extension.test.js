@@ -14,7 +14,7 @@ test('扩展：导出菜单入口 + 内部算法', () => {
   for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'unifyDesignatorDirection', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate', 'ampCapacity', 'ampMinWidth', 'parseNetCurrents', 'ampCheckTraces']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate', 'ampCapacity', 'ampMinWidth', 'parseNetCurrents', 'ampCheckTraces', 'parseNetlist', 'parseBom', 'verifyNetlistBom']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -692,4 +692,32 @@ test('载流：走线细颈检查只报宽度不足的网络', () => {
   assert.equal(r.necks[0].net, 'VBUS');
   assert.equal(r.necks[0].actual, 5);
   assert.ok(r.necks[0].need > 5);
+});
+
+test('BOM/网表：解析网表与 BOM', () => {
+  const net = I.parseNetlist('# comment\nGND : U1.2 C1.2\nVBUS : U1.5 C1.1\n');
+  assert.equal(net.refs.size, 2);
+  assert.ok(net.refs.has('U1') && net.refs.has('C1'));
+  assert.ok(net.nets.get('GND').has('U1.2'));
+  const bom = I.parseBom('位号,封装\nU1,SOP-8\nR1 R2,0603');
+  assert.equal(bom.size, 3);
+  assert.equal(bom.get('R2').footprint, '0603');
+});
+
+test('BOM/网表：交叉核验报缺料与多余料', () => {
+  const net = I.parseNetlist('N1 : U1.1 R1.2\n');
+  const bom = I.parseBom('位号,值\nU1,x\nC9,y\n');
+  const r = I.verifyNetlistBom(bom, net);
+  assert.equal(r.ok, false);
+  const types = r.issues.map(i => i.type);
+  assert.ok(types.includes('EXTRA_IN_BOM'), 'C9 是 BOM 多余料');
+  assert.ok(types.includes('MISSING_IN_BOM'), 'R1 是 BOM 缺料');
+});
+
+test('BOM/网表：一致时 ok 且零问题', () => {
+  const net = I.parseNetlist('N1 : U1.1 R1.2\n');
+  const bom = I.parseBom('位号,值\nU1,x\nR1,y\n');
+  const r = I.verifyNetlistBom(bom, net);
+  assert.equal(r.ok, true);
+  assert.equal(r.issueCount, 0);
 });
