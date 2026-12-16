@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 17,
-    "codeOk": 17,
-    "localOnly": 7,
-    "testsPass": 194,
+    "claims": 18,
+    "codeOk": 18,
+    "localOnly": 8,
+    "testsPass": 201,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-16T14:12:04.963Z"
+    "generatedAt": "2026-12-16T14:16:53.100Z"
   },
   "claims": [
     {
@@ -478,13 +478,47 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V11",
+      "goal": "v0.9.10 增量：高多层（10~48 层）参数化叠层与阻抗",
+      "how": "npm test -- --test-name-pattern=\"高多层\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "src/highlayer-stackup.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/highlayer-stackup.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "docs/踩坑与解决方案.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 194,
-    "pass": 194,
+    "tests": 201,
+    "pass": 201,
     "fail": 0,
-    "rawTail": "# tests 194\n# pass 194\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 201\n# pass 201\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

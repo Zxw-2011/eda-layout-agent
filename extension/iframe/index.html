@@ -257,6 +257,41 @@
     <div class="note hidden" id="netlistNote"></div>
   </details>
 
+  <!-- 高多层叠层 -->
+  <details class="card" id="highLayerCard">
+    <summary>高多层叠层（10~48 层） <span class="hint" id="highLayerSummary">参数化生成</span></summary>
+    <div class="note">嘉立创官网标准阻抗叠层只公开到 6 层；10 层起由阻抗计算器按层数/板厚即时求解。10+ 层用生益 S1000-2M 芯板，本区按对称压合生成参考叠层并算阻抗；代号为参数化命名，投产前须用官网计算器复核。</div>
+    <div class="row" style="margin-top:6px">
+      <label class="field">层数
+        <select id="hlLayers">
+          <option value="10">10 层</option><option value="12">12 层</option>
+          <option value="16" selected>16 层</option><option value="20">20 层</option>
+          <option value="24">24 层</option><option value="32">32 层</option>
+          <option value="40">40 层</option><option value="48">48 层</option>
+        </select>
+      </label>
+      <label class="field">板厚 <input type="number" id="hlThickness" value="2.0" min="0.4" max="10" step="0.1" style="width:56px" /> mm</label>
+      <label class="field">PP
+        <select id="hlPp"><option value="1080">1080</option><option value="3313">3313</option><option value="2116">2116</option><option value="7628">7628</option></select>
+      </label>
+      <button id="btnHighLayer" class="small">生成叠层</button>
+    </div>
+    <div class="note hidden" id="hlAdvisory"></div>
+    <div class="scroll hidden" id="hlTableWrap" style="max-height:180px;margin-top:8px">
+      <table>
+        <thead><tr><th>层</th><th>材料</th><th class="num">mm</th><th class="num">dk</th></tr></thead>
+        <tbody id="hlBody"></tbody>
+      </table>
+    </div>
+    <div class="scroll hidden" id="hlImpWrap" style="max-height:150px;margin-top:8px">
+      <table>
+        <thead><tr><th>信号层</th><th>模型</th><th class="num">参考介质 mil</th><th class="num">50Ω 线宽 mil</th></tr></thead>
+        <tbody id="hlImpBody"></tbody>
+      </table>
+    </div>
+    <div class="note hidden" id="hlNote"></div>
+  </details>
+
   <!-- AI 闭环 -->
   <details class="card ai" id="aiCard" open>
     <summary>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></summary>
@@ -733,6 +768,42 @@
     var t = DES_TEMPLATES[String(name || "").toLowerCase()];
     if (!t) throw new Error("未知位号模板：" + name);
     return t;
+  }
+
+  // ---------------------------------------------------------------- 高多层叠层（与 src/highlayer-stackup.js 同款）
+  var HL_PP_DK = { "7628": 4.4, "3313": 4.1, "1080": 3.91, "2116": 4.16 };
+  var HL_CU_OUT = 0.035, HL_CU_IN = 0.0152;
+  function hlRounding(v) { return Math.round(v * 10000) / 10000; }
+  function buildHighLayer(layers, thicknessMm, ppType) {
+    var n = Number(layers), th = Number(thicknessMm);
+    if (!(n >= 4 && n % 2 === 0)) throw new Error("层数须为 >=4 的偶数");
+    if (!(th > 0)) throw new Error("板厚须为正数");
+    var pp = HL_PP_DK[ppType] ? ppType : "1080";
+    var cuTotal = n * HL_CU_IN + 2 * (HL_CU_OUT - HL_CU_IN);
+    var gap = (th - cuTotal) / (n - 1);
+    if (!(gap > 0)) throw new Error("板厚不足以容纳该层数");
+    var layersOut = [{ name: "L1", kind: "copper", label: "外层铜 1oz", mm: HL_CU_OUT }];
+    for (var i = 2; i <= n - 1; i++) {
+      layersOut.push({ name: "PP", kind: "pp", label: "PP " + pp + "（间隙 " + (i - 1) + "）", mm: hlRounding(gap), dk: HL_PP_DK[pp] });
+      layersOut.push({ name: "L" + i, kind: "copper", label: "内层铜 0.5oz", mm: HL_CU_IN });
+    }
+    layersOut.push({ name: "PP", kind: "pp", label: "PP " + pp + "（表层）", mm: hlRounding(gap), dk: HL_PP_DK[pp] });
+    layersOut.push({ name: "L" + n, kind: "copper", label: "外层铜 1oz", mm: HL_CU_OUT });
+    var sig = [];
+    var hMil = hlRounding(gap * 39.3701);
+    for (var L = 1; L <= n; L++) {
+      var outer = L === 1 || L === n;
+      sig.push({ layer: L, isOuter: outer, hMil: hMil, dk: outer ? HL_PP_DK[pp] : 4.6, model: outer ? "microstrip" : "stripline" });
+    }
+    return { id: "JLC" + String(n).padStart(2, "0") + String(Math.round(th * 10)).padStart(2, "0") + "H-" + pp,
+      layers: layersOut, signalLayers: sig, gap: hlRounding(gap), material: n >= 10 ? "生益 S1000-2M" : "南亚 NP-155F",
+      ppType: pp, copperLayers: n, finishedMm: hlRounding(cuTotal + gap * (n - 1)) };
+  }
+  function highLayerAdvisory(n) {
+    n = Number(n);
+    if (n <= 8) return "4~8 层：NP-155F 芯板，官网计算器直接支持";
+    if (n <= 32) return n + " 层：S1000-2M 芯板，官网计算器按层数即时求解；下单时选对应材料";
+    return n + " 层：超出常规 32 层口径，下单前须联系嘉立创客服确认工艺与交期";
   }
 
   // ---------------------------------------------------------------- 布局算法
@@ -7226,6 +7297,36 @@
       "；点「只统一方向」立即应用");
   });
   if ($("btnUnifyDirection")) $("btnUnifyDirection").addEventListener("click", unifyDesignatorDirection);
+  if ($("btnHighLayer")) $("btnHighLayer").addEventListener("click", function () {
+    try {
+      var st = buildHighLayer($("hlLayers").value, $("hlThickness").value, $("hlPp").value);
+      var body = $("hlBody"); body.innerHTML = "";
+      st.layers.forEach(function (L) {
+        var tr = document.createElement("tr");
+        tr.innerHTML = "<td>" + esc(L.name) + "</td><td>" + esc(L.label) + "</td><td class=\"num\">" +
+          num(L.mm, 4) + "</td><td class=\"num\">" + (L.dk ? num(L.dk, 2) : "—") + "</td>";
+        body.appendChild(tr);
+      });
+      show($("hlTableWrap"));
+      var ib = $("hlImpBody"); ib.innerHTML = "";
+      st.signalLayers.forEach(function (s) {
+        var w = s.isOuter ? widthForZ0(s.dk, s.hMil, 1.4, 50) : widthForStripline(s.dk, s.hMil, 1.4, 50);
+        var tr = document.createElement("tr");
+        tr.innerHTML = "<td>L" + s.layer + "</td><td>" + (s.isOuter ? "表层微带" : "内层带状线") +
+          "</td><td class=\"num\">" + num(s.hMil, 1) + "</td><td class=\"num\">" + num(w, 1) + "</td>";
+        ib.appendChild(tr);
+      });
+      show($("hlImpWrap"));
+      showNote($("hlAdvisory"), highLayerAdvisory(st.copperLayers));
+      showNote($("hlNote"), st.id + " · " + st.material + " · 成品 " + num(st.finishedMm, 3) +
+        "mm · 介质间隙 " + num(st.gap, 4) + "mm。参数化参考叠层，非嘉立创下单代号。", "ok");
+      $("highLayerSummary").textContent = st.copperLayers + " 层 · " + st.material;
+      logLine("高多层叠层生成：" + st.id + "（" + st.copperLayers + " 层，" + st.material + "）");
+    } catch (e) {
+      showNote($("hlNote"), "生成失败：" + String((e && e.message) || e));
+      fail("高多层叠层生成失败");
+    }
+  });
   if ($("btnApplyTemplate")) $("btnApplyTemplate").addEventListener("click", applyDesignatorTemplate);
   if ($("desTemplate")) $("desTemplate").addEventListener("change", function () {
     try { $("desTemplateNote").textContent = resolveDesTemplate(this.value).note; } catch (e) {}

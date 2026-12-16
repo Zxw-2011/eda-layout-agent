@@ -215,6 +215,17 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="parity"',
     localOnly: true
+  },
+  {
+    id: 'V11', goal: 'v0.9.10 增量：高多层（10~48 层）参数化叠层与阻抗',
+    evidence: [
+      { file: 'src/highlayer-stackup.js', contains: ['buildStackup', 'CORE_MATERIAL_HI', 'S1000-2M', 'layerAdvisory'] },
+      { file: 'tests/highlayer-stackup.test.js', contains: ['10~48 层对称叠层', '成品厚度守恒', '层数建议口径'] },
+      { file: 'extension/iframe/index.html', contains: ['highLayerCard', 'hlLayers', 'buildHighLayer', 'highLayerAdvisory'] },
+      { file: 'docs/踩坑与解决方案.md', contains: ['8.28 嘉立创阻抗计算神器的原理'] }
+    ],
+    how: 'npm test -- --test-name-pattern="高多层"',
+    localOnly: true
   }
 ];
 
