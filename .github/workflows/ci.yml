@@ -2,27 +2,40 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     name: 测试与可核验产物
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '20'
 
-      - name: 单元测试（全量，含规划/优化/事务/DRC/CPW/扩展）
+      - name: 单元测试（全量，含规划/优化/事务/DRC/CPW/扩展/本地布线）
         run: npm test
 
       - name: 层压库数据自洽校验
         run: node extension/dev/check-stackups.js
 
-      - name: 层压库代码副本防漂移
+      - name: 层压库代码副本与扩展包 md5 防漂移
         run: node extension/dev/sync-stackups.js --check
+
+      - name: 包核验（代码证据 + 测试证据）
+        run: npm run verify:package
 
       - name: 多模型脚本链路自测（mock，不计赛事加分）
         run: node tools/compat-check.mjs --mock
@@ -37,5 +50,6 @@ jobs:
           path: |
             docs/benchmark-报告.md
             docs/模型兼容性实测.md
+            docs/核验报告.md
             reports/*.json
           if-no-files-found: warn

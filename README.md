@@ -1,6 +1,6 @@
 # 叠层感知的布局-布线联合优化 Agent
 
-[![CI](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/ci.yml) [![Pages](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/pages.yml/badge.svg)](https://Zxw-2011.github.io/eda-layout-agent/)
+[![CI](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/ci.yml) [![Pages](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/pages.yml/badge.svg)](https://Zxw-2011.github.io/eda-layout-agent/) [![Release](https://github.com/Zxw-2011/eda-layout-agent/actions/workflows/release.yml/badge.svg)](https://github.com/Zxw-2011/eda-layout-agent/releases) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 > 面向嘉立创 EDA 专业版的「规划 → 布局 → 布线 → 复验」端到端工程闭环工具。
 > 给定叠层与阻抗约束，自研求解器完成层序/线宽规划，再用模拟退火优化元件布局，
@@ -102,7 +102,7 @@
 git clone https://github.com/Zxw-2011/eda-layout-agent.git
 cd eda-layout-agent
 npm install          # 当前无外部依赖，此步仅校验
-npm test             # 49 个用例（Mock 模式，无需 EDA 客户端）
+npm test             # 210 个用例（Mock 模式，无需 EDA 客户端）
 ```
 
 ### 两种运行模式
@@ -127,7 +127,7 @@ lceda-pro doc api --class-name PCB_Document --help
 
 ## 四、测试案例
 
-详见 [docs/验收表.md](docs/验收表.md)。六组可运行测试，共 **49 个用例**：
+详见 [docs/验收表.md](docs/验收表.md)。测试按模块分组，当前全量 **210 个用例**（下表为代表性命令）：
 
 | 案例 | 命令 | 预期结果 |
 |---|---|---|
@@ -151,6 +151,7 @@ eda-layout-agent/
 │   └── pages.yml               # 在线演示页自动部署
 ├── src/
 │   ├── index.js                # 主入口（CLI）
+│   ├── local-router.js         # 本地网格布线器（MST + A*，直连 API 建线）
 │   ├── planner.js              # 叠层阻抗规划器（含 CPW）
 │   ├── optimizer.js            # 模拟退火布局优化器
 │   ├── transaction.js          # 事务引擎（dry-run/commit/rollback）
@@ -165,6 +166,8 @@ eda-layout-agent/
 │   ├── transaction.test.js
 │   ├── drc-repair.test.js
 │   ├── extension.test.js
+│   ├── local-router.test.js
+│   ├── algorithm-parity.test.js
 │   └── fixtures/board.sample.json
 ├── tools/
 │   ├── ai-relay.mjs            # 可选：本机 AI 反代（CORS + Key 托管）
@@ -180,7 +183,7 @@ eda-layout-agent/
 │   ├── data/stackups.json      # 44 个官方层压结构（单一数据源）
 │   ├── dev/                    # harness / mock / 同步与校验脚本
 │   └── README.md
-├── eda-layout-agent-0.9.4.eext # 可直接导入编辑器的扩展包（分层走向/布通率 + GND 铺铜/地孔 + 折叠面板）
+├── eda-layout-agent-0.9.11.eext # 可直接导入编辑器的扩展包（本地网格布线 + AI 求解 + GND 铺铜/地孔 + 多层叠层）
 └── docs/
     ├── 立项解析.md
     ├── 验收表.md
@@ -204,7 +207,7 @@ eda-layout-agent/
 | DRC 自动修复 | `node --test tests/drc-repair.test.js` | 几何修复计划 + 事务原子性 + 改后复验，解不开就不动 |
 | 兼容性实测 | `npm run compat` | 同一版本+同一组样例跑 11 预设，自动填验收表 C 节。密钥只从环境变量读，不入库。离线自测用 `npm run compat:mock`（不计分） |
 | Benchmark | `npm run bench` | 生成验收表 B 节四项指标与 diff，固定种子可复现；`--metrics <json>` 注入真实 EDA 实测数据；`--check` 供 CI 判定 |
-| CI | 推送自动触发 | 49 测试 + 层压库自洽 + 防漂移 + compat 自测 + benchmark 验收 |
+| CI | 推送自动触发 | 210 测试 + 层压库自洽 + 防漂移 + compat 自测 + benchmark 验收 |
 | 在线演示 | Pages 自动部署 | 评审点开链接即可体验，无需装 EDA |
 
 > 完整加分项状态见 [docs/加分项开发清单.md](docs/加分项开发清单.md)，本版变更见 [docs/开发进度-v1.0.md](docs/开发进度-v1.0.md)。
@@ -230,19 +233,19 @@ npm run mcp:real   # 真实模式：需本机嘉立创 EDA 专业版
 
 各家 Agent 的 `mcp.json` 配置样例、工具清单、真实模式前置条件见 [docs/MCP接入说明.md](docs/MCP接入说明.md)。
 
-> 全量测试 **105/105 通过**（其中 MCP 21/21）。安全：本 Server 不接触任何模型 API Key；密钥由 `compat-check` 单独从环境变量读取，职责分离。
+> 全量测试 **210/210 通过**（其中 MCP 21/21）。安全：本 Server 不接触任何模型 API Key；密钥由 `compat-check` 单独从环境变量读取，职责分离。
 
 ---
 
 ## 七、编辑器扩展（插件）
 
-除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.9.4.eext`，
+除 CLI Agent 外，本项目同时提供可直接导入嘉立创 EDA 专业版的扩展包 `eda-layout-agent-0.9.11.eext`，
 把「板况 / 布线与布通率 / AI 闭环 / GND 铺铜与地孔 / 位号 / 叠层阻抗 / 本地求解 / DRC 体检」做成一个分区可折叠的交互面板。顶部菜单只保留一个「打开面板」入口，避免多入口看起来都像面板。
 
 | 面板区块 | 作用 | 是否改数据 |
 | --- | --- | --- |
 | 当前板况 | 工程名、板框尺寸、可动/锁定件数、网络数、重叠对数、当前密度、位号模式与方向 | 只读 |
-| 一句话优化（AI 闭环） | 写一句目标 → 本地受约束优化 → 应用 → 自动布线 → DRC → 把变更清单与 DRC 摘要回灌模型微调 → 再复验；收敛才汇报，一键回滚 | 改坐标（可撤销） |
+| 一句话优化（AI 闭环） | 写一句目标 → 本地受约束优化 → 应用 → 本地网格布线直连 API 建线 → DRC → 模型求解布局/走线（校验后落盘）→ 复验；收敛才汇报，一键回滚 | 改坐标（可撤销） |
 | 叠层与阻抗 | 内置 44 个嘉立创官方层压结构（2/4/6/8 层，`JLC04161H-7628` 这一套代号），按逐层压合厚度与官方 dk 反解单端/差分线宽；**仅 4 层及以上显示**，1/2 层板自动隐藏 | 只读 |
 | 本地求解 | 不调 AI 的纯算法路径，同样受位移上限与重叠硬约束；可开「布通率不足加间距重排」 | 改坐标（可撤销） |
 | DRC 体检 | `checkDetailed` 分组统计，只列 count>0 的类 | 只读 |
@@ -260,10 +263,11 @@ AI 定位是**优化而非重排**：单件位移 ≤120mil、重叠是硬约束
 原位能转就原地转，必要时只在 ±30mil 内避让，元件不动、整组可撤销
 （见 `docs/踩坑与解决方案.md` 8.20~8.24）。
 
-**GND 不跟信号抢通道**：自动布线用 `ignoreNets` 排除地网、用 `RoutingNets` 限定信号网；
-随后在顶/底层铺 GND 铜皮（4 层以上可选内层），按可调网格打地孔阵列（默认 250mil、12/24mil），
-落点避开焊盘、走线与已有地孔；最后只对铜皮确实够不到的地脚补线，`existingPrimitiveMode:"keep"` 保证不删刚建的铜与孔。
-可单独点「只做 GND 铺铜/地孔」执行（见 `docs/踩坑与解决方案.md` 8.26）。
+**不再调用 EDA 自动布线**：信号网由 `src/local-router.js` 的 A* 网格布线器求解（8 方向、换层过孔、按层障碍），
+`applyLocalRouting()` 删除目标网络旧线后直接调用 `pcb_PrimitiveLine.create` / `pcb_PrimitiveVia.create` 建线与打孔；
+GND 不参与信号布线，由顶/底（4 层以上可选内层）铺铜与可调网格地孔阵列（默认 250mil、12/24mil）连通，
+地孔落点避开焊盘、走线与全部已有过孔。AI 模式由模型求解布局与走线，经 `legalize` / `verifyRoutePlan` 校验后才落盘，剩余网络本地补齐。
+布局把既有过孔/独立焊盘/插件孔当固定障碍并加位移惩罚，避免压孔与整板洗乱（见 `docs/踩坑与解决方案.md` 8.29）。
 
 **面板里能看各层怎么走**：读取导线/圆弧/过孔，按铜层着色画 SVG 走线图，逐层统计横/竖/斜长度占比；
 布局代价、重叠对数与信号 / GND 补线 / 综合布通率同屏显示，可切单层查看（见 8.27）。
@@ -271,7 +275,7 @@ AI 定位是**优化而非重排**：单件位移 ≤120mil、重叠是硬约束
 两种模式：**重排位号**（默认，元件间距 ×1.4 给文字让位）/ **不管位号**（可勾「隐藏位号」，等效删位号但可撤销），
 另有历史行为「折进占位」。挤不开的位号留原位并在指标里报数，绝不甩到板外。
 
-**布通率不足自动重排**：本地模式下若自动布线没到 100%，复位后把间距 ×1.35 重排重布，最多 N 次（默认 2）。
+**布通率不足自动重排**：本地模式下若本地网格布线没到 100%，复位后把间距 ×1.35 重排重布，最多 N 次（默认 2）。
 
 **解不开就不动**：合法化推不开的元件保持原位，绝不硬塞——应用前会再按最终坐标数一遍重叠，
 确认是 0 才动手，界面同时显示「解不开 N 个」。
@@ -283,5 +287,18 @@ AI 定位是**优化而非重排**：单件位移 ≤120mil、重叠是硬约束
 `extension/dev/autotest.html` 会自动点按钮并把读数写进 DOM，可无头验收。
 
 安装与验证方法见 [extension/README.md](extension/README.md)。
+
+
+---
+
+## 八、参与贡献与仓库设施
+
+- **PR 流程**：从 `main` 切分支开发，提 PR（自动带模板）→ CI 全绿后合并；规范见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+- **Issue 模板**：Bug 报告 / 功能建议（`.github/ISSUE_TEMPLATE/`），安全漏洞请走私密报告（[SECURITY.md](SECURITY.md)）。
+- **CI**：`.github/workflows/ci.yml` 跑全量测试、层压库校验与防漂移、多模型自测、Benchmark 判定，并上传核验产物。
+- **代码安全**：CodeQL 静态分析 + Dependabot 自动依赖更新（GitHub Actions / npm）。
+- **发布**：推送 `v*` 标签触发 `release.yml`，自动校验 md5、打包 `.eext` 并创建 GitHub Release。
+- **在线演示**：`pages.yml` 在 `main` 更新后自动部署 GitHub Pages。
+- **变更记录**：[CHANGELOG.md](CHANGELOG.md)；许可证：[Apache-2.0](LICENSE)。
 
 `#嘉立创EDA AI生态热身赛`
