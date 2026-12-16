@@ -171,6 +171,17 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="层名映射|圆弧折线|走向分类|布通率|布线快照"',
     localOnly: true
+  },
+  {
+    id: 'V7', goal: 'v0.9.6 增量：载流能力与线宽安全核算（IPC-2221B）',
+    evidence: [
+      { file: 'extension/js/index.js', contains: ['ampCapacity', 'ampMinWidth', 'parseNetCurrents', 'ampCheckTraces'] },
+      { file: 'extension/iframe/index.html', contains: ['ampacityCard', 'ampCurrent', 'btnAmpCheck', 'readTraceWidths', 'IPC-2221B'] },
+      { file: 'tests/extension.test.js', contains: ['载流：IPC-2221B', '载流：电流反算', '载流：走线细颈'] },
+      { file: 'src/ampacity.js', contains: ['IPC-2221B', 'currentCapacity', 'minWidthForCurrent'] }
+    ],
+    how: 'npm test -- --test-name-pattern="载流"',
+    localOnly: true
   }
 ];
 

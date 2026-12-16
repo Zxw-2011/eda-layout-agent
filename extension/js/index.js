@@ -3739,6 +3739,52 @@ var edaEsbuildExportName = (function () {
     return Math.round(((lo + hi) / 2) * 10) / 10;
   }
 
+  // ---------------------------------------------------------------- 载流（IPC-2221B），与面板同款
+  var OZ_TO_MIL = 1.378;
+  function ampK(layer) { return layer === "inner" ? 0.024 : 0.048; }
+  function ampCapacity(widthMil, oz, deltaT, layer) {
+    var area = widthMil * oz * OZ_TO_MIL;
+    return ampK(layer) * Math.pow(deltaT, 0.44) * Math.pow(area, 0.725);
+  }
+  function ampMinWidth(currentA, oz, deltaT, layer) {
+    if (!(currentA > 0) || !(oz > 0) || !(deltaT > 0)) return 0;
+    var area = Math.pow(currentA / (ampK(layer) * Math.pow(deltaT, 0.44)), 1 / 0.725);
+    return area / (oz * OZ_TO_MIL);
+  }
+  function parseNetCurrents(text) {
+    var out = {};
+    (text || "").split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^\s*([^=:：]+?)\s*[=:：]\s*([0-9.]+)\s*A?\s*$/);
+      if (!m) return;
+      var a = Number(m[2]);
+      if (isFinite(a) && a > 0) out[m[1].trim()] = a;
+    });
+    return out;
+  }
+  function ampCheckTraces(traces, netCurrents, oz, deltaT, layer) {
+    var necks = [], byNet = {};
+    traces.forEach(function (t) {
+      if (!t || !t.net) return;
+      var cur = netCurrents[t.net];
+      if (!(cur > 0)) return;
+      var w = t.width || 0;
+      if (!(w > 0)) return;
+      (byNet[t.net] || (byNet[t.net] = [])).push(w);
+    });
+    Object.keys(byNet).forEach(function (net) {
+      var cur = netCurrents[net];
+      var need = ampMinWidth(cur, oz, deltaT, layer);
+      var widths = byNet[net];
+      var minW = Math.min.apply(null, widths);
+      if (minW + 1e-9 < need) {
+        necks.push({ net: net, actual: Math.round(minW * 100) / 100, need: Math.round(need * 100) / 100,
+          capacity: Math.round(ampCapacity(minW, oz, deltaT, layer) * 1000) / 1000, current: cur, count: widths.length });
+      }
+    });
+    necks.sort(function (a, b) { return (b.need - b.actual) - (a.need - a.actual); });
+    return { checked: Object.keys(byNet).length, necks: necks };
+  }
+
   function stackContext(rec) {
     var layers = (rec && rec.layers) || [];
     var totalMm = 0;
@@ -5995,6 +6041,10 @@ var edaEsbuildExportName = (function () {
       innerDielectricMil: innerDielectricMil,
       diffZ0: diffZ0,
       widthForDiffZ0: widthForDiffZ0,
+      ampCapacity: ampCapacity,
+      ampMinWidth: ampMinWidth,
+      parseNetCurrents: parseNetCurrents,
+      ampCheckTraces: ampCheckTraces,
       polygonPoints: polygonPoints,
       padExtent: padExtent,
       readSilkTexts: readSilkTexts,

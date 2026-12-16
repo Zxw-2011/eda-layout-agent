@@ -14,7 +14,7 @@ test('扩展：导出菜单入口 + 内部算法', () => {
   for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'unifyDesignatorDirection', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate', 'ampCapacity', 'ampMinWidth', 'parseNetCurrents', 'ampCheckTraces']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -654,4 +654,42 @@ test('布线快照：按层统计长度、走向占比与地孔数', () => {
   assert.equal(thru.groundVias, 1);
   assert.equal(snap.viaCount, 2);
   assert.equal(snap.groundViaCount, 1);
+});
+
+test('载流：IPC-2221B 外层载流约为内层两倍', () => {
+  const outer = I.ampCapacity(20, 1, 10, 'outer');
+  const inner = I.ampCapacity(20, 1, 10, 'inner');
+  assert.ok(Math.abs(outer / inner - 2) < 0.01, `外/内载流比应≈2，实际 ${outer / inner}`);
+});
+
+test('载流：电流反算最小线宽往返一致', () => {
+  const w = I.ampMinWidth(2, 1, 10, 'outer');
+  assert.ok(w > 0 && w < 500, `最小线宽应合理，实际 ${w}`);
+  const cap = I.ampCapacity(w, 1, 10, 'outer');
+  assert.ok(Math.abs(cap - 2) / 2 < 0.001, `反算线宽载流应回到 2A，实际 ${cap}`);
+  assert.ok(I.ampMinWidth(4, 1, 10, 'outer') > w, '电流越大线宽越宽');
+  assert.ok(I.ampMinWidth(2, 2, 10, 'outer') < w, '铜越厚线宽越窄');
+});
+
+test('载流：解析网络电流文本', () => {
+  const m = I.parseNetCurrents('VBUS=2\nGND: 1.5A\n3V3：0.8\nbad line\nV-=3');
+  assert.equal(m.VBUS, 2);
+  assert.equal(m.GND, 1.5);
+  assert.equal(m['3V3'], 0.8);
+  assert.equal(m['V-'], 3);
+  assert.equal(Object.keys(m).length, 4);
+});
+
+test('载流：走线细颈检查只报宽度不足的网络', () => {
+  const traces = [
+    { net: 'VBUS', width: 5 }, { net: 'VBUS', width: 12 },
+    { net: 'GND', width: 40 }, { net: 'SIG', width: 6 }
+  ];
+  const currents = { VBUS: 2, GND: 2, SIG: 0.2 };
+  const r = I.ampCheckTraces(traces, currents, 1, 10, 'outer');
+  assert.equal(r.checked, 3, '只检查有电流且有走线的网络');
+  assert.equal(r.necks.length, 1, '仅 VBUS 细颈（最窄 5mil 不足）');
+  assert.equal(r.necks[0].net, 'VBUS');
+  assert.equal(r.necks[0].actual, 5);
+  assert.ok(r.necks[0].need > 5);
 });

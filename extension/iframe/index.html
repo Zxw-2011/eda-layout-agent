@@ -198,6 +198,37 @@
     <div class="note hidden" id="routeNote"></div>
   </details>
 
+  <!-- 载流能力 -->
+  <details class="card" id="ampacityCard">
+    <summary>载流与线宽安全（IPC-2221B） <span class="hint" id="ampacitySummary">未核算</span></summary>
+    <div class="row">
+      <label class="field">电流 <input type="number" id="ampCurrent" value="1" min="0.01" max="200" step="0.1" style="width:60px" /> A</label>
+      <label class="field">温升 <input type="number" id="ampDeltaT" value="10" min="1" max="100" step="1" style="width:52px" /> ℃</label>
+      <label class="field">铜厚 <input type="number" id="ampOz" value="1" min="0.25" max="6" step="0.25" style="width:52px" /> oz</label>
+      <label class="field">层别
+        <select id="ampLayer"><option value="outer">外层</option><option value="inner">内层</option></select>
+      </label>
+      <button id="btnAmpCalc" class="small">反算最小线宽</button>
+    </div>
+    <div class="note hidden" id="ampCalcNote"></div>
+    <div class="row" style="margin-top:8px">
+      <label class="field full">网络电流（每行「网名=电流A」，如 VBUS=2 / GND=2）：
+        <textarea id="ampNetCurrent" rows="2" placeholder="VBUS=2&#10;GND=2"></textarea>
+      </label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="btnAmpCheck" class="small">检查走线细颈</button>
+      <span class="hint">按上表电流逐网络比对实际线宽，列出不足的细颈</span>
+    </div>
+    <div class="scroll hidden" id="ampNeckWrap" style="max-height:160px;margin-top:8px">
+      <table>
+        <thead><tr><th>网络</th><th class="num">实际 mil</th><th class="num">需要 mil</th><th class="num">载流 A</th></tr></thead>
+        <tbody id="ampNeckBody"></tbody>
+      </table>
+    </div>
+    <div class="note hidden" id="ampCheckNote"></div>
+  </details>
+
   <!-- AI 闭环 -->
   <details class="card ai" id="aiCard" open>
     <summary>一句话优化（AI 闭环） <span class="hint" id="aiBackend">未配置</span></summary>
@@ -550,6 +581,52 @@
       if (diffZ0(er, h, mid, s, t) > target) lo = mid; else hi = mid;
     }
     return Math.round(((lo + hi) / 2) * 10) / 10;
+  }
+
+  // ---------------------------------------------------------------- 载流（IPC-2221B）
+  var OZ_TO_MIL = 1.378; // 1oz ≈ 1.378mil
+  function ampK(layer) { return layer === "inner" ? 0.024 : 0.048; }
+  function ampCapacity(widthMil, oz, deltaT, layer) {
+    var area = widthMil * oz * OZ_TO_MIL;
+    return ampK(layer) * Math.pow(deltaT, 0.44) * Math.pow(area, 0.725);
+  }
+  function ampMinWidth(currentA, oz, deltaT, layer) {
+    if (!(currentA > 0) || !(oz > 0) || !(deltaT > 0)) return 0;
+    var area = Math.pow(currentA / (ampK(layer) * Math.pow(deltaT, 0.44)), 1 / 0.725);
+    return area / (oz * OZ_TO_MIL);
+  }
+  function parseNetCurrents(text) {
+    var out = {};
+    (text || "").split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^\s*([^=:：]+?)\s*[=:：]\s*([0-9.]+)\s*A?\s*$/);
+      if (!m) return;
+      var a = Number(m[2]);
+      if (isFinite(a) && a > 0) out[m[1].trim()] = a;
+    });
+    return out;
+  }
+  function ampCheckTraces(traces, netCurrents, oz, deltaT, layer) {
+    var necks = [], byNet = {};
+    traces.forEach(function (t) {
+      if (!t || !t.net) return;
+      var cur = netCurrents[t.net];
+      if (!(cur > 0)) return;
+      var w = t.width || 0;
+      if (!(w > 0)) return;
+      (byNet[t.net] || (byNet[t.net] = [])).push(w);
+    });
+    Object.keys(byNet).forEach(function (net) {
+      var cur = netCurrents[net];
+      var need = ampMinWidth(cur, oz, deltaT, layer);
+      var widths = byNet[net];
+      var minW = Math.min.apply(null, widths);
+      if (minW + 1e-9 < need) {
+        necks.push({ net: net, actual: Math.round(minW * 100) / 100, need: Math.round(need * 100) / 100,
+          capacity: Math.round(ampCapacity(minW, oz, deltaT, layer) * 1000) / 1000, current: cur, count: widths.length });
+      }
+    });
+    necks.sort(function (a, b) { return (b.need - b.actual) - (a.need - a.actual); });
+    return { checked: Object.keys(byNet).length, necks: necks };
   }
 
   // ---------------------------------------------------------------- 布局算法
@@ -6203,6 +6280,30 @@
     return summarizeRouting({ lines: lines, arcs: arcs, vias: vias, bbox: ctx.bbox, layerNames: names });
   }
 
+  /** 读当前走线的 {net,width,layer}，供载流细颈检查 */
+  async function readTraceWidths() {
+    var traces = [];
+    try {
+      if (eda.pcb_PrimitiveLine && eda.pcb_PrimitiveLine.getAll) {
+        var ll = (await eda.pcb_PrimitiveLine.getAll()) || [];
+        for (var i = 0; i < ll.length; i++) traces.push({
+          net: String(ll[i].getState_Net && ll[i].getState_Net() || ""),
+          width: Number(ll[i].getState_LineWidth()) || 0,
+          layer: Number(ll[i].getState_Layer()) || 1
+        });
+      }
+      if (eda.pcb_PrimitiveArc && eda.pcb_PrimitiveArc.getAll) {
+        var aa = (await eda.pcb_PrimitiveArc.getAll()) || [];
+        for (var j = 0; j < aa.length; j++) traces.push({
+          net: String(aa[j].getState_Net && aa[j].getState_Net() || ""),
+          width: Number(aa[j].getState_LineWidth()) || 0,
+          layer: Number(aa[j].getState_Layer()) || 1
+        });
+      }
+    } catch (e) {}
+    return traces;
+  }
+
   var SVG_NS = "http://www.w3.org/2000/svg";
   function svgEl(tag, attrs) {
     var el = document.createElementNS(SVG_NS, tag);
@@ -7006,6 +7107,46 @@
     }
   });
   $("btnCalc").addEventListener("click", function () { calcImp(false); });
+  if ($("btnAmpCalc")) $("btnAmpCalc").addEventListener("click", function () {
+    var cur = Number($("ampCurrent").value), dt = Number($("ampDeltaT").value);
+    var oz = Number($("ampOz").value), layer = $("ampLayer").value;
+    if (!(cur > 0) || !(dt > 0) || !(oz > 0)) { showNote($("ampCalcNote"), "电流/温升/铜厚须为正数"); return; }
+    var w = ampMinWidth(cur, oz, dt, layer);
+    var cap = ampCapacity(w, oz, dt, layer);
+    showNote($("ampCalcNote"), num(cur, 2) + " A / " + num(dt, 1) + " ℃ / " + num(oz, 2) +
+      " oz " + (layer === "inner" ? "内层" : "外层") + " → 最小线宽 " + num(w, 1) + " mil（" +
+      num(w / MM2MIL, 3) + " mm），该线宽载流约 " + num(cap, 2) + " A。", "ok");
+    $("ampacitySummary").textContent = "反算 " + num(w, 1) + " mil";
+  });
+  if ($("btnAmpCheck")) $("btnAmpCheck").addEventListener("click", async function () {
+    var btn = $("btnAmpCheck"); btn.disabled = true; busy(true, "读取走线并核算载流…");
+    try {
+      var currents = parseNetCurrents($("ampNetCurrent").value);
+      var names = Object.keys(currents);
+      if (!names.length) { showNote($("ampCheckNote"), "请先按「网名=电流A」填写至少一行网络电流"); return; }
+      var dt = Number($("ampDeltaT").value) || 10, oz = Number($("ampOz").value) || 1;
+      var layer = $("ampLayer").value || "outer";
+      var traces = await readTraceWidths();
+      var r = ampCheckTraces(traces, currents, oz, dt, layer);
+      var body = $("ampNeckBody"); body.innerHTML = "";
+      r.necks.forEach(function (n) {
+        var tr = document.createElement("tr");
+        tr.innerHTML = "<td>" + esc(n.net) + "</td><td class=\"num\">" + num(n.actual, 2) +
+          "</td><td class=\"num\">" + num(n.need, 2) + "</td><td class=\"num\">" + num(n.capacity, 2) + " / " + num(n.current, 2) + "</td>";
+        body.appendChild(tr);
+      });
+      show($("ampNeckWrap"));
+      var text = r.necks.length ? "发现 " + r.necks.length + " 个网络存在细颈（共检查 " + r.checked + " 个网络）" :
+        "检查 " + r.checked + " 个网络，未发现载流不足的走线";
+      showNote($("ampCheckNote"), text, r.necks.length ? "" : "ok");
+      $("ampacitySummary").textContent = text;
+      logLine("  载流核算：" + text);
+    } catch (e) {
+      fail("载流核算失败：" + String((e && e.message) || e));
+    } finally {
+      btn.disabled = false; busy(false, "");
+    }
+  });
   if ($("impModel")) $("impModel").addEventListener("change", function () { saveCfg(); calcImp(true); });
   if ($("innerRefMil")) $("innerRefMil").addEventListener("change", function () { saveCfg(); calcImp(true); });
   $("btnSaveCfg").addEventListener("click", saveCfg);
