@@ -265,7 +265,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(r.status, { ...CORS, "Content-Type": "application/json; charset=utf-8" });
       res.end(t);
     } catch (e) {
-      json(res, 502, { error: String((e && e.message) || e) });
+      json(res, 502, { error: safeErrorText(e) });
     }
     return;
   }
