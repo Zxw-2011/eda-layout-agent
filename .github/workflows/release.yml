@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 测试并发布扩展包
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 层压库与包自洽校验
+        run: |
+          node extension/dev/check-stackups.js
+          node extension/dev/sync-stackups.js --check
+
+      - name: 生成扩展包并校验 md5
+        id: pack
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          ext = 'extension'
+          cfg = json.load(open(os.path.join(ext, 'extension.json'), encoding='utf-8'))
+          ver = cfg['version']
+          bad = [k for k, v in cfg['files'].items() if hashlib.md5(open(os.path.join(ext, k.lstrip('/')), 'rb').read()).hexdigest() != v]
+          if bad:
+              raise SystemExit('md5 mismatch: ' + ', '.join(bad))
+          out = f'eda-layout-agent-{ver}.eext'
+          with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+              for rel in ['extension.json'] + list(cfg['files']):
+                  z.write(os.path.join(ext, rel.lstrip('/')), rel.lstrip('/'))
+          print('built', out, os.path.getsize(out))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write(f'version={ver}\nfile={out}\n')
+          PY
+
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          gh release create "$TAG" "${{ steps.pack.outputs.file }}" \
+            --title "eda-layout-agent $TAG（扩展包 v${{ steps.pack.outputs.version }}）" \
+            --generate-notes

@@ -1,0 +1,46 @@
+name: Bug 报告
+description: 报告扩展面板、布线/布局结果或工具链的问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量提供可复现的信息。安全漏洞请勿公开提交，见 SECURITY.md。
+  - type: input
+    id: component
+    attributes:
+      label: 涉及组件
+      placeholder: 例如：扩展面板 0.9.11 / tools/benchmark / CLI / MCP Server
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题现象
+      description: 发生了什么？期望是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开工程（层数、板框尺寸、是否有插件孔）
+        2. 在面板点击 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      placeholder: 操作系统 / Node 版本 / 嘉立创 EDA 版本 / 扩展包版本 / 是否本地求解或 AI 模式
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 截图 / DRC 摘要
+      render: text
+    validations:
+      required: false

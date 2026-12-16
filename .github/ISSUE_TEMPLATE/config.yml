@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 在线演示与使用说明
+    url: https://Zxw-2011.github.io/eda-layout-agent/
+    about: 先看演示页与 README，很多问题可以在文档里找到答案
+  - name: 安全漏洞私下报告
+    url: https://github.com/Zxw-2011/eda-layout-agent/security/advisories/new
+    about: 请勿在公开 Issue 中披露漏洞细节

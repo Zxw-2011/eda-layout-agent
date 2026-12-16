@@ -90,7 +90,9 @@ for (const rel of declared) {
     console.warn(`! 声明了但文件不存在：${rel}`);
     continue;
   }
-  const md5 = crypto.createHash("md5").update(fs.readFileSync(abs)).digest("hex");
+  // 行尾归一成 LF 再算 md5：Windows 工作区 CRLF 与 CI/仓库 LF 必须得到同一哈希
+  const norm = fs.readFileSync(abs, "utf8").replace(/\r\n/g, "\n");
+  const md5 = crypto.createHash("md5").update(Buffer.from(norm, "utf8")).digest("hex");
   if (ext.files[rel] !== md5) {
     if (checkOnly) {
       console.error(`✗ md5 过期：${rel}`);
