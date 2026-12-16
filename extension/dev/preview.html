@@ -824,6 +824,16 @@
     </div>
 
     <div class="row" style="margin-top:9px">
+      <label class="field">模型 <select id="impModel">
+        <option value="all">全部（微带/差分/带状线/CPWG）</option>
+        <option value="microstrip">表层微带</option>
+        <option value="diff">表层差分</option>
+        <option value="stripline">内层带状线</option>
+        <option value="cpwg">表层 CPWG</option>
+      </select></label>
+      <label class="field">内层参考 <input type="number" id="innerRefMil" value="0" min="0" max="300" step="1" style="width:52px" /> mil（0=自动）</label>
+    </div>
+    <div class="row" style="margin-top:6px">
       <label class="field">单端 <input type="number" id="targetZ0" value="50" min="20" max="140" step="1" /> Ω</label>
       <label class="field">差分 <input type="number" id="targetDiff" value="90" min="40" max="200" step="5" /> Ω</label>
       <label class="field">间距 <input type="number" id="gapMil" value="6" min="3" max="60" step="1" /> mil</label>
@@ -5373,29 +5383,41 @@
   function calcImp(silent) {
     if (!activeStack) { if (!silent) fail("请先刷新板况"); return; }
     var z = Number($("targetZ0").value), zd = Number($("targetDiff").value), gap = Number($("gapMil").value);
+    var model = $("impModel") ? $("impModel").value : "all";
+    var manualRef = $("innerRefMil") ? Number($("innerRefMil").value) : 0;
     if (!isFinite(z) || z <= 0) { fail("单端目标阻抗无效"); return; }
+    var want = function (m) { return model === "all" || model === m; };
 
     var rows = [];
-    var w = widthForZ0(activeStack.er, activeStack.hMil, 1.4, z);
-    rows.push({ label: "单端 " + num(z) + " Ω", w: w, z: microstripZ0(activeStack.er, activeStack.hMil, w, 1.4) });
-    if (isFinite(zd) && zd > 0 && isFinite(gap) && gap > 0) {
+    if (want("microstrip")) {
+      var w = widthForZ0(activeStack.er, activeStack.hMil, 1.4, z);
+      rows.push({ label: "表层微带 " + num(z) + " Ω", w: w, z: microstripZ0(activeStack.er, activeStack.hMil, w, 1.4) });
+    }
+    if (want("diff") && isFinite(zd) && zd > 0 && isFinite(gap) && gap > 0) {
       var wd = widthForDiffZ0(activeStack.er, activeStack.hMil, gap, 1.4, zd);
-      rows.push({ label: "差分 " + num(zd) + " Ω / " + num(gap) + " mil", w: wd, z: diffZ0(activeStack.er, activeStack.hMil, wd, gap, 1.4) });
+      rows.push({ label: "表层差分 " + num(zd) + " Ω / " + num(gap) + " mil", w: wd, z: diffZ0(activeStack.er, activeStack.hMil, wd, gap, 1.4) });
     }
     // 多层板：内层带状线与带地 CPW（表层 RF，缝隙按间距比）
     if (activeStack.copperLayers >= 4) {
-      var innerH = innerDielectricMil(activeStack.layers);
-      if (innerH > 0) {
+      var innerH = (isFinite(manualRef) && manualRef > 0) ? manualRef : innerDielectricMil(activeStack.layers);
+      if (want("stripline") && innerH > 0) {
         var ws = widthForStripline(activeStack.er, innerH, 1.4, z);
         rows.push({ label: "内层带状线 " + num(z) + " Ω（两参考面 " + num(innerH, 1) + " mil）", w: ws, z: striplineZ0(activeStack.er, innerH, ws, 1.4) });
       }
-      var gr = Math.max(0.1, Math.min(1, gap / Math.max(6, z / 10)));
-      var wc = widthForCpwg(activeStack.er, activeStack.hMil, gr, z);
-      rows.push({ label: "表层 CPWG " + num(z) + " Ω（缝/宽 " + num(gr, 2) + "）", w: wc, z: cpwgZ0(activeStack.er, activeStack.hMil, wc, gr, 1.4) });
+      if (want("cpwg")) {
+        var gr = Math.max(0.1, Math.min(1, gap / Math.max(6, z / 10)));
+        var wc = widthForCpwg(activeStack.er, activeStack.hMil, gr, z);
+        rows.push({ label: "表层 CPWG " + num(z) + " Ω（缝/宽 " + num(gr, 2) + "）", w: wc, z: cpwgZ0(activeStack.er, activeStack.hMil, wc, gr, 1.4) });
+      }
     }
 
     var body = $("calcBody");
     body.innerHTML = "";
+    if (!rows.length) {
+      var empty = document.createElement("tr");
+      empty.innerHTML = '<td colspan="4">当前模型不适用：内层带状线 / CPWG 仅在 4 层及以上提供；1/2 层请选表层微带或差分。</td>';
+      body.appendChild(empty);
+    }
     rows.forEach(function (r) {
       var tr = document.createElement("tr");
       tr.innerHTML = "<td>" + esc(r.label) + "</td>" +
@@ -5406,6 +5428,7 @@
     });
     show($("calcResult"));
 
+    if (!rows.length) { show($("calcResult")); if (!silent) done("当前模型无可用结果"); return; }
     var maxW = Math.max.apply(null, rows.map(function (r) { return r.w; }));
     var minW = Math.min.apply(null, rows.map(function (r) { return r.w; }));
     if (maxW > 60) showNote($("calcNote"), "最宽 " + num(maxW, 1) + " mil — 介质太厚，密集板布不下；换更薄 PP 结构（如 JLC04161H-1080）。");
@@ -6257,6 +6280,8 @@
     silkGap: 16,
     silkOrientation: "auto",
     silkFont: 40,
+    impModel: "all",
+    innerRefMil: 0,
     growOnFail: true,
     growRounds: 2,
     gndSkip: true,
@@ -6308,6 +6333,8 @@
     if ($("silkOrientation")) $("silkOrientation").value = normalizeOrientation(cfg.silkOrientation || cfg.desOrientation || "auto");
     $("silkFont").value = cfg.silkFont == null ? 40 : cfg.silkFont;
     if (cfg.silkFont) SILK_FONT = Number(cfg.silkFont) || SILK_FONT;
+    if ($("impModel")) $("impModel").value = cfg.impModel || "all";
+    if ($("innerRefMil")) $("innerRefMil").value = cfg.innerRefMil == null ? 0 : cfg.innerRefMil;
     $("growOnFail").checked = cfg.growOnFail !== false;
     $("growRounds").value = cfg.growRounds == null ? 2 : cfg.growRounds;
     $("gndSkip").checked = cfg.gndSkip !== false;
@@ -6344,6 +6371,8 @@
     if (!isFinite(cfg.silkGap) || cfg.silkGap < 0) cfg.silkGap = 16;
     cfg.silkOrientation = silkOrientation();
     cfg.silkFont = Number($("silkFont").value) || 40;
+    if ($("impModel")) cfg.impModel = $("impModel").value || "all";
+    if ($("innerRefMil")) { cfg.innerRefMil = Number($("innerRefMil").value); if (!isFinite(cfg.innerRefMil) || cfg.innerRefMil < 0) cfg.innerRefMil = 0; }
     cfg.growOnFail = $("growOnFail").checked;
     cfg.growRounds = Number($("growRounds").value);
     cfg.gndSkip = $("gndSkip").checked;
@@ -7443,6 +7472,8 @@
     }
   });
   $("btnCalc").addEventListener("click", function () { calcImp(false); });
+  if ($("impModel")) $("impModel").addEventListener("change", function () { saveCfg(); calcImp(true); });
+  if ($("innerRefMil")) $("innerRefMil").addEventListener("change", function () { saveCfg(); calcImp(true); });
   $("btnSaveCfg").addEventListener("click", saveCfg);
   $("btnTest").addEventListener("click", testConnection);
   $("btnRun").addEventListener("click", function () { runClosedLoop(); });
