@@ -106,14 +106,49 @@ eda.pcb_Document.startAutoRouting  function
 
 ---
 
-## 待办：需 PCB 文档激活后补测
+## 客户端打开后重新勘查（2026-12-16）
 
-- 事务开启 → 提交 → 回滚完整链路（当前空编辑器无画布，报 UNSUPPORTED）
-- `PCB_Drc.check()` 返回结构（违规数组字段）
+用户打开嘉立创 EDA 专业版客户端并载入 `Li555 Breathing LED` 工程（bridge 4.1.126.e878aa07，
+会话 `7c3dcd22`，origin=user，`doctor` connected/versionMatch/resultChannel 全 true）。
+用 `lceda-pro doc api` 静态查询得到关键结论：
+
+**此前"卡探针"的差分对/等长组写回 API 不在 `DMT_Board`，而在 `PCB_Drc`。**
+`DMT_Board` 只有 7 个板子管理方法（createBoard/copyBoard/getBoardInfo/...），无规则写回。
+`PCB_Drc` 实际提供（签名已核对）：
+
+```
+createDifferentialPair(name, positiveNet, negativeNet) -> boolean
+deleteDifferentialPair(name) / modifyDifferentialPairName / ...PositiveNet / ...NegativeNet
+getAllDifferentialPairs() -> Array<IPCB_DifferentialPairItem>
+createEqualLengthNetGroup(name, nets:Array<string>, color:null|{r,g,b,alpha}) -> boolean
+deleteEqualLengthNetGroup / modifyEqualLengthNetGroupName
+addNetToEqualLengthNetGroup(name, net:string|Array<string>) -> boolean
+removeNetFromEqualLengthNetGroup / getAllEqualLengthNetGroups()
+createNetClass(name, nets:Array<string>, color) / deleteNetClass / ...Name
+addNetToNetClass / removeNetFromNetClass / getAllNetClasses()
+getNetRules() / overwriteNetRules(netRules:Array<object>) -> boolean
+getNetByNetRules / overwriteNetByNetRules / getRegionRules / overwriteRegionRules
+createPadPairGroup / getAllPadPairGroups / getPadPairGroupMinWireLength
+checkDetailed({includeGroups:true}) -> IPCB_DrcResult
+getDrcResult() -> 最近一次 DRC 结果
+```
+
+→ 加分项 #5「差分对/等长组规则写回」、#6「阻抗驱动布线约束」的探针前置已解除，改为可做（待写回实测）。
+
+**实测状态**：用户在真实工程打开后，`lceda-pro invoke` 的只读探针两次 `REQUEST_TIMEOUT`
+（60s / 120s，`executionState:UNKNOWN_OR_STILL_RUNNING`），未能取到返回值；
+故下列运行时项仍待补测，不能据静态签名假定通过。
+
+## 待办：需真实工程 + invoke 成功返回后补测
+
+- 事务开启 → 提交 → 回滚完整链路（此前空编辑器无画布报 UNSUPPORTED）
+- `PCB_Drc.check()` / `checkDetailed()` 返回结构（违规数组字段、分组字段）
 - `startAutoRouting` 的 job 状态字段与 `state:'completed'` 判定
 - `getGeometry()` 引脚坐标回读
+- 上述差分对/等长组/网络类写回方法的真实写入与回读（静态签名已有，缺运行时验证）
 
-> 这四项是第 2 步之后真实模式开发的前置，拿到真实 `.eprj3` 后立即补测。
+> invoke 超时原因待查（可能是 invoke 通道在该会话上未响应，或工程正忙）；
+> 静态 `doc api` 查询不受影响，已确认签名可用。
 
 ---
 
