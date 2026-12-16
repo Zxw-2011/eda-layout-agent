@@ -70,3 +70,18 @@ export function rectInBoard(r, bbox, edge) {
   const m = edge == null ? (bbox.margin == null ? 15 : bbox.margin) : edge;
   return r.x0 >= bbox.x0 + m && r.x1 <= bbox.x1 - m && r.y0 >= bbox.y0 + m && r.y1 <= bbox.y1 - m;
 }
+
+// ---------------------------------------------------------------- 载流（A3 增量）
+// 与 extension/js/index.js、extension/iframe/index.html 的 amp* 同款；
+// 由 tests/algorithm-parity.test.js 锁定逐字一致。
+export const OZ_TO_MIL_CORE = 1.378;
+export function ampKCore(layer) { return layer === 'inner' ? 0.024 : 0.048; }
+export function ampCapacityCore(widthMil, oz, deltaT, layer) {
+  const area = widthMil * oz * OZ_TO_MIL_CORE;
+  return ampKCore(layer) * Math.pow(deltaT, 0.44) * Math.pow(area, 0.725);
+}
+export function ampMinWidthCore(currentA, oz, deltaT, layer) {
+  if (!(currentA > 0) || !(oz > 0) || !(deltaT > 0)) return 0;
+  const area = Math.pow(currentA / (ampKCore(layer) * Math.pow(deltaT, 0.44)), 1 / 0.725);
+  return area / (oz * OZ_TO_MIL_CORE);
+}

@@ -204,6 +204,17 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="位号模板"',
     localOnly: true
+  },
+  {
+    id: 'V10', goal: 'v0.9.9 增量：面板与入口算法契约防漂移',
+    evidence: [
+      { file: 'src/algorithm-core.js', contains: ['ampCapacityCore', 'ampMinWidthCore', 'makeRng', 'rectHit'] },
+      { file: 'tests/algorithm-parity.test.js', contains: ['IDENTICAL', 'parity:', '逐字一致'] },
+      { file: 'extension/js/index.js', contains: ['ampCapacity', 'ampMinWidth', 'resolveDesTemplate'] },
+      { file: 'extension/iframe/index.html', contains: ['function ampCapacity', 'function ampMinWidth', 'function parseNetlist'] }
+    ],
+    how: 'npm test -- --test-name-pattern="parity"',
+    localOnly: true
   }
 ];
 

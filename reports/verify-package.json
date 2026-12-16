@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 16,
-    "codeOk": 16,
-    "localOnly": 6,
-    "testsPass": 174,
+    "claims": 17,
+    "codeOk": 17,
+    "localOnly": 7,
+    "testsPass": 194,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-16T14:09:18.761Z"
+    "generatedAt": "2026-12-16T14:12:04.963Z"
   },
   "claims": [
     {
@@ -444,13 +444,47 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V10",
+      "goal": "v0.9.9 增量：面板与入口算法契约防漂移",
+      "how": "npm test -- --test-name-pattern=\"parity\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "src/algorithm-core.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/algorithm-parity.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 174,
-    "pass": 174,
+    "tests": 194,
+    "pass": 194,
     "fail": 0,
-    "rawTail": "# tests 174\n# pass 174\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 194\n# pass 194\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }
