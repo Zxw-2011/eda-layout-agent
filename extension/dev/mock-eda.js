@@ -82,6 +82,7 @@
               getState_Y: function () { return st.y + dy; },
               getState_Rotation: function () { return 0; },
               getState_Net: function () { return nets[idx] || null; },
+              getState_Layer: function () { return 1; },
               getState_Pad: function () { return shape; }
             };
           })(i, ox, oy));
@@ -98,29 +99,38 @@
   var pours = [], vias = [], lines = [], arcs = [];
 
   // 预览用走线：顶层以横线为主，底层以竖线为主，另给两根斜向圆弧和接地过孔
+  var routeSeq = 0;
   (function seedRouting() {
     function line(net, layer, x1, y1, x2, y2, width) {
-      return {
-        getState_Net: function () { return net; },
-        getState_Layer: function () { return layer; },
-        getState_StartX: function () { return x1; },
-        getState_StartY: function () { return y1; },
-        getState_EndX: function () { return x2; },
-        getState_EndY: function () { return y2; },
-        getState_LineWidth: function () { return width; }
+      var rec = { id: "ln_" + (++routeSeq), net: net, layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, width: width };
+      rec.obj = {
+        getState_PrimitiveId: function () { return rec.id; },
+        getState_Net: function () { return rec.net; },
+        getState_Layer: function () { return rec.layer; },
+        getState_StartX: function () { return rec.x1; },
+        getState_StartY: function () { return rec.y1; },
+        getState_EndX: function () { return rec.x2; },
+        getState_EndY: function () { return rec.y2; },
+        getState_LineWidth: function () { return rec.width; }
       };
+      rec.rec = rec;
+      return rec;
     }
     function arc(net, layer, x1, y1, x2, y2, angle, width) {
-      return {
-        getState_Net: function () { return net; },
-        getState_Layer: function () { return layer; },
-        getState_StartX: function () { return x1; },
-        getState_StartY: function () { return y1; },
-        getState_EndX: function () { return x2; },
-        getState_EndY: function () { return y2; },
-        getState_ArcAngle: function () { return angle; },
-        getState_LineWidth: function () { return width; }
+      var rec = { id: "arc_" + (++routeSeq), net: net, layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, angle: angle, width: width };
+      rec.obj = {
+        getState_PrimitiveId: function () { return rec.id; },
+        getState_Net: function () { return rec.net; },
+        getState_Layer: function () { return rec.layer; },
+        getState_StartX: function () { return rec.x1; },
+        getState_StartY: function () { return rec.y1; },
+        getState_EndX: function () { return rec.x2; },
+        getState_EndY: function () { return rec.y2; },
+        getState_ArcAngle: function () { return rec.angle; },
+        getState_LineWidth: function () { return rec.width; }
       };
+      rec.rec = rec;
+      return rec;
     }
     lines.push(
       line('BAT+', 1, 760, 830, 1240, 830, 10),
@@ -352,23 +362,62 @@
       getAll: async function (net) {
         return vias.filter(function (v) { return net == null || v.net === net; })
           .map(function (v) { return v.obj; });
+      },
+      delete: async function (ids) {
+        var list = Array.isArray(ids) ? ids : [ids];
+        var set = {};
+        list.forEach(function (x) { set[typeof x === "string" ? x : x && x.id] = true; });
+        for (var i = vias.length - 1; i >= 0; i--) if (set[vias[i].id]) vias.splice(i, 1);
+        return true;
       }
     },
     pcb_PrimitiveLine: {
       getAll: async function (net, layer) {
         return lines.filter(function (l) {
-          return (net == null || l.getState_Net() === net) &&
-            (layer == null || Number(l.getState_Layer()) === Number(layer));
-        });
+          return (net == null || l.net === net) &&
+            (layer == null || Number(l.layer) === Number(layer));
+        }).map(function (l) { return l.obj; });
+      },
+      create: async function (net, layer, x1, y1, x2, y2, width) {
+        var rec = { id: "ln_" + (++routeSeq), net: net, layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, width: width || 10 };
+        rec.obj = {
+          getState_PrimitiveId: function () { return rec.id; },
+          getState_Net: function () { return rec.net; },
+          getState_Layer: function () { return rec.layer; },
+          getState_StartX: function () { return rec.x1; },
+          getState_StartY: function () { return rec.y1; },
+          getState_EndX: function () { return rec.x2; },
+          getState_EndY: function () { return rec.y2; },
+          getState_LineWidth: function () { return rec.width; }
+        };
+        lines.push(rec);
+        return rec.obj;
+      },
+      delete: async function (ids) {
+        var list = Array.isArray(ids) ? ids : [ids];
+        var set = {};
+        list.forEach(function (x) { set[typeof x === "string" ? x : x && x.id] = true; });
+        for (var i = lines.length - 1; i >= 0; i--) if (set[lines[i].id]) lines.splice(i, 1);
+        return true;
       }
     },
     pcb_PrimitiveArc: {
       getAll: async function (net, layer) {
         return arcs.filter(function (a) {
-          return (net == null || a.getState_Net() === net) &&
-            (layer == null || Number(a.getState_Layer()) === Number(layer));
-        });
+          return (net == null || a.net === net) &&
+            (layer == null || Number(a.layer) === Number(layer));
+        }).map(function (a) { return a.obj; });
+      },
+      delete: async function (ids) {
+        var list = Array.isArray(ids) ? ids : [ids];
+        var set = {};
+        list.forEach(function (x) { set[typeof x === "string" ? x : x && x.id] = true; });
+        for (var i = arcs.length - 1; i >= 0; i--) if (set[arcs[i].id]) arcs.splice(i, 1);
+        return true;
       }
+    },
+    pcb_PrimitivePad: {
+      getAll: async function () { return []; }
     },
     pcb_PrimitiveAttribute: {
       getAll: async function (layer) {

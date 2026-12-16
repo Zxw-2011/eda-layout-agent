@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 18,
-    "codeOk": 18,
-    "localOnly": 8,
-    "testsPass": 201,
+    "claims": 19,
+    "codeOk": 19,
+    "localOnly": 9,
+    "testsPass": 210,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-16T14:16:53.100Z"
+    "generatedAt": "2026-12-16T14:43:15.789Z"
   },
   "claims": [
     {
@@ -512,13 +512,53 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V12",
+      "goal": "v0.9.11 增量：本地网格布线直连 API + AI 求解 + 布局避孔",
+      "how": "npm test -- --test-name-pattern=\"本地布线|布局代价\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "docs/踩坑与解决方案.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 201,
-    "pass": 201,
+    "tests": 210,
+    "pass": 210,
     "fail": 0,
-    "rawTail": "# tests 201\n# pass 201\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 210\n# pass 210\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

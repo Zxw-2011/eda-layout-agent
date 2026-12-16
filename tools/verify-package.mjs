@@ -226,6 +226,18 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="高多层"',
     localOnly: true
+  },
+  {
+    id: 'V12', goal: 'v0.9.11 增量：本地网格布线直连 API + AI 求解 + 布局避孔',
+    evidence: [
+      { file: 'src/local-router.js', contains: ['routeBoard', 'verifyRoutePlan', 'segmentHitsRect'] },
+      { file: 'tests/local-router.test.js', contains: ['本地布线', 'autoRouting', '逐字同源'] },
+      { file: 'extension/js/index.js', contains: ['applyLocalRouting', 'readRouteGeometry', 'pcb_PrimitiveLine.create', '0.6 * disp'] },
+      { file: 'extension/iframe/index.html', contains: ['aiSolveStep', 'applyAiRoutes', 'AI_SOLVE_SYS', '本地网格布线'] },
+      { file: 'docs/踩坑与解决方案.md', contains: ['8.29 本地网格布线'] }
+    ],
+    how: 'npm test -- --test-name-pattern="本地布线|布局代价"',
+    localOnly: true
   }
 ];
 
