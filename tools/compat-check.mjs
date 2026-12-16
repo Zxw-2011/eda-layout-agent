@@ -103,15 +103,17 @@ async function runProvider(p, { mock, timeout }) {
     const t0 = Date.now();
     try {
       const out = await callModel(p, { system: SYSTEM, user: c.user, key, timeout });
-      const passed = c.check(parseJson(out.content));
-      results.push({ id: c.id, passed, ms: Date.now() - t0, model: out.model });
+      // 报告只落本地可验证的结论（通过/失败），模型返回的文本与错误详情不写入产物
+      const passed = c.check(parseJson(out.content)) === true;
+      results.push({ id: c.id, passed, ms: Date.now() - t0 });
     } catch (e) {
-      results.push({ id: c.id, passed: false, ms: Date.now() - t0, error: String(e?.message || e).slice(0, 200) });
+      console.error(`[compat-check] ${p.id}/${c.id} 调用失败：`, e?.message || e);
+      results.push({ id: c.id, passed: false, ms: Date.now() - t0, error: 'CALL_FAILED' });
     }
   }
   const passed = results.every(r => r.passed);
   return {
-    id: p.id, vendor: p.vendor, name: p.name, model: results[0]?.model || p.model,
+    id: p.id, vendor: p.vendor, name: p.name, model: p.model,
     status: passed ? 'PASS' : 'FAIL', keyConfigured: !!key, cases: results
   };
 }

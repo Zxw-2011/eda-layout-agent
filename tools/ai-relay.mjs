@@ -19,7 +19,9 @@
  *   node tools/ai-relay.mjs --mock                 # 离线演示：本地造一个方案，不请求外部
  *
  * 参数：--port 49620 | --host 127.0.0.1 | --base <url> | --model <name> | --key <sk-...>
- *       --timeout 120000 | --allow <host1,host2>   # 反代白名单（默认放行全部，仅本机监听）
+ *       --timeout 120000 | --allow <host1,host2>   # 追加反代白名单
+ *       反代默认只放行内置 AI 厂商与本地 Ollama；自定义/自建网关的 origin 用 --allow 添加
+ *       （例：--allow api.example.com 或 --allow http://192.168.1.5:8000）。
  *
  * 接口：
  *   GET  /health                → { ok, mock, base, model, hasKey }
@@ -31,6 +33,7 @@
 
 import http from "node:http";
 import { parseArgs } from "node:util";
+import { PROVIDERS } from "./providers.mjs";
 
 const { values: argv } = parseArgs({
   options: {
@@ -53,6 +56,60 @@ const KEY = argv.key || process.env.AI_API_KEY || "";
 const TIMEOUT = Number(argv.timeout);
 const MOCK = !!argv.mock;
 const ALLOW = argv.allow ? argv.allow.split(",").map((s) => s.trim()).filter(Boolean) : [];
+
+// 反代白名单：默认仅内置 AI 厂商 + 本地 Ollama；--allow 可追加 host 或完整 origin。
+const ALLOWED_ORIGINS = new Map();
+function allowOrigin(origin) {
+  if (typeof origin === "string" && /^https?:\/\//.test(origin)) ALLOWED_ORIGINS.set(origin, origin);
+}
+for (const p of PROVIDERS) {
+  if (!p.base) continue;
+  try { allowOrigin(new URL(p.base).origin); } catch (e) { /* 忽略无效内置地址 */ }
+}
+allowOrigin("http://localhost:11434");
+for (const entry of ALLOW) {
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(entry);
+  try {
+    const u = new URL(hasScheme ? entry : "https://" + entry);
+    if (!/^https?:$/.test(u.protocol)) continue;
+    allowOrigin(u.origin);
+    if (!hasScheme) allowOrigin(u.origin.replace(/^https:/, "http:"));
+  } catch (e) { /* 忽略无效白名单项 */ }
+}
+
+/** 按 origin 在白名单里精确匹配，返回白名单中的原始值（不直接使用请求里的字符串） */
+function matchAllowedOrigin(origin) {
+  for (const allowed of ALLOWED_ORIGINS.keys()) {
+    if (allowed === origin) return allowed;
+  }
+  return null;
+}
+
+/** 只回传异常消息文本，不序列化异常对象或堆栈 */
+function safeErrorText(e) {
+  if (e && typeof e.message === "string" && e.message) return e.message.slice(0, 400);
+  return "未知错误";
+}
+
+/** 路径逐段重编码，阻断向白名单 origin 之外注入路径 */
+function safePath(pathname) {
+  const segs = String(pathname || "/").split("/").map(function (seg) {
+    let raw = seg;
+    try { raw = decodeURIComponent(seg); } catch (e) { /* 保留原段 */ }
+    return encodeURIComponent(raw);
+  });
+  const out = segs.join("/");
+  return out.charAt(0) === "/" ? out : "/" + out;
+}
+
+/** 查询串重新编码，键和值都走 encodeURIComponent */
+function safeQuery(searchParams) {
+  const pairs = [];
+  for (const [k, v] of searchParams.entries()) {
+    pairs.push(encodeURIComponent(k) + "=" + encodeURIComponent(v));
+  }
+  return pairs.length ? "?" + pairs.join("&") : "";
+}
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -101,10 +158,11 @@ async function timedFetch(url, init) {
 /** 通用反代：按面板给的 URL/headers/body 原样转发 */
 async function proxy(payload) {
   let target;
-  try { target = new URL(payload.url); } catch (e) { throw new Error("url 非法：" + payload.url); }
+  try { target = new URL(payload.url); } catch (e) { throw new Error("url 非法：" + String(payload.url).slice(0, 200)); }
   if (!/^https?:$/.test(target.protocol)) throw new Error("只允许 http/https");
-  if (ALLOW.length && !ALLOW.includes(target.host)) {
-    throw new Error(`目标 ${target.host} 不在 --allow 白名单内`);
+  const origin = matchAllowedOrigin(target.origin);
+  if (!origin) {
+    throw new Error(`目标 ${target.origin} 不在白名单内；自定义端点请启动 relay 时用 --allow 添加`);
   }
 
   const method = (payload.method || "POST").toUpperCase();
@@ -112,8 +170,10 @@ async function proxy(payload) {
   const init = { method, headers };
   if (payload.body != null) init.body = typeof payload.body === "string" ? payload.body : JSON.stringify(payload.body);
 
+  // 只由白名单 origin + 重编码后的 path/query 拼目标 URL，不直接透传用户给的整条 URL
+  const safeUrl = origin + safePath(target.pathname) + safeQuery(target.searchParams);
   const t0 = Date.now();
-  const r = await timedFetch(target.toString(), init);
+  const r = await timedFetch(safeUrl, init);
   const text = await r.text();
   return { status: r.status, ok: r.ok, body: text, ms: Date.now() - t0 };
 }
@@ -168,7 +228,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); res.end(); return; }
 
   if (req.method === "GET" && url.pathname === "/health") {
-    return json(res, 200, { ok: true, mock: MOCK, base: MOCK ? "mock" : BASE, model: MODEL, hasKey: !!KEY, proxy: true, allow: ALLOW });
+    return json(res, 200, { ok: true, mock: MOCK, base: MOCK ? "mock" : BASE, model: MODEL, hasKey: !!KEY, proxy: true, allow: [...ALLOWED_ORIGINS.keys()] });
   }
 
   // 通用反代
@@ -179,7 +239,7 @@ const server = http.createServer(async (req, res) => {
       const r = await proxy(body);
       return json(res, 200, r);
     } catch (e) {
-      return json(res, 502, { error: String((e && e.message) || e) });
+      return json(res, 502, { error: safeErrorText(e) });
     }
   }
 
@@ -193,7 +253,7 @@ const server = http.createServer(async (req, res) => {
         : await chat(body.messages, body);
       return json(res, 200, { ...out, ms: Date.now() - t0 });
     } catch (e) {
-      return json(res, 502, { error: String((e && e.message) || e) });
+      return json(res, 502, { error: safeErrorText(e) });
     }
   }
 
@@ -215,7 +275,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   console.log(`AI relay 已启动：http://${HOST}:${PORT}`);
-  console.log(`  通用反代 : POST /proxy（任意厂商，面板自己拼请求）`);
+  console.log(`  通用反代 : POST /proxy（仅白名单 origin 内转发，面板自己拼请求）`);
   console.log(`  便捷通道 : POST /ai/chat（OpenAI 兼容，Key 放 relay 端）${KEY ? " · 已配置 Key" : " · 未配置 Key"}`);
   console.log(`  模式     : ${MOCK ? "离线 mock" : "转发到 " + BASE}`);
   console.log(`  健康检查 : http://${HOST}:${PORT}/health`);

@@ -255,7 +255,7 @@ AI 定位是**优化而非重排**：单件位移 ≤120mil、重叠是硬约束
 
 模型接入是通用的：11 个预设覆盖 `openai / anthropic / gemini / ollama` 四种协议，
 可自定义 base、模型名、Key、超时与任意请求头；温度 / top_p / 最大长度交回厂商默认，不写死在界面里。
-某家 CORS 被拦时可切 `tools/ai-relay.mjs` 本机反代。
+某家 CORS 被拦时可切 `tools/ai-relay.mjs` 本机反代（默认只放行内置厂商 + 本地 Ollama，自定义端点用 `--allow host` 追加白名单）。
 
 **位号是真的会动**：位号不是自由文本，而是 `pcb_PrimitiveAttribute`（key=Designator，丝印层 3/4），
 所以能按文字外框算出真实占位，再逐个挪到元件四周不压焊盘、不压别人位号、不出板的位置。
