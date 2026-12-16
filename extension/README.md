@@ -76,7 +76,7 @@ Anthropic 的 `max_tokens` 属于必填项，内部固定 4096，不算可调参
 
 - **直连**（默认）：扩展直接用 `eda.sys_ClientUrl.request` 调厂商接口。EDA 已允许扩展联网，多数厂商能通。
 - **经本机中转**：若某家不返回 `Access-Control-Allow-Origin` 被浏览器拦，勾上「经本机中转」，
-  用 `node tools/ai-relay.mjs` 起个本地反代（`POST /proxy` 原样转发，Key 可留在本机）。
+  用 `node tools/ai-relay.mjs` 起个本地反代（`POST /proxy` 只放行内置厂商与本地 Ollama 白名单，重编码路径后转发；自定义端点需加 `--allow host`，Key 可留在本机）。
 
 ---
 
