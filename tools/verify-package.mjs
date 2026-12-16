@@ -193,6 +193,17 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="BOM/网表"',
     localOnly: true
+  },
+  {
+    id: 'V9', goal: 'v0.9.8 增量：位号排布批量模板',
+    evidence: [
+      { file: 'extension/js/index.js', contains: ['DES_TEMPLATES', 'resolveDesTemplate', 'ringStep', 'corners'] },
+      { file: 'extension/iframe/index.html', contains: ['desTemplate', 'btnApplyTemplate', 'applyDesignatorTemplate', 'DES_TEMPLATES'] },
+      { file: 'tests/extension.test.js', contains: ['位号模板：四预设', '位号模板：corners'] },
+      { file: 'src/designator-templates.js', contains: ['PRESETS', 'resolveTemplate', 'ringOffsets'] }
+    ],
+    how: 'npm test -- --test-name-pattern="位号模板"',
+    localOnly: true
   }
 ];
 

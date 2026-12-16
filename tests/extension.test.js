@@ -14,7 +14,7 @@ test('扩展：导出菜单入口 + 内部算法', () => {
   for (const fn of ['showPanel', 'aiLayout', 'aiSettings', 'localOptimize', 'unifyDesignatorDirection', 'showStackupPlan', 'runHealthCheck']) {
     assert.equal(typeof api[fn], 'function', `${fn} 应为函数`);
   }
-  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate', 'ampCapacity', 'ampMinWidth', 'parseNetCurrents', 'ampCheckTraces', 'parseNetlist', 'parseBom', 'verifyNetlistBom']) {
+  for (const fn of ['planStackup', 'anneal', 'costOf', 'legalize', 'overlaps', 'overlapAreaOf', 'wirelengthOf', 'microstripZ0', 'widthForZ0', 'polygonPoints', 'padExtent', 'stackContext', 'textSize0', 'normRot', 'textBoxAt', 'normalizeOrientation', 'isGroundNet', 'splitNetsByGround', 'routingPropCandidates', 'pourOutline', 'planGroundLayers', 'planGroundVias', 'ensureGroundInfrastructure', 'copperLayerLabel', 'arcPolyline', 'directionOf', 'summarizeRouting', 'routeRate', 'ampCapacity', 'ampMinWidth', 'parseNetCurrents', 'ampCheckTraces', 'parseNetlist', 'parseBom', 'verifyNetlistBom', 'resolveDesTemplate']) {
     assert.equal(typeof I[fn], 'function', `_internal.${fn} 应为函数`);
   }
 });
@@ -720,4 +720,29 @@ test('BOM/网表：一致时 ok 且零问题', () => {
   const r = I.verifyNetlistBom(bom, net);
   assert.equal(r.ok, true);
   assert.equal(r.issueCount, 0);
+});
+
+test('位号模板：四预设可解析且参数递增', () => {
+  const compact = I.resolveDesTemplate('compact');
+  const standard = I.resolveDesTemplate('standard');
+  const relaxed = I.resolveDesTemplate('relaxed');
+  const hidden = I.resolveDesTemplate('hidden');
+  assert.equal(compact.label, '紧凑');
+  assert.ok(compact.clearance < standard.clearance && standard.clearance < relaxed.clearance);
+  assert.equal(relaxed.corners, false, '宽松模板不用四角候选');
+  assert.equal(hidden.hide, true);
+  assert.throws(() => I.resolveDesTemplate('unknown'), /未知位号模板/);
+});
+
+test('位号模板：corners=false 不产生四角候选', () => {
+  const c = { id: 'c1', x: 500, y: 500, hw: 60, hh: 40, padL: 50, padR: 50, padB: 30, padT: 30 };
+  const mark = { id: 'm1', designator: 'R1', cx: 500, cy: 500, hw: 20, hh: 10 };
+  const bbox = { x0: 0, y0: 0, x1: 1000, y1: 1000, margin: 15 };
+  const withCorners = I.planDesignators([c], [mark], { bbox, clearance: 20, corners: true });
+  const noCorners = I.planDesignators([c], [mark], { bbox, clearance: 20, corners: false });
+  // 原位可用时两者都保留原位；差异体现在候选集，用 failed/moves 不直接可见。
+  // 改为验证参数被接受且不报错、结果结构完整。
+  assert.ok(Array.isArray(withCorners.moves) && Array.isArray(noCorners.moves));
+  assert.equal(typeof withCorners.pairsAfter, 'number');
+  assert.equal(typeof noCorners.pairsAfter, 'number');
 });

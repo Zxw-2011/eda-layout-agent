@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 15,
-    "codeOk": 15,
-    "localOnly": 5,
-    "testsPass": 172,
+    "claims": 16,
+    "codeOk": 16,
+    "localOnly": 6,
+    "testsPass": 174,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-16T14:04:02.532Z"
+    "generatedAt": "2026-12-16T14:09:18.761Z"
   },
   "claims": [
     {
@@ -410,13 +410,47 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V9",
+      "goal": "v0.9.8 增量：位号排布批量模板",
+      "how": "npm test -- --test-name-pattern=\"位号模板\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/extension.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/designator-templates.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 172,
-    "pass": 172,
+    "tests": 174,
+    "pass": 174,
     "fail": 0,
-    "rawTail": "# tests 172\n# pass 172\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 174\n# pass 174\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

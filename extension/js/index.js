@@ -3833,6 +3833,19 @@ var edaEsbuildExportName = (function () {
     };
   }
 
+  // ---------------------------------------------------------------- 位号排布模板，与 src/designator-templates.js 同款
+  var DES_TEMPLATES = {
+    compact:  { label: "紧凑", clearance: 8,  padGap: 4,  edge: 10, ringStep: 14, corners: true,  hide: false },
+    standard: { label: "标准", clearance: 12, padGap: 6,  edge: 15, ringStep: 20, corners: true,  hide: false },
+    relaxed:  { label: "宽松", clearance: 20, padGap: 10, edge: 25, ringStep: 30, corners: false, hide: false },
+    hidden:   { label: "隐藏", clearance: 0,  padGap: 0,  edge: 0,  ringStep: 0,  corners: false, hide: true }
+  };
+  function resolveDesTemplate(name) {
+    var t = DES_TEMPLATES[String(name || "").toLowerCase()];
+    if (!t) throw new Error("未知位号模板：" + name);
+    return JSON.parse(JSON.stringify(t));
+  }
+
   function stackContext(rec) {
     var layers = (rec && rec.layers) || [];
     var totalMm = 0;
@@ -4804,6 +4817,8 @@ var edaEsbuildExportName = (function () {
     var edge = o.edge == null ? (bbox && bbox.margin != null ? bbox.margin : 15) : o.edge;
     var orient = normalizeOrientation(o.orientation);
     var orientationOnly = !!o.orientationOnly;
+    var ringStep = o.ringStep == null ? 20 : Math.max(1, Number(o.ringStep) || 20);
+    var corners = o.corners !== false;
     var rotPenalty = o.rotPenalty == null ? 30 : Number(o.rotPenalty) || 0;
     var keepBonus = o.keepBonus == null ? 160 : Number(o.keepBonus) || 0;
     var rots = orient === "horizontal" ? [0] : orient === "vertical" ? [90] : [0, 90];
@@ -4870,19 +4885,21 @@ var edaEsbuildExportName = (function () {
             cands.push({ x: mk.cx, y: mk.cy - d0, rot: rot, pen: s * 8, why: "下移" });
           }
         } else {
-          var rings = [clearance, clearance + hh + 20, clearance + hh + 20 + Math.max(40, hh + 30)];
+          var rings = [clearance, clearance + hh + ringStep, clearance + hh + ringStep + Math.max(2 * ringStep, hh + ringStep + 10)];
           for (var r = 0; r < rings.length; r++) {
             var g = rings[r];
             var dirs = [
               { x: comp.x, y: py0 - g - hh, why: "下方" },
               { x: comp.x, y: py1 + g + hh, why: "上方" },
               { x: px1 + g + hw, y: comp.y, why: "右侧" },
-              { x: px0 - g - hw, y: comp.y, why: "左侧" },
+              { x: px0 - g - hw, y: comp.y, why: "左侧" }
+            ];
+            if (corners) dirs = dirs.concat([
               { x: px1 + g + hw, y: py0 - g - hh, why: "右下" },
               { x: px0 - g - hw, y: py0 - g - hh, why: "左下" },
               { x: px1 + g + hw, y: py1 + g + hh, why: "右上" },
               { x: px0 - g - hw, y: py1 + g + hh, why: "左上" }
-            ];
+            ]);
             for (var d = 0; d < dirs.length; d++) {
               cands.push({
                 x: dirs[d].x, y: dirs[d].y, rot: rot,
@@ -6096,6 +6113,7 @@ var edaEsbuildExportName = (function () {
       parseNetlist: parseNetlist,
       parseBom: parseBom,
       verifyNetlistBom: verifyNetlistBom,
+      resolveDesTemplate: resolveDesTemplate,
       polygonPoints: polygonPoints,
       padExtent: padExtent,
       readSilkTexts: readSilkTexts,
