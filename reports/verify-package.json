@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 21,
-    "codeOk": 21,
-    "localOnly": 11,
-    "testsPass": 217,
+    "claims": 22,
+    "codeOk": 22,
+    "localOnly": 12,
+    "testsPass": 227,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-20T05:29:34.537Z"
+    "generatedAt": "2026-12-20T06:15:54.084Z"
   },
   "claims": [
     {
@@ -632,13 +632,53 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V15",
+      "goal": "v0.9.14：全局排布 / 芯片占地禁布 / 固定元件与网络层勾选 / 只跑本地一次完成且进度不回退",
+      "how": "npm test -- --test-name-pattern=\"全局排布|只跑本地|四处排布器|勾选列表\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "src/placement.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/placement.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 217,
-    "pass": 217,
+    "tests": 227,
+    "pass": 227,
     "fail": 0,
-    "rawTail": "# tests 217\n# pass 217\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 227\n# pass 227\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

@@ -66,15 +66,17 @@ test('本地布线：多焊盘网络用 MST 连接全部引脚', () => {
 });
 
 test('本地布线：两个网络各自连通且互不短路', () => {
-  const obstacles = [
-    { x0: 180, y0: 200, x1: 260, y1: 280, net: 'N2' },
-    { x0: 340, y0: 160, x1: 400, y1: 240, net: 'N3' }
-  ];
   const nets = [
     { net: 'N1', points: [{ x: 100, y: 100 }, { x: 600, y: 400 }] },
     { net: 'N2', points: [{ x: 100, y: 480 }, { x: 600, y: 120 }] },
     { net: 'N3', points: [{ x: 420, y: 400 }, { x: 540, y: 500 }] }
   ];
+  const obstacles = [
+    { x0: 180, y0: 200, x1: 260, y1: 280, net: 'N2' },
+    { x0: 340, y0: 160, x1: 400, y1: 240, net: 'N3' }
+  ];
+  // 真实板每个焊盘都是异网障碍；补上焊盘后布线器才能提前避让，不给后布网络留死路
+  for (const n of nets) for (const p of n.points) obstacles.push({ x0: p.x - 10, x1: p.x + 10, y0: p.y - 10, y1: p.y + 10, net: n.net });
   const r = routeBoard({ bbox, nets, obstacles, rules });
   assert.equal(r.routed, 3);
   assert.equal(verifyRoutePlan({ segments: r.segments, vias: r.vias }, { bbox, obstacles, rules }).ok, true, JSON.stringify(verifyRoutePlan({ segments: r.segments, vias: r.vias }, { bbox, obstacles, rules })));
@@ -153,13 +155,15 @@ test('面板与预览：readRouteGeometry 依赖的 padExtent 必须同源存在
   }
 });
 
-test('只跑本地：清空旧线必须在 try 内，且布线失败不能判为达标', () => {
+test('只跑本地：写回全部在 try 内，不预清旧线，布线失败不判达标', () => {
   const frm = fs.readFileSync(path.join(root, 'extension/iframe/index.html'), 'utf8');
   const prev = fs.readFileSync(path.join(root, 'extension/dev/preview.html'), 'utf8');
   const site = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
   for (const src of [frm, prev, site]) {
-    assert.ok(/try\s*\{\s*var cleared0 = await clearAllRouting\(await readRouteGeometry\(\)\)/.test(src),
-      '清空旧线异常必须被 catch 捕获并恢复按钮');
+    const run = src.slice(src.indexOf('async function runClosedLoop'), src.indexOf('async function rollbackAll'));
+    assert.ok(/try\s*\{[\s\S]*globalPlace\(/.test(run), '排布/写回必须在 try 内，异常可提示并恢复按钮');
+    assert.ok(!/var cleared0 = await clearAllRouting/.test(run), '闭环开始处不得预清旧走线');
+    assert.ok(!/applyPositions\(baseline, "AI布局-重排复位"\)/.test(run), '重试不得自动复位布局');
     assert.ok(/var routedAll = !route \|\| \(!route\.error &&/.test(src),
       '布线报错时必须判为未达标');
   }
@@ -318,4 +322,47 @@ test('布局修复：丝印/元件占位重叠能被推开', async () => {
   const left = I.repairPlacement(comps, bbox, 4, 30);
   assert.equal(left.length, 0, JSON.stringify(left));
   assert.ok(Math.abs(comps[1].x - comps[0].x) >= 44);
+});
+
+test('本地布线：焊盘接入短线不得斜穿异网焊盘（首尾不直接改写接入格）', () => {
+  const bbox2 = { x0: 420, y0: 60, x1: 2020, y1: 1540, margin: 15 };
+  const obstacles = [
+    { x0: 1079.25, x1: 1110.75, y0: 719.25, y1: 750.75, net: 'VBUS', kind: 'pad', layer: 1 },
+    { x0: 1079.25, x1: 1110.75, y0: 769.25, y1: 800.75, net: 'BAT+', kind: 'pad', layer: 1 },
+    { x0: 1079.25, x1: 1110.75, y0: 819.25, y1: 850.75, net: 'PROG', kind: 'pad', layer: 1 }
+  ];
+  const r = routeBoard({
+    bbox: bbox2,
+    nets: [{ net: 'PROG', points: [{ x: 830, y: 650 }, { x: 1095, y: 835 }], width: 10 }],
+    obstacles, rules
+  });
+  assert.equal(r.routed, 1);
+  assert.equal(r.verify.ok, true, JSON.stringify(r.verify.errors));
+});
+
+test('本地布线：多排序策略至少一种能全布通且校验通过', () => {
+  const bbox2 = { x0: 420, y0: 60, x1: 2020, y1: 1540, margin: 15 };
+  const pts = {
+    A: [{ x: 600, y: 400 }, { x: 1200, y: 900 }, { x: 1500, y: 500 }],
+    B: [{ x: 700, y: 1200 }, { x: 1300, y: 700 }],
+    C: [{ x: 900, y: 500 }, { x: 1100, y: 1200 }]
+  };
+  const obstacles = [];
+  for (const n of Object.keys(pts)) for (const p of pts[n]) obstacles.push({ x0: p.x - 14, x1: p.x + 14, y0: p.y - 14, y1: p.y + 14, net: n, kind: 'pad', layer: 1 });
+  const nets = Object.keys(pts).map((net) => ({ net, points: pts[net], width: 10 }));
+  let best = null;
+  for (const order of ['short', 'pins', 'long', 'name']) {
+    const p = routeBoard({ bbox: bbox2, nets, obstacles, rules: { ...rules, order } });
+    if (p.verify.ok && p.failed.length === 0) { best = p; break; }
+  }
+  assert.ok(best, '至少一种排序应全布通');
+});
+
+test('本地布线：校验失败不得清空已有走线（保住进度）', () => {
+  for (const f of ['extension/js/index.js', 'extension/iframe/index.html']) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(!/plan\.verify && !plan\.verify\.ok\)\s*\{\s*res\.cleared = await clearAllRouting/.test(src),
+      f + ' 校验失败仍会清空旧走线');
+    assert.ok(!/plan\.error\)\s*\{[^}]*clearAllRouting/.test(src), f + ' 求解失败仍会清空旧走线');
+  }
 });

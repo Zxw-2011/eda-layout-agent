@@ -254,13 +254,25 @@ const CLAIMS = [
   {
     id: 'V14', goal: 'v0.9.13 修复：只跑本地无响应 / 旧线清空异常静默 / 布线失败误判达标',
     evidence: [
-      { file: 'tests/local-router.test.js', contains: ['padExtent 必须同源存在', '清空旧线必须在 try 内', '布线失败不能判为达标'] },
-      { file: 'extension/iframe/index.html', contains: ['function padExtent', 'var cleared0 = await clearAllRouting', '!route.error &&'] },
-      { file: 'extension/dev/preview.html', contains: ['function padExtent', 'var cleared0 = await clearAllRouting', '!route.error &&'] },
-      { file: 'site/index.html', contains: ['function padExtent', 'var cleared0 = await clearAllRouting', '!route.error &&'] },
+      { file: 'tests/local-router.test.js', contains: ['padExtent 必须同源存在', '写回全部在 try 内', '布线失败不判达标'] },
+      { file: 'extension/iframe/index.html', contains: ['function padExtent', '!route.error &&'] },
+      { file: 'extension/dev/preview.html', contains: ['function padExtent', '!route.error &&'] },
+      { file: 'site/index.html', contains: ['function padExtent', '!route.error &&'] },
       { file: 'CHANGELOG.md', contains: ['0.9.13', '只跑本地'] }
     ],
     how: 'npm test -- --test-name-pattern="只跑本地|padExtent"',
+    localOnly: true
+  },
+  {
+    id: 'V15', goal: 'v0.9.14：全局排布 / 芯片占地禁布 / 固定元件与网络层勾选 / 只跑本地一次完成且进度不回退',
+    evidence: [
+      { file: 'src/placement.js', contains: ['placeAll', 'isChipComponent', 'chipKeepoutIssues', 'lockedIds'] },
+      { file: 'tests/placement.test.js', contains: ['芯片占地内不得放任何其他元件', '勾选不动的元件保持原位', '四处排布器逐字同源', '不再自动复位布局', '改用勾选列表'] },
+      { file: 'extension/iframe/index.html', contains: ['fixedCompList', 'routeNetList', 'globalPlace', 'applyLockPrefs', 'force: localOnly', '丝印/障碍重排'] },
+      { file: 'src/local-router.js', contains: ['markSegment', 'usedViaTrackMask', 'usedTrackViaMask', 'isPadPoint', 'orderMode'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.14', '进度回退', '全局排布器'] }
+    ],
+    how: 'npm test -- --test-name-pattern="全局排布|只跑本地|四处排布器|勾选列表"',
     localOnly: true
   }
 ];

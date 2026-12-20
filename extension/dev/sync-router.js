@@ -38,10 +38,36 @@ function replaceIn(file, block, check) {
 const block = buildBlock();
 const check = process.argv.includes('--check');
 let ok = true;
+
+// 全局排布器：同样单向同步，防止入口/面板/预览各自漂移
+const placementSrc = path.join(root, 'src', 'placement.js');
+const P_START = '  // <<PLACEMENT_START>>';
+const P_END = '  // <<PLACEMENT_END>>';
+function buildPlacementBlock() {
+  const code = fs.readFileSync(placementSrc, 'utf8')
+    .replace(/^export\s+/gm, '')
+    .replace(/\r\n/g, '\n');
+  const indented = code.split('\n').map((line) => (line ? '  ' + line : line)).join('\n');
+  return P_START + '\n' + indented.trimEnd() + '\n' + P_END;
+}
+function replaceBlock(file, start, end, nextBlock, doCheck) {
+  const text = fs.readFileSync(file, 'utf8');
+  const a = text.indexOf(start);
+  const b = text.indexOf(end);
+  if (a < 0 || b < 0 || b < a) throw new Error(file + ': ' + start + ' 标记缺失');
+  const next = text.slice(0, a) + nextBlock + text.slice(b + end.length);
+  if (doCheck) return next === text;
+  fs.writeFileSync(file, next, 'utf8');
+  return true;
+}
+
+const pBlock = buildPlacementBlock();
 for (const file of targets) {
-  const same = replaceIn(file, block, check);
+  const sameRouter = replaceIn(file, block, check);
+  const samePlace = replaceBlock(file, P_START, P_END, pBlock, check);
+  const same = sameRouter && samePlace;
   ok = ok && same;
   console.log((same ? '✓ ' : '✗ ') + path.relative(root, file));
 }
 if (check && !ok) process.exit(1);
-console.log(check ? '本地布线器与 src 一致' : '本地布线器已同步到两端');
+console.log(check ? '本地布线器/全局排布器与 src 一致' : '本地布线器/全局排布器已同步到两端');

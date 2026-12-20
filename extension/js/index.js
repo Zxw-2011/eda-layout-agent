@@ -4154,6 +4154,20 @@ var edaEsbuildExportName = (function () {
       for (var ix = 0; ix < cols; ix++) { m[ix] = 1; m[(rows - 1) * cols + ix] = 1; }
       for (var iy = 0; iy < rows; iy++) { m[iy * cols] = 1; m[iy * cols + cols - 1] = 1; }
     }
+    /** 按格点到线段精确距离标记占用，避免斜向短引线的包围盒把两侧整片格误封 */
+    function markSegment(mask, sg, radius) {
+      var rx0 = Math.min(sg.x1, sg.x2) - radius, rx1 = Math.max(sg.x1, sg.x2) + radius;
+      var ry0 = Math.min(sg.y1, sg.y2) - radius, ry1 = Math.max(sg.y1, sg.y2) + radius;
+      var ix0 = Math.max(0, Math.floor((rx0 - x0) / grid));
+      var ix1 = Math.min(cols - 1, Math.ceil((rx1 - x0) / grid));
+      var iy0 = Math.max(0, Math.floor((ry0 - y0) / grid));
+      var iy1 = Math.min(rows - 1, Math.ceil((ry1 - y0) / grid));
+      for (var iy = iy0; iy <= iy1; iy++) {
+        for (var ix = ix0; ix <= ix1; ix++) {
+          if (segDist(nodeX(ix), nodeY(iy), sg.x1, sg.y1, sg.x2, sg.y2) <= radius + 1e-6) mask[iy * cols + ix] = 1;
+        }
+      }
+    }
 
     // 全板障碍（含所有网络的焊盘/孔），按层展开；再为指定网络清出自己的焊盘。
     var allMasks = [], i, li;
@@ -4161,6 +4175,8 @@ var edaEsbuildExportName = (function () {
       var m = new Uint8Array(N);
       for (i = 0; i < obstacles.length; i++) {
         var r = obstacles[i];
+        // 元件占地只挡过孔，不挡走线（允许走线穿过元件下方）
+        if (r.kind === 'comp') continue;
         if (r.layer != null && Number(r.layer) !== Number(layers[li])) continue;
         markRect(m, r, (r.kind === 'pad') ? inflatePad : inflateT);
       }
@@ -4171,8 +4187,10 @@ var edaEsbuildExportName = (function () {
     for (i = 0; i < obstacles.length; i++) markRect(allViaMask, obstacles[i], (obstacles[i].kind === 'pad') ? inflateViaPad : inflateV);
     boardEdgeMask(allViaMask);
 
-    // 已布异网走线的占用掩码（增量写入，不再每条边重扫历史线段）。
+    // 已布异网走线/过孔的占用掩码（增量写入，不再每条边重扫历史线段）。
+    // 走线→走线、过孔→过孔、走线→过孔、过孔→走线分别按校验口径留距，不能共用一套膨胀量。
     var usedMasks = [], usedViaMask = new Uint8Array(N);
+    var usedViaTrackMask = new Uint8Array(N), usedTrackViaMask = new Uint8Array(N);
     for (li = 0; li < L; li++) usedMasks.push(new Uint8Array(N));
 
     function ownRects(net) {
@@ -4191,6 +4209,7 @@ var edaEsbuildExportName = (function () {
       }
       for (var k = 0; k < obstacles.length; k++) {
         var r = obstacles[k];
+        if (r.kind === 'comp') continue;
         if (r.net != null && String(r.net) === String(net)) continue;
         if (r.layer != null && Number(r.layer) !== Number(layer)) continue;
         if (segmentHitsRect(pt.x, pt.y, x, y, { x0: r.x0 - width / 2, x1: r.x1 + width / 2, y0: r.y0 - width / 2, y1: r.y1 + width / 2 })) return true;
@@ -4312,18 +4331,28 @@ var edaEsbuildExportName = (function () {
 
     var routes = [], allSegs = [], allVias = [];
     var nets = (o.nets || []).filter(function (n) { return n && n.net != null && (n.points || []).length >= 2; });
-    nets.sort(function (a, b) {
-      function span(x) {
-        var p = x.points || [], mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
-        for (var i = 0; i < p.length; i++) {
-          if (p[i].x < mnx) mnx = p[i].x; if (p[i].x > mxx) mxx = p[i].x;
-          if (p[i].y < mny) mny = p[i].y; if (p[i].y > mxy) mxy = p[i].y;
-        }
-        return (mxx - mnx) + (mxy - mny);
-      }
-      return span(a) - span(b);
-    });
     nets = nets.slice(0, Number(rules.maxNets) > 0 ? Number(rules.maxNets) : 128);
+    var orderMode = String(rules.order || "short");
+    function spanSort(x) {
+      var p = x.points || [], mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+      for (var si = 0; si < p.length; si++) {
+        if (p[si].x < mnx) mnx = p[si].x; if (p[si].x > mxx) mxx = p[si].x;
+        if (p[si].y < mny) mny = p[si].y; if (p[si].y > mxy) mxy = p[si].y;
+      }
+      return (mxx - mnx) + (mxy - mny);
+    }
+    nets.sort(function (a, b) {
+      var pa = (a.points || []).length, pb = (b.points || []).length;
+      var d, c;
+      if (orderMode === "long") { d = spanSort(b) - spanSort(a); if (Math.abs(d) > 1e-9) return d; }
+      else if (orderMode === "pins") { if (pa !== pb) return pb - pa; d = spanSort(a) - spanSort(b); if (Math.abs(d) > 1e-9) return d; }
+      else if (orderMode === "name") { c = String(a.net).localeCompare(String(b.net)); if (c) return c; }
+      else {
+        d = spanSort(a) - spanSort(b); if (Math.abs(d) > 1e-9) return d;
+        if (pa !== pb) return pb - pa;
+      }
+      return String(a.net).localeCompare(String(b.net));
+    });
 
     for (var ni = 0; ni < nets.length; ni++) {
       var netObj = nets[ni];
@@ -4354,31 +4383,37 @@ var edaEsbuildExportName = (function () {
       for (li = 0; li < L; li++) {
         var lm = new Uint8Array(N);
         lm.set(allMasks[li]);
-        for (var mk = 0; mk < N; mk++) if (usedMasks[li][mk]) lm[mk] = 1;
+        for (var mk = 0; mk < N; mk++) if (usedMasks[li][mk] || usedViaTrackMask[mk]) lm[mk] = 1;
         // 异网焊盘永久占用：本网络清自己焊盘时也不能覆盖它们
         var foreign = new Uint8Array(N);
         for (i = 0; i < obstacles.length; i++) {
           var ob = obstacles[i];
+          if (ob.kind === 'comp') continue;
           if (ob.net != null && String(ob.net) === String(netObj.net)) continue;
           if (ob.layer != null && Number(ob.layer) !== Number(layers[li])) continue;
           markRect(foreign, ob, (ob.kind === 'pad') ? inflatePad : inflateT);
         }
+        // 清自己焊盘/接入格时，绝不能把已布的异网走线/过孔覆盖清掉
+        var protect = new Uint8Array(N);
+        for (mk = 0; mk < N; mk++) if (foreign[mk] || usedMasks[li][mk] || usedViaTrackMask[mk]) protect[mk] = 1;
         for (i = 0; i < own.length; i++) {
-          if (own[i].layer == null || Number(own[i].layer) === Number(layers[li])) clearRect(lm, own[i], foreign);
+          if (own[i].layer == null || Number(own[i].layer) === Number(layers[li])) clearRect(lm, own[i], protect);
         }
-        for (i = 0; i < pts.length; i++) clearRect(lm, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, foreign);
+        for (i = 0; i < pts.length; i++) clearRect(lm, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, protect);
         masksLocal.push(lm);
       }
       viaLocal = new Uint8Array(N);
       viaLocal.set(allViaMask);
-      for (mk = 0; mk < N; mk++) if (usedViaMask[mk]) viaLocal[mk] = 1;
+      for (mk = 0; mk < N; mk++) if (usedViaMask[mk] || usedTrackViaMask[mk]) viaLocal[mk] = 1;
       var foreignVia = new Uint8Array(N);
       for (i = 0; i < obstacles.length; i++) {
         if (obstacles[i].net != null && String(obstacles[i].net) === String(netObj.net)) continue;
         markRect(foreignVia, obstacles[i], (obstacles[i].kind === 'pad') ? inflateViaPad : inflateV);
       }
-      for (i = 0; i < own.length; i++) clearRect(viaLocal, own[i], foreignVia);
-      for (i = 0; i < pts.length; i++) clearRect(viaLocal, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, foreignVia);
+      var protectVia = new Uint8Array(N);
+      for (mk = 0; mk < N; mk++) if (foreignVia[mk] || usedViaMask[mk] || usedTrackViaMask[mk]) protectVia[mk] = 1;
+      for (i = 0; i < own.length; i++) clearRect(viaLocal, own[i], protectVia);
+      for (i = 0; i < pts.length; i++) clearRect(viaLocal, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, protectVia);
 
       // MST：短边优先，保证多焊盘网络全部接通
       var edges = [];
@@ -4395,12 +4430,19 @@ var edaEsbuildExportName = (function () {
         if (ra !== rb) { parent[ra] = rb; mst.push(edges[i]); }
       }
 
+      function isPadPoint(x, y) {
+        for (var pi = 0; pi < pts.length; pi++) if (Math.abs(pts[pi].x - x) < 1e-6 && Math.abs(pts[pi].y - y) < 1e-6) return true;
+        return false;
+      }
       function addSegment(segs, layer, x1, y1, x2, y2) {
         if (Math.abs(x1 - x2) < 1e-6 && Math.abs(y1 - y2) < 1e-6) return;
         var last = segs[segs.length - 1];
-        if (last && last.layer === layer) {
+        // 焊盘点必须保留为线段端点，不能把两段边界合并成穿过焊盘的长线
+        if (last && last.layer === layer && !isPadPoint(last.x2, last.y2)) {
           var d1x = last.x2 - last.x1, d1y = last.y2 - last.y1, d2x = x2 - x1, d2y = y2 - y1;
+          // 只合并同向共线；反向折返（同网络两段共用接入格）不能合并，否则会抹掉焊盘连接
           if (Math.abs(d1x * d2y - d1y * d2x) < 1e-6 &&
+            (d1x * d2x + d1y * d2y) > 0 &&
             Math.abs(last.x2 - x1) < 1e-6 && Math.abs(last.y2 - y1) < 1e-6) {
             last.x2 = x2; last.y2 = y2; return;
           }
@@ -4436,14 +4478,16 @@ var edaEsbuildExportName = (function () {
           }
           path.push({ x: cx, y: cy, layer: cl });
         }
-        // 首尾精确接到焊盘
+        // 首尾精确接到焊盘：保留接入格点，额外加“焊盘→接入格”短引线。
+        // 不能直接改写首尾格点坐标，否则上一段网格线会变成斜穿焊盘的长斜线，绕过 stubBlocked/障碍校验。
         if (path.length) {
-          path[0].x = A.x; path[0].y = A.y;
-          path[path.length - 1].x = B.x; path[path.length - 1].y = B.y;
-        }
-        for (i = 1; i < path.length; i++) {
-          if (path[i].layer !== path[i - 1].layer) continue;
-          addSegment(route.segments, path[i].layer, path[i - 1].x, path[i - 1].y, path[i].x, path[i].y);
+          var firstNode = path[0], lastNode = path[path.length - 1];
+          var full = [{ x: A.x, y: A.y, layer: firstNode.layer }].concat(path);
+          full.push({ x: B.x, y: B.y, layer: lastNode.layer });
+          for (i = 1; i < full.length; i++) {
+            if (full[i].layer !== full[i - 1].layer) continue;
+            addSegment(route.segments, full[i].layer, full[i - 1].x, full[i - 1].y, full[i].x, full[i].y);
+          }
         }
       }
 
@@ -4451,11 +4495,16 @@ var edaEsbuildExportName = (function () {
       for (i = 0; i < route.segments.length; i++) {
         var sg = route.segments[i], lk = layerOf(layers, sg.layer);
         if (lk < 0) continue;
-        markRect(usedMasks[lk], { x0: Math.min(sg.x1, sg.x2) - width / 2, x1: Math.max(sg.x1, sg.x2) + width / 2, y0: Math.min(sg.y1, sg.y2) - width / 2, y1: Math.max(sg.y1, sg.y2) + width / 2 }, inflateT - width / 2);
+        var sgRect = { x0: Math.min(sg.x1, sg.x2) - width / 2, x1: Math.max(sg.x1, sg.x2) + width / 2, y0: Math.min(sg.y1, sg.y2) - width / 2, y1: Math.max(sg.y1, sg.y2) + width / 2 };
+        // 走线挡走线：半宽 + 半宽 + 间距；走线挡过孔：再让过孔半宽
+        markSegment(usedMasks[lk], sg, clearance + width);
+        markSegment(usedTrackViaMask, sg, clearance + width / 2 + viaDia / 2);
       }
       for (i = 0; i < route.vias.length; i++) {
         var vv = route.vias[i];
-        markRect(usedViaMask, { x0: vv.x - viaDia / 2, x1: vv.x + viaDia / 2, y0: vv.y - viaDia / 2, y1: vv.y + viaDia / 2 }, inflateV - viaDia / 2);
+        var vRect = { x0: vv.x - viaDia / 2, x1: vv.x + viaDia / 2, y0: vv.y - viaDia / 2, y1: vv.y + viaDia / 2 };
+        markRect(usedViaMask, vRect, viaDia / 2 + clearance);
+        markRect(usedViaTrackMask, vRect, width / 2 + clearance);
       }
       routes.push(route);
       for (i = 0; i < route.segments.length; i++) allSegs.push(route.segments[i]);
@@ -4503,6 +4552,7 @@ var edaEsbuildExportName = (function () {
       var halfPad = ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2) + 1;
       for (j = 0; j < obstacles.length; j++) {
         var r = obstacles[j];
+        if (r.kind === 'comp') continue;
         var half = (r.kind === 'pad') ? halfPad : halfFull;
         if (r.net != null && s.net != null && String(r.net) === String(s.net)) continue;
         if (r.layer != null && s.layer != null && Number(r.layer) !== Number(s.layer)) continue;
@@ -4768,21 +4818,30 @@ var edaEsbuildExportName = (function () {
     res.total = nets.length;
     if (!nets.length) { res.cleared = await clearAllRouting(geom); return res; }
 
-    // 所有旧导线/过孔都会被清空，所以障碍只取焊盘/插件孔/固定铜皮。
-    var obstacles = geom.obstacles.slice();
+    // 所有旧导线/过孔都会在落盘前被清空，因此障碍只取焊盘/独立焊盘/固定铜皮；
+    // 旧过孔本身不作为障碍（否则上一次布线残留的孔会挡住这一次的求解）。
+    var obstacles = geom.obstacles.filter(function (r) { return r && r.kind !== "via"; });
 
-    var plan = routeBoard({
-      bbox: bbox, nets: nets, obstacles: obstacles,
-      rules: {
-        grid: o.grid || 20, clearance: o.clearance == null ? 8 : o.clearance,
-        width: o.width || 10, viaHole: o.viaHole || 12, viaDia: o.viaDia || 24,
-        layers: [1, 2], netLayers: o.layerRules || {}
-      }
-    });
-    if (plan.error) { res.cleared = await clearAllRouting(geom); res.errors.push(plan.error); return res; }
-    // 校验不过就一条都不写：绝不允许带重叠的导线落盘
+    // 多排序策略求解：候选方案只读试算、不改已有走线，优先全布通且校验通过
+    var plan = null, bestRank = Infinity;
+    var orderList = ["short", "pins", "long", "name"];
+    for (var oi = 0; oi < orderList.length; oi++) {
+      var candPlan = routeBoard({
+        bbox: bbox, nets: nets, obstacles: obstacles,
+        rules: {
+          grid: o.grid || 20, clearance: o.clearance == null ? 8 : o.clearance,
+          width: o.width || 10, viaHole: o.viaHole || 12, viaDia: o.viaDia || 24,
+          layers: [1, 2], netLayers: o.layerRules || {}, order: orderList[oi]
+        }
+      });
+      var rank = (candPlan.verify && candPlan.verify.ok ? 0 : 1e6) +
+        ((candPlan.failed && candPlan.failed.length) || 0) * 100 - (candPlan.routed || 0);
+      if (rank < bestRank) { bestRank = rank; plan = candPlan; }
+      if (candPlan.verify && candPlan.verify.ok && candPlan.failed && candPlan.failed.length === 0) break;
+    }
+    // 求不出/校验不过：板面一条都不动，保留已有走线与进度，等待下一次增量重试
+    if (plan.error) { res.errors.push(plan.error); res.error = plan.error; return res; }
     if (plan.verify && !plan.verify.ok) {
-      res.cleared = await clearAllRouting(geom);
       res.errors.push("布线方案未通过校验：" + (plan.verify.errors || []).join("；"));
       res.error = res.errors.join("；");
       return res;
@@ -4850,6 +4909,349 @@ var edaEsbuildExportName = (function () {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
+
+  // <<PLACEMENT_START>>
+  /**
+   * 全局排布器（纯函数，无 EDA 依赖）。
+   *
+   * 设计目标（v0.9.14）：
+   *   1. 不再只做 ±120mil 微调：按“连接目标 + 原位锚定”在整板内为每个可动元件选位，
+   *      多元件时也不会互相顶着乱跑；
+   *   2. 芯片（U/IC/MCU 或 >=5 焊盘）占地整块禁止其他元件进入，不只靠 DRC；
+   *   3. 锁定元件（面板勾选 / 连接器）原位不动，并作为已放置障碍参与避让；
+   *   4. 结果确定性：固定网格、固定顺序、固定评分，不依赖随机数。
+   *
+   * 供入口与面板通过 dev/sync-router.js 同步同一份实现。
+   */
+
+  function plBox(c) {
+    var l = c.hwL == null ? (c.hw == null ? 0 : c.hw) : c.hwL;
+    var r = c.hwR == null ? (c.hw == null ? 0 : c.hw) : c.hwR;
+    var b = c.hhB == null ? (c.hh == null ? 0 : c.hh) : c.hhB;
+    var t = c.hhT == null ? (c.hh == null ? 0 : c.hh) : c.hhT;
+    return { x0: c.x - l, x1: c.x + r, y0: c.y - b, y1: c.y + t };
+  }
+
+  function plBoxAt(c, x, y) {
+    var l = c.hwL == null ? (c.hw == null ? 0 : c.hw) : c.hwL;
+    var r = c.hwR == null ? (c.hw == null ? 0 : c.hw) : c.hwR;
+    var b = c.hhB == null ? (c.hh == null ? 0 : c.hh) : c.hhB;
+    var t = c.hhT == null ? (c.hh == null ? 0 : c.hh) : c.hhT;
+    return { x0: x - l, x1: x + r, y0: y - b, y1: y + t };
+  }
+
+  function plHit(a, b, gap) {
+    var g = Number(gap) || 0;
+    return a.x0 < b.x1 + g && b.x0 < a.x1 + g && a.y0 < b.y1 + g && b.y0 < a.y1 + g;
+  }
+
+  function isChipComponent(c) {
+    if (!c) return false;
+    if (c.chip != null) return !!c.chip;
+    var des = String(c.designator || "");
+    if (/^(U|IC|MCU|SOC|CPU|FPGA|DSP)\d*/i.test(des)) return true;
+    return (Number(c.padCount) || 0) >= 5;
+  }
+
+  /** 芯片禁布：非芯片元件不得进入芯片占地（加 gap + chipExtra），芯片之间只按 gap 避让 */
+  function chipKeepoutIssues(comps, gap, chipExtra) {
+    var g = Number(gap) >= 0 ? Number(gap) : 20;
+    var ex = Number(chipExtra) >= 0 ? Number(chipExtra) : 8;
+    var out = [];
+    for (var i = 0; i < (comps || []).length; i++) {
+      var a = comps[i];
+      if (!a || !isChipComponent(a)) continue;
+      var A = plBox(a);
+      for (var j = 0; j < (comps || []).length; j++) {
+        if (i === j) continue;
+        var b = comps[j];
+        if (!b) continue;
+        var add = isChipComponent(b) ? 0 : ex;
+        if (plHit(A, plBox(b), g + add)) {
+          out.push({ type: "CHIP_UNDER", chip: a.id, chipDes: a.designator || "", comp: b.id, compDes: b.designator || "" });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** 放置后自检：边界 / 重叠 / 芯片禁布 */
+  function plPlacementIssues(comps, bbox, gap, chipExtra) {
+    var g = Number(gap) >= 0 ? Number(gap) : 20;
+    var issues = [];
+    var m = bbox && bbox.margin != null ? Number(bbox.margin) || 0 : 15;
+    for (var i = 0; i < (comps || []).length; i++) {
+      var c = comps[i];
+      if (!c) continue;
+      if (bbox) {
+        var b = plBoxAt(c, c.x, c.y);
+        if (b.x0 < bbox.x0 + m - 0.01 || b.x1 > bbox.x1 - m + 0.01 ||
+          b.y0 < bbox.y0 + m - 0.01 || b.y1 > bbox.y1 - m + 0.01) {
+          issues.push({ type: "OUT_OF_BOARD", id: c.id, des: c.designator || "" });
+        }
+      }
+      for (var j = i + 1; j < (comps || []).length; j++) {
+        var d = comps[j];
+        if (!d) continue;
+        if (plHit(plBox(c), plBox(d), g)) {
+          issues.push({ type: "OVERLAP", a: c.id, b: d.id, aDes: c.designator || "", bDes: d.designator || "" });
+        }
+      }
+    }
+    var chip = chipKeepoutIssues(comps, g, chipExtra);
+    return issues.concat(chip);
+  }
+
+  /**
+   * 全局排布：
+   * opts = {
+   *   comps, obstacles, nets, bbox,
+   *   gap, grid, chipExtra, lockedIds
+   * }
+   * 返回 { positions, moves, unresolved, stats }
+   */
+  function placeAll(opts) {
+    var o = opts || {};
+    var comps = o.comps || [], obstacles = o.obstacles || [];
+    var nets = o.nets || [], bbox = o.bbox;
+    var gap = Number(o.gap) >= 0 ? Number(o.gap) : 20;
+    var grid = Number(o.grid) > 0 ? Number(o.grid) : 10;
+    var chipExtra = Number(o.chipExtra) >= 0 ? Number(o.chipExtra) : 8;
+    var lockedIds = o.lockedIds || null;
+    var obsGap = Math.max(2, Math.min(gap, 10));
+    if (!bbox || !(bbox.x1 > bbox.x0) || !(bbox.y1 > bbox.y0)) {
+      return { positions: [], moves: [], unresolved: (comps || []).map(function (c) { return { id: c.id, des: c.designator || "", reason: "板框无效" }; }), stats: { placed: 0, error: "板框无效" } };
+    }
+    var m = bbox.margin == null ? 15 : Number(bbox.margin) || 0;
+    var inner = { x0: bbox.x0 + m, x1: bbox.x1 - m, y0: bbox.y0 + m, y1: bbox.y1 - m };
+
+    function isFixed(c) {
+      if (!c) return true;
+      if (lockedIds) return !!lockedIds[c.designator] || !!c.fixed;
+      return !!(c.locked || c.connector);
+    }
+
+    var origById = {}, compById = {};
+    for (var i = 0; i < comps.length; i++) {
+      var c = comps[i];
+      if (!c || c.id == null) continue;
+      compById[c.id] = c;
+      origById[c.id] = { x: Number(c.x), y: Number(c.y) };
+    }
+    function cloneAt(c, x, y) {
+      return {
+        id: c.id, designator: c.designator || "", x: x, y: y,
+        hw: c.hw, hh: c.hh, hwL: c.hwL, hwR: c.hwR, hhB: c.hhB, hhT: c.hhT,
+        padL: c.padL, padR: c.padR, padB: c.padB, padT: c.padT,
+        padCount: c.padCount, chip: isChipComponent(c), virtual: !!c.virtual, connector: !!c.connector
+      };
+    }
+    var placed = [];
+    var movable = [];
+    var unresolved = [];
+    for (i = 0; i < comps.length; i++) {
+      c = comps[i];
+      if (!c || c.id == null) continue;
+      if (isFixed(c)) placed.push(cloneAt(c, Number(c.x), Number(c.y)));
+      else movable.push(c);
+    }
+
+    // 障碍（未归属丝印、既有过孔/独立焊盘）矩形
+    var obsBoxes = [];
+    for (i = 0; i < obstacles.length; i++) {
+      var ob = obstacles[i];
+      if (!ob) continue;
+      obsBoxes.push(plBoxAt(ob, Number(ob.x) || 0, Number(ob.y) || 0));
+    }
+
+    // 连接关系：同一网络的两两元件互为邻居
+    var neighbors = {}, compNets = {};
+    for (var ni = 0; ni < nets.length; ni++) {
+      var net = nets[ni];
+      var pins = (net && net.pins) ? net.pins.filter(function (id) { return compById[id]; }) : [];
+      if (pins.length < 2) continue;
+      for (var a = 0; a < pins.length; a++) {
+        var ida = pins[a];
+        if (!compNets[ida]) compNets[ida] = [];
+        compNets[ida].push(pins);
+        if (!neighbors[ida]) neighbors[ida] = {};
+        for (var b = 0; b < pins.length; b++) {
+          if (a === b) continue;
+          neighbors[ida][pins[b]] = (neighbors[ida][pins[b]] || 0) + 1;
+        }
+      }
+    }
+
+    function conflicts(cand, x, y, list, selfId) {
+      var box = plBoxAt(cand, x, y);
+      var candChip = isChipComponent(cand);
+      for (var k = 0; k < list.length; k++) {
+        var p = list[k];
+        if (selfId != null && p.id === selfId) continue;
+        var add = (candChip || isChipComponent(p)) ? (candChip && isChipComponent(p) ? 0 : chipExtra) : 0;
+        if (plHit(box, plBox(p), gap + add)) return true;
+      }
+      for (k = 0; k < obsBoxes.length; k++) if (plHit(box, obsBoxes[k], obsGap)) return true;
+      return false;
+    }
+
+    function targetOf(c) {
+      var orig = origById[c.id] || { x: 0, y: 0 };
+      var nb = neighbors[c.id] || {};
+      var sx = 0, sy = 0, sw = 0;
+      for (var id in nb) {
+        if (!Object.prototype.hasOwnProperty.call(nb, id)) continue;
+        var p = null;
+        for (var k = 0; k < placed.length; k++) if (placed[k].id === id) { p = placed[k]; break; }
+        var pos = p ? { x: p.x, y: p.y } : (origById[id] || null);
+        if (!pos) continue;
+        var w = nb[id];
+        sx += pos.x * w; sy += pos.y * w; sw += w;
+      }
+      if (sw <= 0) return { x: orig.x, y: orig.y };
+      return { x: orig.x * 0.25 + (sx / sw) * 0.75, y: orig.y * 0.25 + (sy / sw) * 0.75 };
+    }
+
+    function scoreAt(c, x, y, target) {
+      var orig = origById[c.id] || { x: x, y: y };
+      var s = Math.abs(x - target.x) + Math.abs(y - target.y);
+      // HPWL：未放置的邻居仍按原位估算，给全局布线方向一个稳定参考
+      var seen = {};
+      var lists = compNets[c.id] || [];
+      for (var li = 0; li < lists.length; li++) {
+        var pinList = lists[li];
+        var key = pinList.join(",");
+        if (seen[key]) continue;
+        seen[key] = true;
+        var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (var pi = 0; pi < pinList.length; pi++) {
+          var id = pinList[pi];
+          var px, py;
+          if (id === c.id) { px = x; py = y; }
+          else {
+            var found = null;
+            for (var pk = 0; pk < placed.length; pk++) if (placed[pk].id === id) { found = placed[pk]; break; }
+            var q = found || origById[id];
+            if (!q) continue;
+            px = q.x; py = q.y;
+          }
+          if (px < minX) minX = px; if (px > maxX) maxX = px;
+          if (py < minY) minY = py; if (py > maxY) maxY = py;
+        }
+        if (isFinite(minX)) s += ((maxX - minX) + (maxY - minY)) * 0.35;
+      }
+      s += (Math.abs(x - orig.x) + Math.abs(y - orig.y)) * 0.06;
+      return s;
+    }
+
+    function bestPlacement(c, target, list, selfId) {
+      var l = c.hwL == null ? (c.hw == null ? 0 : c.hw) : c.hwL;
+      var r = c.hwR == null ? (c.hw == null ? 0 : c.hw) : c.hwR;
+      var b = c.hhB == null ? (c.hh == null ? 0 : c.hh) : c.hhB;
+      var t = c.hhT == null ? (c.hh == null ? 0 : c.hh) : c.hhT;
+      var xmin = inner.x0 + l, xmax = inner.x1 - r;
+      var ymin = inner.y0 + b, ymax = inner.y1 - t;
+      if (xmax < xmin || ymax < ymin) return null;
+      var gx0 = Math.ceil(xmin / grid) * grid, gy0 = Math.ceil(ymin / grid) * grid;
+      var gx1 = Math.floor(xmax / grid) * grid, gy1 = Math.floor(ymax / grid) * grid;
+      if (gx1 < gx0 || gy1 < gy0) {
+        gx0 = gx1 = (xmin + xmax) / 2; gy0 = gy1 = (ymin + ymax) / 2;
+      }
+      var best = null, bestScore = Infinity;
+      for (var y = gy0; y <= gy1 + 1e-6; y += grid) {
+        for (var x = gx0; x <= gx1 + 1e-6; x += grid) {
+          if (conflicts(c, x, y, list, selfId)) continue;
+          var sc = scoreAt(c, x, y, target);
+          if (sc < bestScore - 1e-9) {
+            bestScore = sc; best = { x: x, y: y, score: sc };
+          }
+        }
+      }
+      return best;
+    }
+
+    function areaOf(c) {
+      return ((c.hwL == null ? c.hw || 0 : c.hwL) + (c.hwR == null ? c.hw || 0 : c.hwR)) *
+        ((c.hhB == null ? c.hh || 0 : c.hhB) + (c.hhT == null ? c.hh || 0 : c.hhT));
+    }
+    function byDes(a, b) { return String(a.designator || "").localeCompare(String(b.designator || "")); }
+    var chipsMov = movable.filter(isChipComponent).sort(function (a, b) {
+      return (areaOf(b) - areaOf(a)) || byDes(a, b);
+    });
+    var othersMov = movable.filter(function (c) { return !isChipComponent(c); }).sort(function (a, b) {
+      return ((Number(b.padCount) || 0) - (Number(a.padCount) || 0)) || byDes(a, b);
+    });
+    var order = chipsMov.concat(othersMov);
+
+    for (i = 0; i < order.length; i++) {
+      c = order[i];
+      var target = targetOf(c);
+      var hit = bestPlacement(c, target, placed, null);
+      if (!hit) {
+        // 原坐标能放就保留，否则标记未解并仍把原位当障碍，绝不硬塞重叠
+        var ox = Number(c.x), oy = Number(c.y);
+        var fit = !conflicts(c, ox, oy, placed, null) && ox >= inner.x0 && ox <= inner.x1 && oy >= inner.y0 && oy <= inner.y1;
+        if (!fit) { unresolved.push({ id: c.id, des: c.designator || "", reason: "板内无空闲位置" }); }
+        placed.push(cloneAt(c, ox, oy));
+      } else {
+        placed.push(cloneAt(c, hit.x, hit.y));
+      }
+    }
+
+    // 二次优化：在已放好的布局上按连通关系就近微调，仍保持全部硬约束
+    function findPlaced(id) {
+      for (var k = 0; k < placed.length; k++) if (placed[k].id === id) return placed[k];
+      return null;
+    }
+    var refineOrder = order.slice().reverse();
+    for (var pass = 0; pass < 2; pass++) {
+      for (i = 0; i < refineOrder.length; i++) {
+        c = compById[refineOrder[i].id];
+        var cur = findPlaced(c.id);
+        if (!cur) continue;
+        var curIdx = placed.indexOf(cur);
+        var c0 = cloneAt(c, cur.x, cur.y);
+        var t2 = targetOf(c0);
+        // 当前分
+        var curScore = scoreAt(c0, cur.x, cur.y, t2);
+        var better = bestPlacement(c0, t2, placed, cur.id);
+        if (better && better.score < curScore - 1) {
+          placed[curIdx] = cloneAt(c, better.x, better.y);
+        }
+      }
+    }
+
+    // 扁平结果
+    var positions = [], moves = [];
+    for (i = 0; i < placed.length; i++) {
+      var p = placed[i];
+      if (isFixed(compById[p.id])) continue;
+      var org = origById[p.id];
+      if (!org) continue;
+      positions.push({ id: p.id, x: p.x, y: p.y });
+      if (Math.abs(p.x - org.x) > 0.01 || Math.abs(p.y - org.y) > 0.01) {
+        moves.push({
+          id: p.id, designator: p.designator, x: p.x, y: p.y,
+          dx: p.x - org.x, dy: p.y - org.y, reason: "本地重排"
+        });
+      }
+    }
+    var issues = plPlacementIssues(placed.concat(obstacles), bbox, gap, chipExtra);
+    return {
+      positions: positions,
+      moves: moves,
+      unresolved: unresolved,
+      issues: issues,
+      placed: placed,
+      stats: {
+        total: comps.length, movable: order.length, fixed: comps.length - order.length,
+        chips: comps.filter(isChipComponent).length, moved: moves.length,
+        overlaps: issues.filter(function (x) { return x.type === "OVERLAP"; }).length,
+        chipUnder: issues.filter(function (x) { return x.type === "CHIP_UNDER"; }).length
+      }
+    };
+  }
+  // <<PLACEMENT_END>>
 
   /**
    * 四向半宽。丝印只在一侧时不能对称撑大 —— 否则元件另一侧会虚假冲突，
@@ -6156,10 +6558,10 @@ var edaEsbuildExportName = (function () {
           c = comps[i];
           if (!c) continue;
           rect = {
-            x0: c.x - (c.padL == null ? c.hw || 0 : c.padL),
-            x1: c.x + (c.padR == null ? c.hw || 0 : c.padR),
-            y0: c.y - (c.padB == null ? c.hh || 0 : c.padB),
-            y1: c.y + (c.padT == null ? c.hh || 0 : c.padT)
+            x0: c.x - (c.hwL == null ? (c.padL == null ? c.hw || 0 : c.padL) : c.hwL),
+            x1: c.x + (c.hwR == null ? (c.padR == null ? c.hw || 0 : c.padR) : c.hwR),
+            y0: c.y - (c.hhB == null ? (c.padB == null ? c.hh || 0 : c.padB) : c.hhB),
+            y1: c.y + (c.hhT == null ? (c.padT == null ? c.hh || 0 : c.padT) : c.hhT)
           };
           if (gx >= rect.x0 - radius && gx <= rect.x1 + radius &&
               gy >= rect.y0 - radius && gy <= rect.y1 + radius) { bad = true; break; }
@@ -7103,6 +7505,10 @@ var edaEsbuildExportName = (function () {
       readRouteGeometry: readRouteGeometry,
       parseNetLayers: parseNetLayers,
       clearAllRouting: clearAllRouting,
+      placeAll: placeAll,
+      isChipComponent: isChipComponent,
+      chipKeepoutIssues: chipKeepoutIssues,
+      plPlacementIssues: plPlacementIssues,
       placementIssues: placementIssues,
       repairPlacement: repairPlacement,
       placementDrcBad: placementDrcBad,
