@@ -250,6 +250,18 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="本地布线|布局修复"',
     localOnly: true
+  },
+  {
+    id: 'V14', goal: 'v0.9.13 修复：只跑本地无响应 / 旧线清空异常静默 / 布线失败误判达标',
+    evidence: [
+      { file: 'tests/local-router.test.js', contains: ['padExtent 必须同源存在', '清空旧线必须在 try 内', '布线失败不能判为达标'] },
+      { file: 'extension/iframe/index.html', contains: ['function padExtent', 'var cleared0 = await clearAllRouting', '!route.error &&'] },
+      { file: 'extension/dev/preview.html', contains: ['function padExtent', 'var cleared0 = await clearAllRouting', '!route.error &&'] },
+      { file: 'site/index.html', contains: ['function padExtent', 'var cleared0 = await clearAllRouting', '!route.error &&'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.13', '只跑本地'] }
+    ],
+    how: 'npm test -- --test-name-pattern="只跑本地|padExtent"',
+    localOnly: true
   }
 ];
 

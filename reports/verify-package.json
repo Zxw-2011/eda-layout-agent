@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 20,
-    "codeOk": 20,
-    "localOnly": 10,
-    "testsPass": 215,
+    "claims": 21,
+    "codeOk": 21,
+    "localOnly": 11,
+    "testsPass": 217,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-20T05:11:16.024Z"
+    "generatedAt": "2026-12-20T05:29:34.537Z"
   },
   "claims": [
     {
@@ -592,13 +592,53 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V14",
+      "goal": "v0.9.13 修复：只跑本地无响应 / 旧线清空异常静默 / 布线失败误判达标",
+      "how": "npm test -- --test-name-pattern=\"只跑本地|padExtent\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "site/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 215,
-    "pass": 215,
+    "tests": 217,
+    "pass": 217,
     "fail": 0,
-    "rawTail": "# tests 215\n# pass 215\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 217\n# pass 217\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

@@ -5420,6 +5420,21 @@
     return 0; // 通孔（或未知）：两层都可接
   }
 
+  /** 焊盘外形 → 旋转后半宽/半高；与入口 js/index.js 同源，供 readRouteGeometry 计算障碍 */
+  function padExtent(padShape, rotationDeg) {
+    var w = 0,
+      h = 0;
+    if (padShape && padShape.length >= 3) {
+      w = Number(padShape[1]) || 0;
+      h = Number(padShape[2]) || 0;
+    }
+    if (w <= 0 || h <= 0) return { hw: 0, hh: 0 };
+    var rad = ((Number(rotationDeg) || 0) * Math.PI) / 180;
+    var c = Math.abs(Math.cos(rad));
+    var s = Math.abs(Math.sin(rad));
+    return { hw: (w * c + h * s) / 2, hh: (w * s + h * c) / 2 };
+  }
+
   function pinPadBox(x, y, shape, rot) {
     var ext = padExtent(shape, rot);
     var hw = ext.hw > 0 ? ext.hw : 0;
@@ -8056,11 +8071,11 @@
     logLine("① 本地约束优化（位移 ≤" + maxShift + " mil，间距 " + gap + " mil，" +
       (MODE_TEXT[mode.mode] || mode.mode) + "：位号距 " + DENSITY.silkGap + " mil，重叠为硬约束）");
 
-    // 从干净板面开始摆放与布线：旧导线/过孔全部删除
-    var cleared0 = await clearAllRouting(await readRouteGeometry());
-    if (cleared0.lines || cleared0.vias) logLine("  已清空旧导线 " + cleared0.lines + " 段 / 旧孔 " + cleared0.vias + " 个");
-
+    // 从干净板面开始摆放与布线：旧导线/过孔全部删除。
+    // 必须在 try 内：读几何/删旧线任何异常都要走统一失败提示并恢复按钮，否则界面会“没反应”。
     try {
+      var cleared0 = await clearAllRouting(await readRouteGeometry());
+      if (cleared0.lines || cleared0.vias) logLine("  已清空旧导线 " + cleared0.lines + " 段 / 旧孔 " + cleared0.vias + " 个");
       var local = null, route = null, desStat = { moved: 0, failed: 0, hidden: 0 }, attemptUsed = 0;
 
       for (var attempt = 0; attempt < attempts; attempt++) {
@@ -8262,7 +8277,8 @@
       logLine("④ " + summary);
       showNote($("aiNote"), summary + (drc.total === 0 && pairs === 0 ? "" : " 不满意可点「回滚」，或用 EDA 的 Ctrl+Z。"),
         drc.total === 0 && pairs === 0 ? "ok" : "");
-      var routedAll = !route || route.error || route.total === 0 || route.routed >= route.total;
+      // 布线失败必须算未达标；不能因为 route.error 存在就当成功
+      var routedAll = !route || (!route.error && (route.total === 0 || route.routed >= route.total));
       if (routedAll && route && route.gndTotal > 0) routedAll = route.gndRouted >= route.gndTotal;
       if (drc.total === 0 && pairs === 0 && routedAll && !(desStat && desStat.failed)) done("闭环完成，已达标");
       else fail("闭环完成，但仍需处理 DRC / 重叠 / 未布通");

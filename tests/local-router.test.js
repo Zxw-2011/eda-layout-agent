@@ -126,6 +126,45 @@ test('契约：本地布线器在扩展入口与面板中逐字同源', () => {
   }
 });
 
+test('面板与预览：readRouteGeometry 依赖的 padExtent 必须同源存在', () => {
+  const idx = fs.readFileSync(path.join(root, 'extension/js/index.js'), 'utf8');
+  const frm = fs.readFileSync(path.join(root, 'extension/iframe/index.html'), 'utf8');
+  const prev = fs.readFileSync(path.join(root, 'extension/dev/preview.html'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
+  function extract(src, name) {
+    const m = new RegExp('function ' + name + '\\s*\\(', 'm').exec(src);
+    if (!m) return null;
+    const open = src.indexOf('{', m.index);
+    let d = 0;
+    for (let p = open; p < src.length; p++) {
+      if (src[p] === '{') d++;
+      else if (src[p] === '}') { d--; if (d === 0) return src.slice(m.index, p + 1); }
+    }
+    return null;
+  }
+  const norm = (s) => s.replace(/\s+/g, ' ').trim();
+  const a = extract(idx, 'padExtent'), b = extract(frm, 'padExtent'), c = extract(prev, 'padExtent'), d = extract(site, 'padExtent');
+  assert.ok(a && b && c && d, 'padExtent 必须在入口、面板、预览、站点四处都有定义');
+  assert.equal(norm(a), norm(b), '面板 padExtent 与入口漂移');
+  assert.equal(norm(a), norm(c), '预览 padExtent 与入口漂移');
+  assert.equal(norm(a), norm(d), '站点 padExtent 与入口漂移');
+  for (const src of [frm, prev, site]) {
+    assert.ok(/function pinPadBox[\s\S]*?padExtent\(shape, rot\)/.test(src), 'pinPadBox 必须调用同源 padExtent');
+  }
+});
+
+test('只跑本地：清空旧线必须在 try 内，且布线失败不能判为达标', () => {
+  const frm = fs.readFileSync(path.join(root, 'extension/iframe/index.html'), 'utf8');
+  const prev = fs.readFileSync(path.join(root, 'extension/dev/preview.html'), 'utf8');
+  const site = fs.readFileSync(path.join(root, 'site/index.html'), 'utf8');
+  for (const src of [frm, prev, site]) {
+    assert.ok(/try\s*\{\s*var cleared0 = await clearAllRouting\(await readRouteGeometry\(\)\)/.test(src),
+      '清空旧线异常必须被 catch 捕获并恢复按钮');
+    assert.ok(/var routedAll = !route \|\| \(!route\.error &&/.test(src),
+      '布线报错时必须判为未达标');
+  }
+});
+
 test('扩展入口：本地布线直接调 API 建线，不调用 autoRouting', async () => {
   const src = fs.readFileSync(path.join(root, 'extension/js/index.js'), 'utf8');
   const api = new Function(src + '\n;return edaEsbuildExportName;')();
