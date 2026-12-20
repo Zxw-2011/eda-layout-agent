@@ -202,3 +202,81 @@ test('布局代价：位移惩罚让元件倾向留在原位', async () => {
   assert.ok(c1.total > c0.total, '同样的线长，移动更远代价值应更高');
   assert.ok(c1.disp >= 99);
 });
+
+test('本地布线：指定网络层规则生效，未指定网络仍按默认顶层优先', () => {
+  const nets = [
+    { net: 'FORCE_BOTTOM', points: [{ x: 100, y: 100, layers: [1, 2] }, { x: 500, y: 100, layers: [1, 2] }] },
+    { net: 'DEFAULT', points: [{ x: 100, y: 300, layers: [1] }, { x: 500, y: 300, layers: [1] }] }
+  ];
+  const r = routeBoard({ bbox, nets, obstacles: [], rules: { ...rules, netLayers: { FORCE_BOTTOM: 2 } } });
+  assert.equal(r.routed, 2);
+  assert.ok(r.segments.some((s) => s.net === 'FORCE_BOTTOM' && s.layer === 2));
+  assert.ok(r.segments.filter((s) => s.net === 'FORCE_BOTTOM').every((s) => s.layer === 2));
+  assert.ok(r.segments.filter((s) => s.net === 'DEFAULT').every((s) => s.layer === 1));
+  assert.equal(r.verify.ok, true, JSON.stringify(r.verify.errors));
+});
+
+test('本地布线：六网交叉仍不产生异网重叠', () => {
+  const nets = [];
+  for (let i = 0; i < 6; i++) {
+    nets.push({ net: 'N' + i, points: [{ x: 100 + i * 20, y: 80 }, { x: 700 - i * 20, y: 520 }] });
+  }
+  const t0 = Date.now();
+  const r = routeBoard({ bbox, nets, obstacles: [], rules });
+  const ms = Date.now() - t0;
+  assert.equal(r.routed, r.total, '全部网络应布通');
+  assert.equal(r.verify.ok, true, JSON.stringify(r.verify.errors));
+  assert.ok(ms < 5000, `六网交叉布线耗时 ${ms} ms，明显过慢`);
+});
+
+test('本地布线：返回网格预检信息', () => {
+  const r = routeBoard({ bbox, nets: [{ net: 'N', points: [{ x: 100, y: 100 }, { x: 300, y: 300 }] }], obstacles: [], rules });
+  assert.equal(r.grid, 20);
+  assert.ok(r.cols > 3 && r.rows > 3);
+});
+
+test('扩展入口：布线前删除全部旧导线和过孔，不按网络保留', async () => {
+  const src = fs.readFileSync(path.join(root, 'extension/js/index.js'), 'utf8');
+  const api = new Function(src + '\n;return edaEsbuildExportName;')();
+  const I = api._internal;
+  const pad = (net) => ({ getState_X: () => net === 'SIG' ? 500 : 900, getState_Y: () => 300,
+    getState_Net: () => net, getState_Rotation: () => 0, getState_Pad: () => ['RECT', 20, 20, 0], getState_Layer: () => 1 });
+  const comp = { getState_PrimitiveId: () => 'u1', getState_Designator: () => 'U1', _pins: [pad('SIG'), pad('OTHER')] };
+  const line = (id, net) => ({ getState_PrimitiveId: () => id, getState_Net: () => net, getState_Layer: () => 1,
+    getState_StartX: () => 400, getState_StartY: () => 100, getState_EndX: () => 420, getState_EndY: () => 100, getState_LineWidth: () => 10 });
+  const via = { getState_PrimitiveId: () => 'v1', getState_Net: () => 'OTHER', getState_X: () => 700, getState_Y: () => 200,
+    getState_Diameter: () => 24, getState_HoleDiameter: () => 12 };
+  const deleted = { lines: [], vias: [] };
+  globalThis.eda = {
+    pcb_PrimitiveComponent: { getAll: async () => [comp], getAllPinsByPrimitiveId: async () => comp._pins },
+    pcb_PrimitiveLine: { getAll: async () => [line('l1', 'SIG'), line('l2', 'OTHER')], create: async () => ({}),
+      delete: async (ids) => { deleted.lines.push(...ids); return true; } },
+    pcb_PrimitiveArc: { getAll: async () => [], delete: async () => true },
+    pcb_PrimitiveVia: { getAll: async () => [via], create: async () => ({}),
+      delete: async (ids) => { deleted.vias.push(...ids); return true; } },
+    pcb_PrimitivePad: { getAll: async () => [] },
+    pcb_Document: { beginCommandGroup: async () => ({ groupId: 'g' }), commitCommandGroup: async () => true, rollbackCommandGroup: async () => true }
+  };
+  try {
+    const geom = await I.readRouteGeometry();
+    const res = await I.applyLocalRouting(geom, ['SIG'], { bbox: { x0: 100, y0: 50, x1: 1000, y1: 600, margin: 15 }, groupName: 't' });
+    assert.equal(res.error, undefined);
+    assert.deepEqual(deleted.lines.sort(), ['l1', 'l2']);
+    assert.deepEqual(deleted.vias, ['v1']);
+  } finally { delete globalThis.eda; }
+});
+
+test('布局修复：丝印/元件占位重叠能被推开', async () => {
+  const src = fs.readFileSync(path.join(root, 'extension/js/index.js'), 'utf8');
+  const api = new Function(src + '\n;return edaEsbuildExportName;')();
+  const I = api._internal;
+  const comps = [
+    { id: 'a', x: 100, y: 100, hw: 20, hh: 10, ox: 100, oy: 100, padL: 20, padR: 20, padB: 10, padT: 10, silkL: 20, silkR: 20, silkB: 10, silkT: 10 },
+    { id: 'b', x: 138, y: 100, hw: 20, hh: 10, ox: 138, oy: 100, padL: 20, padR: 20, padB: 10, padT: 10, silkL: 20, silkR: 20, silkB: 10, silkT: 10 }
+  ];
+  const bbox = { x0: 0, y0: 0, x1: 800, y1: 600, margin: 15 };
+  assert.ok(I.placementIssues(comps, bbox, 4).length > 0);
+  const left = I.repairPlacement(comps, bbox, 4, 30);
+  assert.equal(left.length, 0, JSON.stringify(left));
+  assert.ok(Math.abs(comps[1].x - comps[0].x) >= 44);
+});

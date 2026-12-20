@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 19,
-    "codeOk": 19,
-    "localOnly": 9,
-    "testsPass": 210,
+    "claims": 20,
+    "codeOk": 20,
+    "localOnly": 10,
+    "testsPass": 215,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-16T15:07:07.142Z"
+    "generatedAt": "2026-12-20T05:11:16.024Z"
   },
   "claims": [
     {
@@ -552,13 +552,53 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V13",
+      "goal": "v0.9.12 增量：全量清空布线 + 异网零重叠 + 分层规则 + 布局/DRC 预检",
+      "how": "npm test -- --test-name-pattern=\"本地布线|布局修复\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/sync-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 210,
-    "pass": 210,
+    "tests": 215,
+    "pass": 215,
     "fail": 0,
-    "rawTail": "# tests 210\n# pass 210\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 215\n# pass 215\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

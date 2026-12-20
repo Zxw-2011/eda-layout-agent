@@ -238,6 +238,18 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="本地布线|布局代价"',
     localOnly: true
+  },
+  {
+    id: 'V13', goal: 'v0.9.12 增量：全量清空布线 + 异网零重叠 + 分层规则 + 布局/DRC 预检',
+    evidence: [
+      { file: 'src/local-router.js', contains: ['segmentsIntersect', 'foreignVia', 'netLayerList', 'verifyRoutePlan'] },
+      { file: 'tests/local-router.test.js', contains: ['指定网络层规则生效', '六网交叉仍不产生异网重叠', '全部旧导线和过孔', '丝印/元件占位重叠'] },
+      { file: 'extension/js/index.js', contains: ['parseNetLayers', 'clearAllRouting', 'repairPlacement', 'placementDrcBad'] },
+      { file: 'extension/iframe/index.html', contains: ['routeLayerRules', 'clearAllRouting', 'placementDrcBad', '网格 '] },
+      { file: 'extension/dev/sync-router.js', contains: ['LOCAL_ROUTER_START', 'sync-router'] }
+    ],
+    how: 'npm test -- --test-name-pattern="本地布线|布局修复"',
+    localOnly: true
   }
 ];
 
