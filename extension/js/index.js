@@ -4635,6 +4635,9 @@ var edaEsbuildExportName = (function () {
       var vHole = Number(rules.holeClearance) > 0 ? Number(rules.holeClearance) : clearance;
       for (j = 0; j < obstacles.length; j++) {
         var r2 = obstacles[j];
+        // 元件占地是"软障碍"：只用于求解时避免过孔落在元件封装内，不是铜箔 DRC 对象。
+        // 校验语义是 DRC 安全，必须和走线校验一样跳过 comp，否则会把合法过孔误判为违规。
+        if (r2.kind === 'comp') continue;
         var vr = (r2.kind === 'pad')
           ? Math.max(pairClearance(rules, v.net, r2.net), vHole) + ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2)
           : vrFull;
