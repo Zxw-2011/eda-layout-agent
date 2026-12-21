@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 23,
-    "codeOk": 23,
-    "localOnly": 13,
-    "testsPass": 227,
+    "claims": 24,
+    "codeOk": 24,
+    "localOnly": 14,
+    "testsPass": 229,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-21T12:16:07.893Z"
+    "generatedAt": "2026-12-21T12:29:58.415Z"
   },
   "claims": [
     {
@@ -706,13 +706,59 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V16",
+      "goal": "v0.9.16 修复：插件孔按 Hole 真实尺寸解析、GND 焊盘补孔、电源/地分类间距框架",
+      "how": "npm test -- --test-name-pattern=\"插件孔|分类间距|padExtent\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 227,
-    "pass": 227,
+    "tests": 229,
+    "pass": 229,
     "fail": 0,
-    "rawTail": "# tests 227\n# pass 227\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 229\n# pass 229\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

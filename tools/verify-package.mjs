@@ -282,6 +282,16 @@ const CLAIMS = [
       { file: 'extension/dev/preview.html', contains: ['写回后逐条以原值 modify 一次', '连接器永远默认固定'] },
       { file: 'CHANGELOG.md', contains: ['0.9.15', '同网对象断开'] }
     ], how: 'npm test -- --test-name-pattern="本地布线|只跑本地|padExtent"', localOnly: true
+  },
+  {
+    id: 'V16', goal: 'v0.9.16 修复：插件孔按 Hole 真实尺寸解析、GND 焊盘补孔、电源/地分类间距框架', evidence: [
+      { file: 'tests/local-router.test.js', contains: ['插件孔尺寸修正与地焊盘补孔四处同源', '电源/地网分类间距只在显式传入时加严'] },
+      { file: 'extension/iframe/index.html', contains: ['function holeExtent', 'OVAL 且宽是孔径量级', 'function planPadVias', 'gndPads: gndPads'] },
+      { file: 'extension/js/index.js', contains: ['function holeExtent', 'function planPadVias', 'pads: allPads'] },
+      { file: 'extension/dev/preview.html', contains: ['function holeExtent', 'function planPadVias'] },
+      { file: 'src/local-router.js', contains: ['export function isPowerNetName', 'export function pairClearance', 'padClr'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.16', '插件孔', 'via-in-pad'] }
+    ], how: 'npm test -- --test-name-pattern="插件孔|分类间距|padExtent"', localOnly: true
   }
 ];
 

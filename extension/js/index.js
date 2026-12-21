@@ -4065,6 +4065,33 @@ var edaEsbuildExportName = (function () {
   }
 
   /**
+   * 电源/地网：EDA 的网络类规则对这些网单独配了更大的间距（本项目实测 0.59843mm，
+   * 孔 0.6929mm）。信号网之间仍是常规间距。只要对象对里有一个是电源/地网，就按
+   * 加严间距处理，否则普通信号间距。网名识别覆盖常见写法，另可用 rules.powerNets 显式指定。
+   */
+  function isPowerNetName(net) {
+    var s = String(net == null ? "" : net).trim();
+    if (!s) return false;
+    if (/^(gnd|agnd|dgnd|pgnd|sgnd|fgnd|gnda|gndd|earth|pe|chassis|vss|vssa|vssd|vssio|地)$/i.test(s)) return true;
+    if (/^(vbus|vbat|vbatt|vbat_sys|vdd|vcc|vddio|vdd33|vdd5|avdd|dvdd|\+?3v3|\+?5v|bat\+|bat-|batt\+|batt-|v\+|v-)$/i.test(s)) return true;
+    return /(^|[^a-z0-9])(gnd|vss|vbus|vbat|vcc|vdd|earth|bat\+|bat-)([^a-z0-9]|$)/i.test(s);
+  }
+
+  /** 一对网络所需的间距：任一为电源/地网时用 powerClearance，否则 clearance */
+  function pairClearance(rules, a, b) {
+    var r = rules || {};
+    var sig = Number(r.clearance) >= 0 ? Number(r.clearance) : 8;
+    var pwr = Number(r.powerClearance) > 0 ? Number(r.powerClearance) : sig;
+    var list = Array.isArray(r.powerNets) ? r.powerNets : null;
+    function pw(n) {
+      if (isPowerNetName(n)) return true;
+      if (list && n != null && list.indexOf(String(n)) >= 0) return true;
+      return false;
+    }
+    return (pw(a) || pw(b)) ? Math.max(sig, pwr) : sig;
+  }
+
+  /**
    * 网格迷宫布线。
    * opts = {
    *   bbox: {x0,y0,x1,y1,margin?},
@@ -4084,6 +4111,7 @@ var edaEsbuildExportName = (function () {
     var rules = o.rules || {};
     var width = Number(rules.width) > 0 ? Number(rules.width) : 10;
     var clearance = Number(rules.clearance) >= 0 ? Number(rules.clearance) : 8;
+    var holeClearance = Number(rules.holeClearance) > 0 ? Number(rules.holeClearance) : clearance;
     var viaHole = Number(rules.viaHole) > 0 ? Number(rules.viaHole) : 12;
     var viaDia = Number(rules.viaDia) > viaHole ? Number(rules.viaDia) : viaHole + 12;
     var layers = (rules.layers && rules.layers.length >= 2) ? rules.layers.slice(0, 2) : [1, 2];
@@ -4170,6 +4198,8 @@ var edaEsbuildExportName = (function () {
     }
 
     // 全板障碍（含所有网络的焊盘/孔），按层展开；再为指定网络清出自己的焊盘。
+    // 焊盘只按实体膨胀放入 allMasks；异网电源/地的额外间距在每个网络构建 lm 时按
+    // pairClearance 精确叠加（因为间距取决于当前网络，不能在全板掩码里统一）。
     var allMasks = [], i, li;
     for (li = 0; li < L; li++) {
       var m = new Uint8Array(N);
@@ -4186,6 +4216,10 @@ var edaEsbuildExportName = (function () {
     var allViaMask = new Uint8Array(N);
     for (i = 0; i < obstacles.length; i++) markRect(allViaMask, obstacles[i], (obstacles[i].kind === 'pad') ? inflateViaPad : inflateV);
     boardEdgeMask(allViaMask);
+
+    // 焊盘对异网的额外间距：实体半宽已有 inflatePad，额外补 pairClearance 差额。
+    var padClr = function (net, ob) { return pairClearance(rules, net, ob.net == null ? "" : ob.net) + width / 2 + 1; };
+    var padViaClr = function (net, ob) { return Math.max(pairClearance(rules, net, ob.net == null ? "" : ob.net), holeClearance) + viaDia / 2 + 1; };
 
     // 已布异网走线/过孔的占用掩码（增量写入，不再每条边重扫历史线段）。
     // 走线→走线、过孔→过孔、走线→过孔、过孔→走线分别按校验口径留距，不能共用一套膨胀量。
@@ -4212,7 +4246,9 @@ var edaEsbuildExportName = (function () {
         if (r.kind === 'comp') continue;
         if (r.net != null && String(r.net) === String(net)) continue;
         if (r.layer != null && Number(r.layer) !== Number(layer)) continue;
-        if (segmentHitsRect(pt.x, pt.y, x, y, { x0: r.x0 - width / 2, x1: r.x1 + width / 2, y0: r.y0 - width / 2, y1: r.y1 + width / 2 })) return true;
+        // 异网电源/地焊盘按网络类间距加严，其他按实体宽度（短引线只要求不压上去）
+        var sh = (r.kind === 'pad') ? padClr(net, r) - 1 : width / 2;
+        if (segmentHitsRect(pt.x, pt.y, x, y, { x0: r.x0 - sh, x1: r.x1 + sh, y0: r.y0 - sh, y1: r.y1 + sh })) return true;
       }
       return false;
     }
@@ -4384,14 +4420,17 @@ var edaEsbuildExportName = (function () {
         var lm = new Uint8Array(N);
         lm.set(allMasks[li]);
         for (var mk = 0; mk < N; mk++) if (usedMasks[li][mk] || usedViaTrackMask[mk]) lm[mk] = 1;
-        // 异网焊盘永久占用：本网络清自己焊盘时也不能覆盖它们
+        // 异网焊盘永久占用：本网络清自己焊盘时也不能覆盖它们。
+        // 异网电源/地焊盘按其网络类间距额外加严（实测 0.598mm），信号焊盘维持实体膨胀。
         var foreign = new Uint8Array(N);
         for (i = 0; i < obstacles.length; i++) {
           var ob = obstacles[i];
           if (ob.kind === 'comp') continue;
           if (ob.net != null && String(ob.net) === String(netObj.net)) continue;
           if (ob.layer != null && Number(ob.layer) !== Number(layers[li])) continue;
-          markRect(foreign, ob, (ob.kind === 'pad') ? inflatePad : inflateT);
+          var finf = (ob.kind === 'pad') ? padClr(netObj.net, ob) : inflateT;
+          markRect(foreign, ob, finf);
+          markRect(lm, ob, finf);
         }
         // 清自己焊盘/接入格时，绝不能把已布的异网走线/过孔覆盖清掉
         var protect = new Uint8Array(N);
@@ -4407,8 +4446,12 @@ var edaEsbuildExportName = (function () {
       for (mk = 0; mk < N; mk++) if (usedViaMask[mk] || usedTrackViaMask[mk]) viaLocal[mk] = 1;
       var foreignVia = new Uint8Array(N);
       for (i = 0; i < obstacles.length; i++) {
-        if (obstacles[i].net != null && String(obstacles[i].net) === String(netObj.net)) continue;
-        markRect(foreignVia, obstacles[i], (obstacles[i].kind === 'pad') ? inflateViaPad : inflateV);
+        var ov = obstacles[i];
+        if (ov.kind === 'comp') continue;
+        if (ov.net != null && String(ov.net) === String(netObj.net)) continue;
+        var vinf = (ov.kind === 'pad') ? padViaClr(netObj.net, ov) : inflateV;
+        markRect(foreignVia, ov, vinf);
+        markRect(viaLocal, ov, vinf);
       }
       var protectVia = new Uint8Array(N);
       for (mk = 0; mk < N; mk++) if (foreignVia[mk] || usedViaMask[mk] || usedTrackViaMask[mk]) protectVia[mk] = 1;
@@ -4549,11 +4592,12 @@ var edaEsbuildExportName = (function () {
       if (!s || !isFinite(s.x1) || !isFinite(s.y1) || !isFinite(s.x2) || !isFinite(s.y2)) { errors.push("线段坐标非法"); continue; }
       if (!inBoard(s.x1, s.y1) || !inBoard(s.x2, s.y2)) { errors.push("线段出板框：" + (s.net || "")); continue; }
       var halfFull = ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2) + clearance;
-      var halfPad = ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2) + 1;
       for (j = 0; j < obstacles.length; j++) {
         var r = obstacles[j];
         if (r.kind === 'comp') continue;
-        var half = (r.kind === 'pad') ? halfPad : halfFull;
+        var half = (r.kind === 'pad')
+          ? pairClearance(rules, s.net, r.net) + ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2)
+          : halfFull;
         if (r.net != null && s.net != null && String(r.net) === String(s.net)) continue;
         if (r.layer != null && s.layer != null && Number(r.layer) !== Number(s.layer)) continue;
         if (segmentHitsRect(s.x1, s.y1, s.x2, s.y2, { x0: r.x0 - half, x1: r.x1 + half, y0: r.y0 - half, y1: r.y1 + half })) {
@@ -4588,10 +4632,12 @@ var edaEsbuildExportName = (function () {
       if (!v || !isFinite(v.x) || !isFinite(v.y)) { errors.push("过孔坐标非法"); continue; }
       if (!inBoard(v.x, v.y)) { errors.push("过孔出板框"); continue; }
       var vrFull = ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2) + clearance;
-      var vrPad = ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2) + 1;
+      var vHole = Number(rules.holeClearance) > 0 ? Number(rules.holeClearance) : clearance;
       for (j = 0; j < obstacles.length; j++) {
         var r2 = obstacles[j];
-        var vr = (r2.kind === 'pad') ? vrPad : vrFull;
+        var vr = (r2.kind === 'pad')
+          ? Math.max(pairClearance(rules, v.net, r2.net), vHole) + ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2)
+          : vrFull;
         if (r2.net != null && v.net != null && String(r2.net) === String(v.net)) continue;
         if (v.x >= r2.x0 - vr && v.x <= r2.x1 + vr && v.y >= r2.y0 - vr && v.y <= r2.y1 + vr) {
           errors.push("过孔压到其他网络/障碍：" + (v.net || ""));
@@ -4615,8 +4661,8 @@ var edaEsbuildExportName = (function () {
     return 0; // 通孔（或未知）：两层都可接
   }
 
-  function pinPadBox(x, y, shape, rot) {
-    var ext = padExtent(shape, rot);
+  function pinPadBox(x, y, shape, rot, hole) {
+    var ext = padExtent(shape, rot, hole);
     var hw = ext.hw > 0 ? ext.hw : 0;
     var hh = ext.hh > 0 ? ext.hh : 0;
     return { x0: x - hw, x1: x + hw, y0: y - hh, y1: y + hh };
@@ -4642,8 +4688,10 @@ var edaEsbuildExportName = (function () {
         try { rot = pin.getState_Rotation ? Number(pin.getState_Rotation()) : 0; } catch (e5) {}
         try { net = pin.getState_Net && pin.getState_Net() ? String(pin.getState_Net()) : ""; } catch (e6) {}
         if (!isFinite(x) || !isFinite(y)) continue;
+        var pinHole = null;
+        try { pinHole = pin.getState_Hole ? pin.getState_Hole() : null; } catch (eH) {}
         var lay = padLayerOf(pin);
-        var box = pinPadBox(x, y, shape, rot);
+        var box = pinPadBox(x, y, shape, rot, pinHole);
         box.net = net; box.kind = "pad"; box.layer = lay === 1 ? 1 : lay === 2 ? 2 : null;
         if (box.x1 > box.x0 || box.y1 > box.y0) obstacles.push(box);
         if (net) {
@@ -4664,8 +4712,10 @@ var edaEsbuildExportName = (function () {
           try { pshape = pd.getState_Pad ? pd.getState_Pad() : null; } catch (e7) {}
           try { prot = pd.getState_Rotation ? Number(pd.getState_Rotation()) : 0; } catch (e8) {}
           try { pnet = pd.getState_Net && pd.getState_Net() ? String(pd.getState_Net()) : ""; } catch (e9) {}
+          var pHole = null;
+          try { pHole = pd.getState_Hole ? pd.getState_Hole() : null; } catch (ePH) {}
           var play = padLayerOf(pd);
-          var pb = pinPadBox(px, py, pshape, prot);
+          var pb = pinPadBox(px, py, pshape, prot, pHole);
           if (!(pb.x1 > pb.x0) && !(pb.y1 > pb.y0)) { pb = { x0: px - 20, x1: px + 20, y0: py - 20, y1: py + 20 }; }
           pb.net = pnet; pb.kind = "pad"; pb.layer = play === 1 ? 1 : play === 2 ? 2 : null;
           obstacles.push(pb);
@@ -5843,13 +5893,30 @@ var edaEsbuildExportName = (function () {
     };
   }
 
-  function padExtent(padShape, rotationDeg) {
-    var w = 0,
-      h = 0;
+  function holeExtent(hole) {
+    if (!hole || hole.length < 3) return null;
+    var w = Number(hole[1]) || 0, h = Number(hole[2]) || 0;
+    if (w <= 0 || h <= 0) return null;
+    return { w: w, h: h };
+  }
+  /**
+   * 焊盘外形 → 旋转后半宽/半高。
+   * 关键：OVAL 焊盘的 getState_Pad() 第二项可能是孔径(mm)，而非焊盘宽度(mil)；
+   * 插件孔的真正尺寸在 getState_Hole()（如 SLOT 27.6×59.1 mil）。若只看 Pad 会把
+   * 27.6mil 宽的固定脚误算成 0.55mil，导致走线直接压到孔上、器件重叠。
+   * 这里同时考虑外形与孔，取两者包络，并对 OVAL 小孔径做符号修正。
+   */
+  function padExtent(padShape, rotationDeg, hole) {
+    var w = 0, h = 0;
     if (padShape && padShape.length >= 3) {
+      var t = String(padShape[0] || "").toUpperCase();
       w = Number(padShape[1]) || 0;
       h = Number(padShape[2]) || 0;
+      // OVAL 且宽是孔径量级(<2mil)：这是插件孔，宽高以 Hole 为准
+      if (t === "OVAL" && w > 0 && w < 2) { w = 0; h = 0; }
     }
+    var he = holeExtent(hole);
+    if (he) { w = Math.max(w, he.w); h = Math.max(h, he.h); }
     if (w <= 0 || h <= 0) return { hw: 0, hh: 0 };
     var rad = ((Number(rotationDeg) || 0) * Math.PI) / 180;
     var c = Math.abs(Math.cos(rad));
@@ -6616,6 +6683,67 @@ var edaEsbuildExportName = (function () {
     return { vias: vias, candidates: candidates, blocked: blocked, pitch: pitch, hole: hole, diameter: dia };
   }
 
+  /**
+   * 地焊盘补孔：均匀地孔阵列常常落在走线/元件之间，够不到被走线割裂的顶层 GND 焊盘。
+   * 这里对每个顶层 GND 焊盘在焊盘内找一处不与异网走线/焊盘/已有孔冲突的位置补地孔，
+   * 让焊盘经通孔连到底层铺铜（via-in-pad）。通孔焊盘本身已贯穿，跳过。
+   */
+  function planPadVias(o) {
+    var opt = o || {}, pads = opt.pads || [], tracks = opt.tracks || [];
+    var gndList = opt.gndPads || pads.filter(function (p) { return !p || !p.net || /^(gnd|agnd|dgnd|pgnd|sgnd|vss|地)$/i.test(String(p.net).trim()); });
+    var existing = opt.existingVias || [], net = opt.net || "GND";
+    var hole = Number(opt.hole) > 0 ? Number(opt.hole) : 12;
+    var dia = Number(opt.diameter) > hole ? Number(opt.diameter) : hole + 12;
+    var clr = Number(opt.clearance) >= 0 ? Number(opt.clearance) : 8;
+    var limit = Math.max(0, Math.min(200, Number(opt.limit) || 60));
+    var out = [], i;
+    function nearVia(x, y) {
+      for (var k = 0; k < existing.length; k++) {
+        var v = existing[k];
+        if (!v || !isFinite(v.x) || !isFinite(v.y)) continue;
+        if (Math.hypot(x - v.x, y - v.y) <= dia) return true;
+      }
+      return false;
+    }
+    for (i = 0; i < gndList.length && out.length < limit; i++) {
+      var p = gndList[i];
+      if (!p || !p.box || p.through) continue;
+      var b = p.box, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+      var hw = (b.x1 - b.x0) / 2, hh = (b.y1 - b.y0) / 2;
+      // 孔必须落在焊盘内（缩一个半径），太小的焊盘跳过
+      var pr = dia / 2 + 1;
+      if (hw < pr || hh < pr) continue;
+      var cand = [{ x: cx, y: cy }];
+      for (var f = 0.45; f <= 0.9; f += 0.45) {
+        cand.push({ x: cx - hw * f, y: cy }); cand.push({ x: cx + hw * f, y: cy });
+        cand.push({ x: cx, y: cy - hh * f }); cand.push({ x: cx, y: cy + hh * f });
+      }
+      for (var ci = 0; ci < cand.length; ci++) {
+        var x = cand[ci].x, y = cand[ci].y;
+        if (x < b.x0 + pr || x > b.x1 - pr || y < b.y0 + pr || y > b.y1 - pr) continue;
+        if (nearVia(x, y)) { continue; }
+        var bad = false;
+        for (var t = 0; t < tracks.length; t++) {
+          var tr = tracks[t];
+          if (pointToSegmentDistance(x, y, tr.x1, tr.y1, tr.x2, tr.y2) <= dia / 2 + (tr.width || 0) / 2 + clr) { bad = true; break; }
+        }
+        if (bad) continue;
+        for (var q = 0; q < pads.length; q++) {
+          var ob = pads[q];
+          if (!ob || ob === p || !ob.box || String(ob.net || "") === String(net)) continue;
+          var bx = ob.box;
+          if (x >= bx.x0 - dia / 2 - clr && x <= bx.x1 + dia / 2 + clr &&
+              y >= bx.y0 - dia / 2 - clr && y <= bx.y1 + dia / 2 + clr) { bad = true; break; }
+        }
+        if (bad) continue;
+        out.push({ x: Math.round(x), y: Math.round(y), hole: hole, diameter: dia, net: net });
+        existing.push(out[out.length - 1]);
+        break;
+      }
+    }
+    return out;
+  }
+
   /** 按候选参数逐档试布线：老版本 EDA 不认 ignoreNets 时退回基础参数 */
   async function autoRoutingWithFallback(candidates) {
     var last = null;
@@ -6708,7 +6836,55 @@ var edaEsbuildExportName = (function () {
         pitch: cfg.gndViaPitch, hole: cfg.gndViaHole, diameter: cfg.gndViaDia,
         clearance: 8, edge: 12, net: res.net
       });
-      res.viaPlan = { candidates: plan.candidates, blocked: plan.blocked, pitch: plan.pitch };
+      // 读取 GND 焊盘几何，给铺铜够不到的顶层地焊盘补 via-in-pad
+      var gndPads = [], allPads = [], gndName = String(res.net || "GND");
+      function isGnd(n) { return isGroundNet(n); }
+      try {
+        var gc = (await eda.pcb_PrimitiveComponent.getAll()) || [];
+        for (var gi = 0; gi < gc.length; gi++) {
+          var gpins = [];
+          try { gpins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(gc[gi].getState_PrimitiveId())) || []; } catch (eg) {}
+          for (var gp = 0; gp < gpins.length; gp++) {
+            var pin = gpins[gp];
+            var pn = "";
+            try { pn = pin.getState_Net && pin.getState_Net() ? String(pin.getState_Net()) : ""; } catch (eg2) {}
+            var ph = null;
+            try { ph = pin.getState_Hole ? pin.getState_Hole() : null; } catch (eg3) {}
+            var play = padLayerOf(pin);
+            var pbox = pinPadBox(Number(pin.getState_X()), Number(pin.getState_Y()),
+              pin.getState_Pad ? pin.getState_Pad() : null,
+              pin.getState_Rotation ? Number(pin.getState_Rotation()) : 0, ph);
+            var prec = { box: pbox, net: pn, through: play === 0 || !!ph };
+            allPads.push(prec);
+            if (isGnd(pn)) gndPads.push(prec);
+          }
+        }
+      } catch (eg4) {}
+      try {
+        if (eda.pcb_PrimitivePad && eda.pcb_PrimitivePad.getAll) {
+          var gps = (await eda.pcb_PrimitivePad.getAll()) || [];
+          for (var gq = 0; gq < gps.length; gq++) {
+            var pd2 = gps[gq], dn = "";
+            try { dn = pd2.getState_Net && pd2.getState_Net() ? String(pd2.getState_Net()) : ""; } catch (eg5) {}
+            var dh = null;
+            try { dh = pd2.getState_Hole ? pd2.getState_Hole() : null; } catch (eg6) {}
+            var dlay = padLayerOf(pd2);
+            var dbox = pinPadBox(Number(pd2.getState_X()), Number(pd2.getState_Y()),
+              pd2.getState_Pad ? pd2.getState_Pad() : null,
+              pd2.getState_Rotation ? Number(pd2.getState_Rotation()) : 0, dh);
+            var drec = { box: dbox, net: dn, through: dlay === 0 || !!dh };
+            allPads.push(drec);
+            if (isGnd(dn)) gndPads.push(drec);
+          }
+        }
+      } catch (eg7) {}
+      var padVias = planPadVias({
+        pads: allPads, gndPads: gndPads, tracks: trackObstacles, existingVias: oldVias, net: res.net,
+        hole: cfg.gndViaHole, diameter: cfg.gndViaDia, clearance: 8, limit: 60
+      });
+      for (var pv = 0; pv < padVias.length; pv++) plan.vias.push(padVias[pv]);
+      res.padVias = padVias.length;
+      res.viaPlan = { candidates: plan.candidates, blocked: plan.blocked, pitch: plan.pitch, padVias: padVias.length };
       for (var m = 0; m < plan.vias.length; m++) {
         var v = plan.vias[m];
         try {
@@ -6914,9 +7090,12 @@ var edaEsbuildExportName = (function () {
       for (var k = 0; k < pins.length; k++) {
         var px = pins[k].getState_X();
         var py = pins[k].getState_Y();
+        var jHole = null;
+        try { jHole = pins[k].getState_Hole ? pins[k].getState_Hole() : null; } catch (eJHole) {}
         var ext = padExtent(
           pins[k].getState_Pad ? pins[k].getState_Pad() : null,
-          pins[k].getState_Rotation ? pins[k].getState_Rotation() : 0
+          pins[k].getState_Rotation ? pins[k].getState_Rotation() : 0,
+          jHole
         );
         if (px - ext.hw < minX) minX = px - ext.hw;
         if (px + ext.hw > maxX) maxX = px + ext.hw;

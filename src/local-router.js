@@ -64,6 +64,33 @@ function netLayerList(map, net, fallback) {
 }
 
 /**
+ * 电源/地网：EDA 的网络类规则对这些网单独配了更大的间距（本项目实测 0.59843mm，
+ * 孔 0.6929mm）。信号网之间仍是常规间距。只要对象对里有一个是电源/地网，就按
+ * 加严间距处理，否则普通信号间距。网名识别覆盖常见写法，另可用 rules.powerNets 显式指定。
+ */
+export function isPowerNetName(net) {
+  var s = String(net == null ? "" : net).trim();
+  if (!s) return false;
+  if (/^(gnd|agnd|dgnd|pgnd|sgnd|fgnd|gnda|gndd|earth|pe|chassis|vss|vssa|vssd|vssio|地)$/i.test(s)) return true;
+  if (/^(vbus|vbat|vbatt|vbat_sys|vdd|vcc|vddio|vdd33|vdd5|avdd|dvdd|\+?3v3|\+?5v|bat\+|bat-|batt\+|batt-|v\+|v-)$/i.test(s)) return true;
+  return /(^|[^a-z0-9])(gnd|vss|vbus|vbat|vcc|vdd|earth|bat\+|bat-)([^a-z0-9]|$)/i.test(s);
+}
+
+/** 一对网络所需的间距：任一为电源/地网时用 powerClearance，否则 clearance */
+export function pairClearance(rules, a, b) {
+  var r = rules || {};
+  var sig = Number(r.clearance) >= 0 ? Number(r.clearance) : 8;
+  var pwr = Number(r.powerClearance) > 0 ? Number(r.powerClearance) : sig;
+  var list = Array.isArray(r.powerNets) ? r.powerNets : null;
+  function pw(n) {
+    if (isPowerNetName(n)) return true;
+    if (list && n != null && list.indexOf(String(n)) >= 0) return true;
+    return false;
+  }
+  return (pw(a) || pw(b)) ? Math.max(sig, pwr) : sig;
+}
+
+/**
  * 网格迷宫布线。
  * opts = {
  *   bbox: {x0,y0,x1,y1,margin?},
@@ -83,6 +110,7 @@ export function routeBoard(opts) {
   var rules = o.rules || {};
   var width = Number(rules.width) > 0 ? Number(rules.width) : 10;
   var clearance = Number(rules.clearance) >= 0 ? Number(rules.clearance) : 8;
+  var holeClearance = Number(rules.holeClearance) > 0 ? Number(rules.holeClearance) : clearance;
   var viaHole = Number(rules.viaHole) > 0 ? Number(rules.viaHole) : 12;
   var viaDia = Number(rules.viaDia) > viaHole ? Number(rules.viaDia) : viaHole + 12;
   var layers = (rules.layers && rules.layers.length >= 2) ? rules.layers.slice(0, 2) : [1, 2];
@@ -169,6 +197,8 @@ export function routeBoard(opts) {
   }
 
   // 全板障碍（含所有网络的焊盘/孔），按层展开；再为指定网络清出自己的焊盘。
+  // 焊盘只按实体膨胀放入 allMasks；异网电源/地的额外间距在每个网络构建 lm 时按
+  // pairClearance 精确叠加（因为间距取决于当前网络，不能在全板掩码里统一）。
   var allMasks = [], i, li;
   for (li = 0; li < L; li++) {
     var m = new Uint8Array(N);
@@ -185,6 +215,10 @@ export function routeBoard(opts) {
   var allViaMask = new Uint8Array(N);
   for (i = 0; i < obstacles.length; i++) markRect(allViaMask, obstacles[i], (obstacles[i].kind === 'pad') ? inflateViaPad : inflateV);
   boardEdgeMask(allViaMask);
+
+  // 焊盘对异网的额外间距：实体半宽已有 inflatePad，额外补 pairClearance 差额。
+  var padClr = function (net, ob) { return pairClearance(rules, net, ob.net == null ? "" : ob.net) + width / 2 + 1; };
+  var padViaClr = function (net, ob) { return Math.max(pairClearance(rules, net, ob.net == null ? "" : ob.net), holeClearance) + viaDia / 2 + 1; };
 
   // 已布异网走线/过孔的占用掩码（增量写入，不再每条边重扫历史线段）。
   // 走线→走线、过孔→过孔、走线→过孔、过孔→走线分别按校验口径留距，不能共用一套膨胀量。
@@ -211,7 +245,9 @@ export function routeBoard(opts) {
       if (r.kind === 'comp') continue;
       if (r.net != null && String(r.net) === String(net)) continue;
       if (r.layer != null && Number(r.layer) !== Number(layer)) continue;
-      if (segmentHitsRect(pt.x, pt.y, x, y, { x0: r.x0 - width / 2, x1: r.x1 + width / 2, y0: r.y0 - width / 2, y1: r.y1 + width / 2 })) return true;
+      // 异网电源/地焊盘按网络类间距加严，其他按实体宽度（短引线只要求不压上去）
+      var sh = (r.kind === 'pad') ? padClr(net, r) - 1 : width / 2;
+      if (segmentHitsRect(pt.x, pt.y, x, y, { x0: r.x0 - sh, x1: r.x1 + sh, y0: r.y0 - sh, y1: r.y1 + sh })) return true;
     }
     return false;
   }
@@ -383,14 +419,17 @@ export function routeBoard(opts) {
       var lm = new Uint8Array(N);
       lm.set(allMasks[li]);
       for (var mk = 0; mk < N; mk++) if (usedMasks[li][mk] || usedViaTrackMask[mk]) lm[mk] = 1;
-      // 异网焊盘永久占用：本网络清自己焊盘时也不能覆盖它们
+      // 异网焊盘永久占用：本网络清自己焊盘时也不能覆盖它们。
+      // 异网电源/地焊盘按其网络类间距额外加严（实测 0.598mm），信号焊盘维持实体膨胀。
       var foreign = new Uint8Array(N);
       for (i = 0; i < obstacles.length; i++) {
         var ob = obstacles[i];
         if (ob.kind === 'comp') continue;
         if (ob.net != null && String(ob.net) === String(netObj.net)) continue;
         if (ob.layer != null && Number(ob.layer) !== Number(layers[li])) continue;
-        markRect(foreign, ob, (ob.kind === 'pad') ? inflatePad : inflateT);
+        var finf = (ob.kind === 'pad') ? padClr(netObj.net, ob) : inflateT;
+        markRect(foreign, ob, finf);
+        markRect(lm, ob, finf);
       }
       // 清自己焊盘/接入格时，绝不能把已布的异网走线/过孔覆盖清掉
       var protect = new Uint8Array(N);
@@ -406,8 +445,12 @@ export function routeBoard(opts) {
     for (mk = 0; mk < N; mk++) if (usedViaMask[mk] || usedTrackViaMask[mk]) viaLocal[mk] = 1;
     var foreignVia = new Uint8Array(N);
     for (i = 0; i < obstacles.length; i++) {
-      if (obstacles[i].net != null && String(obstacles[i].net) === String(netObj.net)) continue;
-      markRect(foreignVia, obstacles[i], (obstacles[i].kind === 'pad') ? inflateViaPad : inflateV);
+      var ov = obstacles[i];
+      if (ov.kind === 'comp') continue;
+      if (ov.net != null && String(ov.net) === String(netObj.net)) continue;
+      var vinf = (ov.kind === 'pad') ? padViaClr(netObj.net, ov) : inflateV;
+      markRect(foreignVia, ov, vinf);
+      markRect(viaLocal, ov, vinf);
     }
     var protectVia = new Uint8Array(N);
     for (mk = 0; mk < N; mk++) if (foreignVia[mk] || usedViaMask[mk] || usedTrackViaMask[mk]) protectVia[mk] = 1;
@@ -548,11 +591,12 @@ export function verifyRoutePlan(plan, opts) {
     if (!s || !isFinite(s.x1) || !isFinite(s.y1) || !isFinite(s.x2) || !isFinite(s.y2)) { errors.push("线段坐标非法"); continue; }
     if (!inBoard(s.x1, s.y1) || !inBoard(s.x2, s.y2)) { errors.push("线段出板框：" + (s.net || "")); continue; }
     var halfFull = ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2) + clearance;
-    var halfPad = ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2) + 1;
     for (j = 0; j < obstacles.length; j++) {
       var r = obstacles[j];
       if (r.kind === 'comp') continue;
-      var half = (r.kind === 'pad') ? halfPad : halfFull;
+      var half = (r.kind === 'pad')
+        ? pairClearance(rules, s.net, r.net) + ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2)
+        : halfFull;
       if (r.net != null && s.net != null && String(r.net) === String(s.net)) continue;
       if (r.layer != null && s.layer != null && Number(r.layer) !== Number(s.layer)) continue;
       if (segmentHitsRect(s.x1, s.y1, s.x2, s.y2, { x0: r.x0 - half, x1: r.x1 + half, y0: r.y0 - half, y1: r.y1 + half })) {
@@ -587,10 +631,12 @@ export function verifyRoutePlan(plan, opts) {
     if (!v || !isFinite(v.x) || !isFinite(v.y)) { errors.push("过孔坐标非法"); continue; }
     if (!inBoard(v.x, v.y)) { errors.push("过孔出板框"); continue; }
     var vrFull = ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2) + clearance;
-    var vrPad = ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2) + 1;
+    var vHole = Number(rules.holeClearance) > 0 ? Number(rules.holeClearance) : clearance;
     for (j = 0; j < obstacles.length; j++) {
       var r2 = obstacles[j];
-      var vr = (r2.kind === 'pad') ? vrPad : vrFull;
+      var vr = (r2.kind === 'pad')
+        ? Math.max(pairClearance(rules, v.net, r2.net), vHole) + ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2)
+        : vrFull;
       if (r2.net != null && v.net != null && String(r2.net) === String(v.net)) continue;
       if (v.x >= r2.x0 - vr && v.x <= r2.x1 + vr && v.y >= r2.y0 - vr && v.y <= r2.y1 + vr) {
         errors.push("过孔压到其他网络/障碍：" + (v.net || ""));

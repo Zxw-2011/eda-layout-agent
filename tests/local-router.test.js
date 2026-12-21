@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { routeBoard, verifyRoutePlan, segmentHitsRect } from '../src/local-router.js';
+import { routeBoard, verifyRoutePlan, segmentHitsRect, isPowerNetName, pairClearance } from '../src/local-router.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bbox = { x0: 0, y0: 0, x1: 800, y1: 600, margin: 15 };
@@ -151,7 +151,13 @@ test('面板与预览：readRouteGeometry 依赖的 padExtent 必须同源存在
   assert.equal(norm(a), norm(c), '预览 padExtent 与入口漂移');
   assert.equal(norm(a), norm(d), '站点 padExtent 与入口漂移');
   for (const src of [frm, prev, site]) {
-    assert.ok(/function pinPadBox[\s\S]*?padExtent\(shape, rot\)/.test(src), 'pinPadBox 必须调用同源 padExtent');
+    assert.ok(/function pinPadBox[\s\S]*?padExtent\(shape, rot, hole\)/.test(src), 'pinPadBox 必须调用同源 padExtent 并传入 hole');
+  }
+  // 插件孔尺寸：OVAL 孔径(mm)不能当成焊盘宽度，必须从 Hole(SLOT) 取真实尺寸
+  for (const src of [idx, frm, prev, site]) {
+    assert.ok(/function holeExtent\(/.test(src), '必须有 holeExtent 解析插件孔真实尺寸');
+    assert.ok(/t === "OVAL" && w > 0 && w < 2/.test(src), 'OVAL 小孔径必须识别为插件孔而非焊盘宽度');
+    assert.ok(/getState_Hole\(\)/.test(src), 'readRouteGeometry/readComponents 必须读取 getState_Hole');
   }
 });
 
@@ -365,4 +371,25 @@ test('本地布线：校验失败不得清空已有走线（保住进度）', ()
       f + ' 校验失败仍会清空旧走线');
     assert.ok(!/plan\.error\)\s*\{[^}]*clearAllRouting/.test(src), f + ' 求解失败仍会清空旧走线');
   }
+});
+
+test('v0.9.16：插件孔尺寸修正与地焊盘补孔四处同源', () => {
+  const files = ['extension/js/index.js', 'extension/iframe/index.html', 'extension/dev/preview.html', 'site/index.html'];
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(/function holeExtent\(/.test(src), f + ' 缺 holeExtent');
+    assert.ok(/t === "OVAL" && w > 0 && w < 2/.test(src), f + ' 未把 OVAL 小孔径识别为插件孔');
+    assert.ok(/getState_Hole\(\)/.test(src), f + ' 未读取 getState_Hole');
+    assert.ok(/function planPadVias\(/.test(src), f + ' 缺地焊盘补孔');
+    assert.ok(/gndPads: gndPads/.test(src), f + ' 补孔未区分目标焊盘与异网焊盘');
+    assert.ok(/pads: allPads/.test(src), f + ' 补孔异网检查未传入全部焊盘');
+  }
+});
+
+test('v0.9.16：电源/地网分类间距只在显式传入时加严，默认保持信号口径', () => {
+  for (const n of ['GND', 'GND_1', 'VBUS', 'BAT+', 'VBAT_SYS', 'VDD33']) assert.ok(isPowerNetName(n), n + ' 应识别为电源/地');
+  for (const n of ['CC1', 'CC2', 'PROG', 'THRES', 'LED_A', 'OUT']) assert.ok(!isPowerNetName(n), n + ' 不应识别为电源/地');
+  assert.equal(pairClearance({ clearance: 8 }, 'CC1', 'CC2'), 8);
+  assert.equal(pairClearance({ clearance: 8, powerClearance: 24 }, 'CC2', 'VBUS'), 24);
+  assert.equal(pairClearance({ clearance: 8, powerClearance: 24 }, 'CC1', 'CC2'), 8);
 });
