@@ -274,6 +274,14 @@ const CLAIMS = [
     ],
     how: 'npm test -- --test-name-pattern="全局排布|只跑本地|四处排布器|勾选列表"',
     localOnly: true
+  },
+  {
+    id: 'V15', goal: 'v0.9.15 修复：写回后刷新连接状态消除过孔邻段连接误报，连接器默认锁定并自动解固定件冲突', evidence: [
+      { file: 'extension/iframe/index.html', contains: ['写回后逐条以原值 modify 一次', '连接器永远默认固定', '间距不足，临时放开'] },
+      { file: 'extension/js/index.js', contains: ['写回后逐条以原值 modify 一次'] },
+      { file: 'extension/dev/preview.html', contains: ['写回后逐条以原值 modify 一次', '连接器永远默认固定'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.15', '同网对象断开'] }
+    ], how: 'npm test -- --test-name-pattern="本地布线|只跑本地|padExtent"', localOnly: true
   }
 ];
 

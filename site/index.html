@@ -6746,6 +6746,30 @@
             if (res.errors.length < 5) res.errors.push("建过孔失败 " + v.net + "：" + String((e5 && e5.message) || e5));
           }
         }
+        // 写回后逐条以原值 modify 一次：EDA 的连接性判定不认批量 create 出来的新铜，
+        // 会让接触过孔的线被报“同网对象断开”；modify 触发重新注册，消除这批量误报。
+        if (res.segments || res.vias) {
+          try {
+            if (eda.pcb_PrimitiveLine && eda.pcb_PrimitiveLine.getAll && eda.pcb_PrimitiveLine.modify) {
+              var allNow = (await eda.pcb_PrimitiveLine.getAll()) || [];
+              for (var mi = 0; mi < allNow.length; mi++) {
+                var ml = allNow[mi], mw = 0, mid = "";
+                try { mw = Number(ml.getState_LineWidth()) || (o.width || 10); mid = ml.getState_PrimitiveId(); } catch (em0) {}
+                if (!mid) continue;
+                try { await eda.pcb_PrimitiveLine.modify(mid, { lineWidth: mw }); } catch (em1) {}
+              }
+            }
+            if (eda.pcb_PrimitiveVia && eda.pcb_PrimitiveVia.getAll && eda.pcb_PrimitiveVia.modify) {
+              var vNow = (await eda.pcb_PrimitiveVia.getAll()) || [];
+              for (var mj = 0; mj < vNow.length; mj++) {
+                var mv = vNow[mj], mvd = 24, mvh = 12, mvid = "";
+                try { mvd = Number(mv.getState_Diameter()) || 24; mvh = Number(mv.getState_HoleDiameter()) || 12; mvid = mv.getState_PrimitiveId(); } catch (em2) {}
+                if (!mvid) continue;
+                try { await eda.pcb_PrimitiveVia.modify(mvid, { diameter: mvd, holeDiameter: mvh }); } catch (em3) {}
+              }
+            }
+          } catch (em4) {}
+        }
       }
       if (groupId) { await eda.pcb_Document.commitCommandGroup(groupId); groupId = null; }
     } catch (e6) {
@@ -8067,8 +8091,8 @@
       var cb = document.createElement("input");
       cb.type = "checkbox";
       cb.setAttribute("data-fixed", c.designator);
-      if (Object.prototype.hasOwnProperty.call(prev, c.designator)) cb.checked = prev[c.designator];
-      else if (cfgSet) cb.checked = !!cfgSet[c.designator];
+      if (Object.prototype.hasOwnProperty.call(prev, c.designator)) cb.checked = prev[c.designator] || !!c.connector;
+      else if (cfgSet) cb.checked = !!cfgSet[c.designator] || !!c.connector;
       else cb.checked = !!(c.locked || c.connector);
       lab.appendChild(cb);
       lab.appendChild(document.createTextNode(" " + c.designator + (isChipComponent(c) ? "（芯片）" : "")));
@@ -8088,6 +8112,8 @@
     if (!Object.keys(out).length) {
       (ctx.comps || []).forEach(function (c) { if (c.locked || c.connector) out[c.designator] = true; });
     }
+    // 连接器永远默认固定（避免全局排布把它们挪到一起），需要移动时由闭环在冲突时自动放开
+    (ctx.comps || []).forEach(function (c) { if (c && c.connector) out[c.designator] = true; });
     return out;
   }
 
@@ -9242,6 +9268,23 @@
     var attempts = 1 + growRounds;
 
     var lockedIds = getFixedDesignators();
+    // 固定件之间若本身间距不足（例如上一次布局把连接器摆到一起），临时放开其中一个参与避让，避免永远解不开
+    (function () {
+      var keys = Object.keys(lockedIds);
+      for (var la = 0; la < keys.length; la++) {
+        for (var lb = la + 1; lb < keys.length; lb++) {
+          var ca = null, cbx = null;
+          (ctx.comps || []).forEach(function (c) {
+            if (c.designator === keys[la]) ca = c;
+            if (c.designator === keys[lb]) cbx = c;
+          });
+          if (ca && cbx && overlaps(ca, cbx, gap)) {
+            delete lockedIds[keys[lb]];
+            logLine("  固定件 " + keys[la] + " 与 " + keys[lb] + " 间距不足，临时放开 " + keys[lb] + " 参与避让");
+          }
+        }
+      }
+    })();
     var did = function (c) { return c && c.designator; };
     function applyLockPrefs(list) {
       (list || []).forEach(function (c) { if (c) c.locked = !!lockedIds[did(c)]; });

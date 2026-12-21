@@ -4879,6 +4879,30 @@ var edaEsbuildExportName = (function () {
             if (res.errors.length < 5) res.errors.push("建过孔失败 " + v.net + "：" + String((e5 && e5.message) || e5));
           }
         }
+        // 写回后逐条以原值 modify 一次：EDA 的连接性判定不认批量 create 出来的新铜，
+        // 会让接触过孔的线被报“同网对象断开”；modify 触发重新注册，消除这批量误报。
+        if (res.segments || res.vias) {
+          try {
+            if (eda.pcb_PrimitiveLine && eda.pcb_PrimitiveLine.getAll && eda.pcb_PrimitiveLine.modify) {
+              var allNow = (await eda.pcb_PrimitiveLine.getAll()) || [];
+              for (var mi = 0; mi < allNow.length; mi++) {
+                var ml = allNow[mi], mw = 0, mid = "";
+                try { mw = Number(ml.getState_LineWidth()) || (o.width || 10); mid = ml.getState_PrimitiveId(); } catch (em0) {}
+                if (!mid) continue;
+                try { await eda.pcb_PrimitiveLine.modify(mid, { lineWidth: mw }); } catch (em1) {}
+              }
+            }
+            if (eda.pcb_PrimitiveVia && eda.pcb_PrimitiveVia.getAll && eda.pcb_PrimitiveVia.modify) {
+              var vNow = (await eda.pcb_PrimitiveVia.getAll()) || [];
+              for (var mj = 0; mj < vNow.length; mj++) {
+                var mv = vNow[mj], mvd = 24, mvh = 12, mvid = "";
+                try { mvd = Number(mv.getState_Diameter()) || 24; mvh = Number(mv.getState_HoleDiameter()) || 12; mvid = mv.getState_PrimitiveId(); } catch (em2) {}
+                if (!mvid) continue;
+                try { await eda.pcb_PrimitiveVia.modify(mvid, { diameter: mvd, holeDiameter: mvh }); } catch (em3) {}
+              }
+            }
+          } catch (em4) {}
+        }
       }
       if (groupId) { await eda.pcb_Document.commitCommandGroup(groupId); groupId = null; }
     } catch (e6) {

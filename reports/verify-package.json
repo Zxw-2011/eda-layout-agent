@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 22,
-    "codeOk": 22,
-    "localOnly": 12,
+    "claims": 23,
+    "codeOk": 23,
+    "localOnly": 13,
     "testsPass": 227,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-20T06:15:54.084Z"
+    "generatedAt": "2026-12-21T12:16:07.893Z"
   },
   "claims": [
     {
@@ -659,6 +659,40 @@
         },
         {
           "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
+    },
+    {
+      "id": "V15",
+      "goal": "v0.9.15 修复：写回后刷新连接状态消除过孔邻段连接误报，连接器默认锁定并自动解固定件冲突",
+      "how": "npm test -- --test-name-pattern=\"本地布线|只跑本地|padExtent\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
           "ok": true,
           "missing": [],
           "reason": "齐全"
