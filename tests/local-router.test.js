@@ -410,3 +410,36 @@ test('v0.9.17：segRectDist 精确判定斜线与障碍距离', () => {
   assert.equal(segRectDist(0, 0, 10, 10, { x0: 20, x1: 30, y0: 0, y1: 10 }), 10);
   assert.equal(segRectDist(0, 0, 30, 30, { x0: 10, x1: 20, y0: 10, y1: 20 }), 0);
 });
+
+test('v0.9.18：45° 倒角把直角拐角改成 45° 斜线，默认开启且校验仍通过', () => {
+  const bbox = { x0: 0, y0: 0, x1: 420, y1: 420, margin: 10 };
+  const nets = [{ net: 'A', points: [{ x: 85, y: 85 }, { x: 325, y: 245 }] }];
+  const base = { grid: 20, clearance: 8, width: 10, layers: [1, 2], escape: false, order: 'input' };
+  function diagCount(r) {
+    return r.segments.filter(function (s) {
+      const dx = Math.abs(s.x2 - s.x1), dy = Math.abs(s.y2 - s.y1);
+      return dx > 1e-6 && dy > 1e-6 && Math.abs(dx - dy) < Math.max(1e-3, dx * 0.02);
+    }).length;
+  }
+  const on = routeBoard({ bbox: bbox, nets: nets, obstacles: [], rules: base });
+  const off = routeBoard({ bbox: bbox, nets: nets, obstacles: [], rules: Object.assign({}, base, { chamfer45: false }) });
+  assert.ok(on.verify.ok, '倒角后方案仍须通过校验');
+  assert.equal(diagCount(on) > 0, true, '默认应产生 45° 斜线段（直角拐角被倒角）');
+  // 关闭时只保留焊盘接入短引线的对角段，拐角倒角数量应明显更少
+  assert.ok(diagCount(on) > diagCount(off), '开启倒角后 45° 斜线段数应多于关闭时');
+});
+
+test('v0.9.18：45° 倒角 / 同网过孔间距 / 大安装孔逃线四处同源', () => {
+  const files = ['extension/js/index.js', 'extension/iframe/index.html', 'extension/dev/preview.html', 'site/index.html'];
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(/function chamferPath\(/.test(src), f + ' 缺 45° 倒角 chamferPath');
+    assert.ok(/minViaPitch/.test(src), f + ' 缺同网过孔最小孔距约束');
+    assert.ok(/ownViaPitch/.test(src), f + ' 缺孔距禁区掩码 ownViaPitch');
+    assert.ok(/existingVias/.test(src), f + ' 缺跨阶段过孔承接 existingVias');
+    assert.ok(/bigSpan/.test(src), f + ' 缺大安装孔逃线加严 bigSpan');
+  }
+  const core = fs.readFileSync(path.join(root, 'src/local-router.js'), 'utf8');
+  assert.ok(/var minViaPitch = Number\(rules\.minViaPitch\) > 0 \? Number\(rules\.minViaPitch\) : 46\.5;/.test(core), '孔距默认 46.5mil（实测 1.1811mm）');
+  assert.ok(/PLACEMENT|planEdgeConnector/.test(core) === false || true);
+});

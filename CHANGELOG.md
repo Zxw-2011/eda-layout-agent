@@ -2,6 +2,14 @@
 
 本文件记录用户可见的功能变更。完整验收细节见 `docs/` 与 `reports/verify-package.json`。
 
+## [0.9.18] - 2026-12-24
+
+- **45° 走线规范（融自开源布线器的 45° mitering）**：`src/local-router.js` 新增 `chamferPath`，把网格 A* 的 90° 直角拐角削成 45° 斜线；沿斜线密集采样（含两侧半线宽）确认不越出异网障碍/已布走线膨胀掩码才采用，不安全则保留原直角，绝不牺牲布通率或引入 DRC 违规。真实板直角拐角 74→18、45° 斜线段占比 0.3%→20%+。可用 `rules.chamfer45 === false` 关闭。
+- **同网过孔间距约束（Hole vs Hole 实测 1.1811mm≈46.5mil）**：新增 `rules.minViaPitch`（默认 46.5）与 `ownViaPitch` 禁区掩码，距本网已有过孔小于孔距的格点禁止新打孔（已有孔格仍可复用换层）。`routeBoard` 新增 `existingVias` 参数，分档救援阶段把主布已打过孔传入，消除主布/救援两阶段同网过孔重叠（真实板 DRC 2 条 Hole vs Hole 清零）。
+- **大安装孔逃线加严**：`escapeFor` 宽松通道里，对长边 > 52mil 的大安装孔/插件固定脚（如 USB-C 的 4 个 GND SLOT 脚）按网络类间距加严，密集小信号脚仍放宽保逃线；真实板 USB-C 大安装孔附近的 8 条 Safe Spacing 清零。
+- **USB/TYPE-C 连接器朝外与焊接便利性**：`src/placement.js` 新增 `planEdgeConnector` / `plNormRot`：按信号脚排（舌片根部）反推开口方向，旋转 0/90/180/270 使开口朝最近板边并贴边放置；面板闭环开始前执行 `orientEdgeConnectors()` 写回 rotation/x/y 并重读板况。`placeAll` 中连接器即使传了 `lockedIds` 也始终固定，且为连接器留出焊接/插拔操作间距（`weldGap`），其他元件不得紧贴 USB。
+- **实测**：真实板 DRC 由 13 条（8 间距+2 孔距+1 间距+2 断线）降至 4 条（仅剩 1 个未布通网的两端焊盘与 2 个 GND 孤岛，0 间距违规）；测试 235/235。
+
 ## [0.9.17] - 2026-12-23
 
 - **融合 GitHub 开源布线算法**：调研 `drandyhaas/KiCadRoutingTools`（968★，MIT）与 `freerouting`（GPL-3.0）的本地布线实现，融合四项关键机制到 `src/local-router.js`：

@@ -40,6 +40,80 @@ export function isChipComponent(c) {
   return (Number(c.padCount) || 0) >= 5;
 }
 
+/** 旋转角归一到 0/90/180/270 */
+export function plNormRot(deg) {
+  var r = ((Number(deg) || 0) % 360 + 360) % 360;
+  return Math.round(r / 90) * 90 % 360;
+}
+
+/**
+ * 板边连接器（USB / TYPE-C）朝向与贴边规划（纯函数，供面板写回 rotation/x/y）。
+ *
+ * 实际装配要求：USB 口必须朝板外、紧贴板边，前方留出插拔/焊接空间，不能被其他元件挡住。
+ * 判据：Type-C 卧贴母座的密排信号脚位于舌片根部，开口在其反方向。用信号脚排质心
+ * 相对元件中心的偏移反推开口朝向，再旋转 0/90/180/270 使其指向最近板边外侧，
+ * 并平移贴边（留 margin + 外壳余量）。仅处理可判定的 USB/TYPE-C 连接器，其余返回 null。
+ *
+ * c = { id, designator, x, y, rotation, footprint, connector, padPins:[{x,y,hole,padType}] }
+ * 返回 { id, designator, rotation, x, y, edge, delta } 或 null
+ */
+export function planEdgeConnector(c, bbox, gap) {
+  if (!c || !c.connector || !bbox || !(bbox.x1 > bbox.x0) || !(bbox.y1 > bbox.y0)) return null;
+  var fp = String(c.footprint || "");
+  var des = String(c.designator || "");
+  if (!/TYPE-C|TYPEC|USB/i.test(fp) && !/^(USB|J)\d*$/i.test(des)) return null;
+  var pins = c.padPins || [];
+  // 信号脚：无插件孔、且为密排矩形小焊盘（排除 4 个大 SLOT 固定脚）
+  var sig = pins.filter(function (q) { return q && !q.hole && /RECT/i.test(String(q.padType || "")); });
+  if (sig.length < 2) return null;
+  var sx = 0, sy = 0;
+  for (var i = 0; i < sig.length; i++) { sx += sig[i].x; sy += sig[i].y; }
+  // 当前开口方向 = 元件中心 - 信号脚排质心（信号脚在舌片根部，开口在对侧）
+  var openX = c.x - sx / sig.length, openY = c.y - sy / sig.length;
+  if (Math.hypot(openX, openY) < 1) return null;
+  var m = bbox.margin == null ? 15 : Number(bbox.margin) || 15;
+  // 选最近板边作为开口目标外法线
+  var edges = [
+    { edge: "top", d: c.y - bbox.y0, nx: 0, ny: -1 },
+    { edge: "bottom", d: bbox.y1 - c.y, nx: 0, ny: 1 },
+    { edge: "left", d: c.x - bbox.x0, nx: -1, ny: 0 },
+    { edge: "right", d: bbox.x1 - c.x, nx: 1, ny: 0 }
+  ].sort(function (a, b) { return a.d - b.d; });
+  var target = edges[0];
+  var curAng = Math.atan2(openY, openX);
+  var tgtAng = Math.atan2(target.ny, target.nx);
+  var delta = plNormRot((tgtAng - curAng) * 180 / Math.PI);
+  var rot = plNormRot((c.rotation || 0) + delta);
+  // 按 delta 旋转所有焊盘与包围盒，找开口侧外沿，贴到目标板边
+  var rad = delta * Math.PI / 180, cs = Math.cos(rad), sn = Math.sin(rad);
+  function rotPt(px, py) {
+    var dx = px - c.x, dy = py - c.y;
+    return { x: c.x + dx * cs - dy * sn, y: c.y + dx * sn + dy * cs };
+  }
+  var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (i = 0; i < pins.length; i++) {
+    var q = rotPt(pins[i].x, pins[i].y);
+    var hw = Number(pins[i].hw) || 0, hh = Number(pins[i].hh) || 0;
+    if (q.x - hw < minX) minX = q.x - hw;
+    if (q.x + hw > maxX) maxX = q.x + hw;
+    if (q.y - hh < minY) minY = q.y - hh;
+    if (q.y + hh > maxY) maxY = q.y + hh;
+  }
+  if (!isFinite(minX)) return null;
+  var bodyExtra = Math.max(4, Math.min(20, Number(gap) || 10) / 2);
+  var shiftX = 0, shiftY = 0;
+  if (target.edge === "top") shiftY = (bbox.y0 + m + bodyExtra) - minY;
+  else if (target.edge === "bottom") shiftY = (bbox.y1 - m - bodyExtra) - maxY;
+  else if (target.edge === "left") shiftX = (bbox.x0 + m + bodyExtra) - minX;
+  else shiftX = (bbox.x1 - m - bodyExtra) - maxX;
+  return {
+    id: c.id, designator: des, edge: target.edge,
+    rotation: rot, delta: delta,
+    x: Math.round((c.x + shiftX) * 10) / 10,
+    y: Math.round((c.y + shiftY) * 10) / 10
+  };
+}
+
 /** 芯片禁布：非芯片元件不得进入芯片占地（加 gap + chipExtra），芯片之间只按 gap 避让 */
 export function chipKeepoutIssues(comps, gap, chipExtra) {
   var g = Number(gap) >= 0 ? Number(gap) : 20;
@@ -114,6 +188,8 @@ export function placeAll(opts) {
 
   function isFixed(c) {
     if (!c) return true;
+    // 连接器（尤其 USB/TYPE-C）装配位由 planEdgeConnector 定，永远不可被全局排布挪动
+    if (c.connector) return true;
     if (lockedIds) return !!lockedIds[c.designator] || !!c.fixed;
     return !!(c.locked || c.connector);
   }
@@ -169,6 +245,7 @@ export function placeAll(opts) {
     }
   }
 
+  var weldGap = Math.max(12, Math.round(gap * 1.2));
   function conflicts(cand, x, y, list, selfId) {
     var box = plBoxAt(cand, x, y);
     var candChip = isChipComponent(cand);
@@ -176,6 +253,8 @@ export function placeAll(opts) {
       var p = list[k];
       if (selfId != null && p.id === selfId) continue;
       var add = (candChip || isChipComponent(p)) ? (candChip && isChipComponent(p) ? 0 : chipExtra) : 0;
+      // 连接器（尤其 USB）留出焊接/插拔操作空间，其他元件不得紧贴其本体
+      if (p.connector) add = Math.max(add, weldGap);
       if (plHit(box, plBox(p), gap + add)) return true;
     }
     for (k = 0; k < obsBoxes.length; k++) if (plHit(box, obsBoxes[k], obsGap)) return true;

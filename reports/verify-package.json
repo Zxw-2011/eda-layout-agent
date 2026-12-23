@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 25,
-    "codeOk": 25,
-    "localOnly": 15,
-    "testsPass": 231,
+    "claims": 26,
+    "codeOk": 26,
+    "localOnly": 16,
+    "testsPass": 235,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-23T13:25:36.988Z"
+    "generatedAt": "2026-12-23T16:39:48.020Z"
   },
   "claims": [
     {
@@ -798,13 +798,77 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V18",
+      "goal": "v0.9.18 45° 走线倒角、同网过孔孔距、大安装孔逃线加严、USB 连接器朝外与焊接操作间距",
+      "how": "npm test -- --test-name-pattern=\"v0.9.18\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/placement.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/placement.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "site/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 231,
-    "pass": 231,
+    "tests": 235,
+    "pass": 235,
     "fail": 0,
-    "rawTail": "# tests 231\n# pass 231\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 235\n# pass 235\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

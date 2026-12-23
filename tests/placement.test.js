@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { placeAll, plPlacementIssues, isChipComponent, chipKeepoutIssues } from '../src/placement.js';
+import { placeAll, plPlacementIssues, isChipComponent, chipKeepoutIssues, planEdgeConnector, plNormRot } from '../src/placement.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -130,4 +130,43 @@ test('面板：固定元件与指定网络层改用勾选列表，不再用输�
   assert.ok(!/id="routeLayerRules"/.test(frm), '网络层规则不应再使用文本输入框');
   assert.ok(frm.includes('renderFixedList') && frm.includes('renderNetLayerList'), '缺少勾选列表渲染');
   assert.ok(frm.includes('collectNetLayers'), '缺少勾选结果收集');
+});
+
+test('v0.9.18：USB 连接器开口朝最近板边并贴边（按信号脚排反推开口方向）', () => {
+  const bbox = { x0: 530, x1: 1790, y0: 350, y1: 1255, margin: 15 };
+  const J1 = {
+    id: 'j1', designator: 'J1', x: 870, y: 500, rotation: 180, connector: true,
+    footprint: 'TYPE-C-SMD_TYPE-C-6P',
+    padPins: [
+      { x: 976.3, y: 425.2, hw: 15.75, hh: 23.6, hole: false, padType: 'RECT' },
+      { x: 929.1, y: 425.2, hw: 13.8, hh: 23.6, hole: false, padType: 'RECT' },
+      { x: 889.7, y: 425.2, hw: 13.8, hh: 23.6, hole: false, padType: 'RECT' },
+      { x: 850.3, y: 425.2, hw: 13.8, hh: 23.6, hole: false, padType: 'RECT' },
+      { x: 810.9, y: 425.2, hw: 13.8, hh: 23.6, hole: false, padType: 'RECT' },
+      { x: 763.7, y: 425.2, hw: 15.75, hh: 23.6, hole: false, padType: 'RECT' },
+      { x: 699.9, y: 425.2, hw: 13.8, hh: 29.55, hole: true, padType: 'OVAL' },
+      { x: 1040.1, y: 425.2, hw: 13.8, hh: 29.55, hole: true, padType: 'OVAL' },
+      { x: 699.9, y: 574.8, hw: 13.8, hh: 29.55, hole: true, padType: 'OVAL' },
+      { x: 1040.1, y: 574.8, hw: 13.8, hh: 29.55, hole: true, padType: 'OVAL' }
+    ]
+  };
+  const p = planEdgeConnector(J1, bbox, 20);
+  assert.ok(p, 'USB 连接器应生成贴边朝向方案');
+  assert.equal(p.edge, 'top', '距上边最近，应朝上');
+  assert.equal(p.rotation, 0, '旋转 180° 让开口朝板外');
+  assert.ok(p.y < 500 && p.y >= 350, '贴边放置');
+  // 非 USB 连接器不处理
+  assert.equal(planEdgeConnector(Object.assign({}, J1, { designator: 'P1', footprint: 'HDR-2P' }), bbox, 20), null);
+  assert.equal(plNormRot(-90), 270);
+});
+
+test('v0.9.18：placeAll 中连接器即使传了 lockedIds 也保持固定并为焊接留间距', () => {
+  const bbox = { x0: 0, y0: 0, x1: 800, y1: 600, margin: 15 };
+  const usb = comp('j1', 'J1', 300, 300, 60, 40, { connector: true });
+  const r1 = comp('r1', 'R1', 300, 360, 30, 10);
+  const res = placeAll({ comps: [usb, r1], obstacles: [], nets: [], bbox, gap: 10, lockedIds: {} });
+  assert.ok(!res.moves.some(m => m.id === 'j1'), '连接器不得被全局排布挪动');
+  const pos = res.positions.find(p => p.id === 'r1');
+  assert.ok(pos, '普通元件应被安排位置');
+  assert.ok(Math.abs(pos.x - 300) > 60 || Math.abs(pos.y - 300) > 60, 'R1 应与连接器保持焊接操作间距');
 });

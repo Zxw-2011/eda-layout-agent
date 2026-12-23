@@ -132,6 +132,9 @@ export function routeBoard(opts) {
   var layers = (rules.layers && rules.layers.length >= 2) ? rules.layers.slice(0, 2) : [1, 2];
   var L = layers.length;
   var viaCost = Number(rules.viaCost) > 0 ? Number(rules.viaCost) : 12;
+  // 实测 EDA 孔距规则 1.1811mm≈46.5mil（Other Spacing: Hole vs Hole）。
+  // 同网过孔也不能靠得比这更近，否则即使电气同网也会触发 DRC 孔距违规。
+  var minViaPitch = Number(rules.minViaPitch) > 0 ? Number(rules.minViaPitch) : 46.5;
   var maxPins = Number(rules.maxPinsPerNet) > 0 ? Number(rules.maxPinsPerNet) : 48;
   var netLayerMap = rules.netLayers || {};
   var layerBias = Number(rules.layerBias) > 0 ? Number(rules.layerBias) : 2.4;
@@ -385,7 +388,9 @@ export function routeBoard(opts) {
         var ns2 = cell * L + lj;
         // 同网已有过孔格可直接复用换层（不新增过孔），避免同网过孔间距不足
         var reuseVia = ownViaCells && ownViaCells.has(cell);
-        if (!reuseVia && (viaLocal[cell] || masksLocal[lj][cell])) continue;
+        // 距本网已有过孔 < minViaPitch 的格禁止新打孔（否则 Hole vs Hole 违规），
+        // 只能复用已有过孔格换层；ownViaPitch 在每打一个新孔后按孔距半径扩张。
+        if (!reuseVia && (viaLocal[cell] || (ownViaPitch && ownViaPitch[cell]) || masksLocal[lj][cell])) continue;
         var ng2 = gScore[s] + (reuseVia ? 0.5 : viaCost);
         if (ng2 < gScore[ns2]) { gScore[ns2] = ng2; cameFrom[ns2] = base; push(ng2 + h(cell, lj), ns2); }
       }
@@ -393,7 +398,7 @@ export function routeBoard(opts) {
     return -1;
   }
 
-  var masksLocal = null, viaLocal = null, ownViaCells = null;
+  var masksLocal = null, viaLocal = null, ownViaCells = null, ownViaPitch = null;
 
   var routes = [], allSegs = [], allVias = [];
   var nets = (o.nets || []).filter(function (n) { return n && n.net != null && (n.points || []).length >= 2; });
@@ -474,6 +479,17 @@ export function routeBoard(opts) {
       masksLocal.push(lm);
     }
     ownViaCells = new Set();
+    ownViaPitch = new Uint8Array(N);
+    // 承接上游已布过孔（如分档救援时主布阶段的孔）：同网孔可复用换层，
+    // 且周边 minViaPitch 内禁止再打孔，消除跨阶段同网过孔重叠（Hole vs Hole）。
+    var preVias = o.existingVias || [];
+    for (var pv = 0; pv < preVias.length; pv++) {
+      var ev = preVias[pv];
+      if (!ev || ev.net == null || String(ev.net) !== String(netObj.net)) continue;
+      if (!isFinite(ev.x) || !isFinite(ev.y)) continue;
+      ownViaCells.add(cellOf(ev.x, ev.y));
+      markRect(ownViaPitch, { x0: ev.x, x1: ev.x, y0: ev.y, y1: ev.y }, minViaPitch);
+    }
     viaLocal = new Uint8Array(N);
     viaLocal.set(allViaMask);
     for (mk = 0; mk < N; mk++) if (usedViaMask[mk] || usedTrackViaMask[mk]) viaLocal[mk] = 1;
@@ -512,7 +528,10 @@ export function routeBoard(opts) {
           if (er.kind === 'comp') continue;
           if (er.net != null && String(er.net) === String(netObj.net)) continue;
           if (er.layer != null && Number(er.layer) !== Number(layers[el])) continue;
-          markRect(eMask, er, inflatePad); // 实体，不加 24mil 加严
+          // 密集封装的小信号脚按实体放宽以保逃线；但大安装孔/插件固定脚（长边 > 52mil）
+          // 必须按网络类留距，否则逃线会贴着 GND 大固定脚走，触发 Safe Spacing 违规。
+          var bigSpan = Math.max(er.x1 - er.x0, er.y1 - er.y0) > 52;
+          markRect(eMask, er, bigSpan ? padClr(netObj.net, er) : inflatePad);
         }
         for (var eown = 0; eown < own.length; eown++) {
           if (own[eown].layer == null || Number(own[eown].layer) === Number(layers[el])) clearRect(eMask, own[eown], null);
@@ -607,6 +626,47 @@ export function routeBoard(opts) {
       segs.push({ layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, net: netObj.net, escape: !!isEscape });
     }
 
+    /**
+     * 45° 倒角（chamfer / mitering，借鉴 KiCadRoutingTools / FreeRouting 的 45° 走线整理）：
+     * 网格 A* 的 90° 直角拐角对高速信号不利（阻抗突变、反射、EMI）。把每个同层直角拐角
+     * 削成一段 45° 斜线，沿斜线密集采样确认不越出异网障碍/已布走线的膨胀掩码后才采用；
+     * 不安全则保留原直角，绝不牺牲布通率或引入 DRC 违规。
+     */
+    function chamferPath(full) {
+      if (rules.chamfer45 === false || full.length < 3) return full;
+      var out = [full[0]];
+      for (var ci = 1; ci < full.length - 1; ci++) {
+        var p0 = out[out.length - 1], p1 = full[ci], p2 = full[ci + 1];
+        if (p0.layer !== p1.layer || p1.layer !== p2.layer) { out.push(p1); continue; }
+        var d1x = p1.x - p0.x, d1y = p1.y - p0.y, L1 = Math.hypot(d1x, d1y);
+        var d2x = p2.x - p1.x, d2y = p2.y - p1.y, L2 = Math.hypot(d2x, d2y);
+        // 仅直角拐角（点积≈0）倒角；共线或折返保持原样
+        if (L1 < 1 || L2 < 1 || Math.abs(d1x * d2x + d1y * d2y) > 1e-6) { out.push(p1); continue; }
+        var cli = layerOf(layers, p1.layer);
+        if (cli < 0 || !masksLocal[cli]) { out.push(p1); continue; }
+        var maxChamfer = Number(rules.chamferLen) > 0 ? Number(rules.chamferLen) : grid * 2;
+        var t = Math.min(L1, L2, maxChamfer);
+        var ax = p1.x - (d1x / L1) * t, ay = p1.y - (d1y / L1) * t;
+        var bx = p1.x + (d2x / L2) * t, by = p1.y + (d2y / L2) * t;
+        var mask = masksLocal[cli];
+        var steps = Math.max(4, Math.ceil(Math.hypot(bx - ax, by - ay) / (grid / 3)));
+        var safe = true;
+        for (var s = 0; s <= steps; s++) {
+          var f = s / steps, px = ax + (bx - ax) * f, py = ay + (by - ay) * f;
+          if (mask[cellOf(px, py)]) { safe = false; break; }
+          // 斜线两侧各留半线宽，避免擦过障碍角
+          var nx = -(by - ay), ny = (bx - ax), nlen = Math.hypot(nx, ny) || 1;
+          var ox = (nx / nlen) * (width / 2), oy = (ny / nlen) * (width / 2);
+          if (mask[cellOf(px + ox, py + oy)] || mask[cellOf(px - ox, py - oy)]) { safe = false; break; }
+        }
+        if (!safe) { out.push(p1); continue; }
+        out.push({ x: ax, y: ay, layer: p1.layer });
+        out.push({ x: bx, y: by, layer: p1.layer });
+      }
+      out.push(full[full.length - 1]);
+      return out;
+    }
+
     // 先把所有 escape 引线写入 route.segments（从焊盘中心到逃逸锚点）
     for (var esi = 0; esi < escapes.length; esi++) {
       var esc = escapes[esi];
@@ -667,6 +727,7 @@ export function routeBoard(opts) {
         // 无 escape 的端点才补“焊盘中心→接入格”短引线；有 escape 的已由 escape 段连到焊盘
         if (!(escA && escA.path.length)) full.unshift({ x: A.x, y: A.y, layer: firstNode.layer });
         if (!(escB && escB.path.length)) full.push({ x: B.x, y: B.y, layer: lastNode.layer });
+        full = chamferPath(full);
         for (i = 1; i < full.length; i++) {
           if (full[i].layer !== full[i - 1].layer) continue;
           addSegment(route.segments, full[i].layer, full[i - 1].x, full[i - 1].y, full[i].x, full[i].y);
@@ -679,6 +740,8 @@ export function routeBoard(opts) {
         var viaKeep = Math.max(clearance, holeClearance);
         var vr0 = { x0: vv0.x - viaDia / 2, x1: vv0.x + viaDia / 2, y0: vv0.y - viaDia / 2, y1: vv0.y + viaDia / 2 };
         markRect(viaLocal, vr0, viaKeep);
+        // 同网孔距禁区：以孔中心为基准，半径 minViaPitch 内不得再打新孔
+        markRect(ownViaPitch, { x0: vv0.x, x1: vv0.x, y0: vv0.y, y1: vv0.y }, minViaPitch);
       }
     }
 

@@ -302,6 +302,19 @@ const CLAIMS = [
       { file: 'extension/dev/preview.html', contains: ['function routeWithRescue', 'escapeFor'] },
       { file: 'CHANGELOG.md', contains: ['0.9.17', 'KiCadRoutingTools', '逃线'] }
     ], how: 'npm test -- --test-name-pattern="融合开源布线|segRectDist"', localOnly: true
+  },
+  {
+    id: 'V18', goal: 'v0.9.18 45° 走线倒角、同网过孔孔距、大安装孔逃线加严、USB 连接器朝外与焊接操作间距', evidence: [
+      { file: 'tests/local-router.test.js', contains: ['v0.9.18：45° 倒角把直角拐角改成 45° 斜线', 'v0.9.18：45° 倒角 / 同网过孔间距 / 大安装孔逃线四处同源'] },
+      { file: 'tests/placement.test.js', contains: ['USB 连接器开口朝最近板边并贴边', 'placeAll 中连接器即使传了 lockedIds 也保持固定'] },
+      { file: 'src/local-router.js', contains: ['function chamferPath', 'minViaPitch', 'ownViaPitch', 'existingVias', 'bigSpan'] },
+      { file: 'src/placement.js', contains: ['export function planEdgeConnector', 'weldGap', 'if (c.connector) return true;'] },
+      { file: 'extension/iframe/index.html', contains: ['orientEdgeConnectors', 'planEdgeConnector', 'existingVias: rMain.vias'] },
+      { file: 'extension/js/index.js', contains: ['existingVias: rMain.vias', 'planEdgeConnector'] },
+      { file: 'extension/dev/preview.html', contains: ['orientEdgeConnectors', 'chamferPath'] },
+      { file: 'site/index.html', contains: ['orientEdgeConnectors', 'chamferPath'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.18', 'chamferPath', 'planEdgeConnector'] }
+    ], how: 'npm test -- --test-name-pattern="v0.9.18"', localOnly: true
   }
 ];
 

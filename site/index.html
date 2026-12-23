@@ -1385,6 +1385,80 @@
     return (Number(c.padCount) || 0) >= 5;
   }
 
+  /** 旋转角归一到 0/90/180/270 */
+  function plNormRot(deg) {
+    var r = ((Number(deg) || 0) % 360 + 360) % 360;
+    return Math.round(r / 90) * 90 % 360;
+  }
+
+  /**
+   * 板边连接器（USB / TYPE-C）朝向与贴边规划（纯函数，供面板写回 rotation/x/y）。
+   *
+   * 实际装配要求：USB 口必须朝板外、紧贴板边，前方留出插拔/焊接空间，不能被其他元件挡住。
+   * 判据：Type-C 卧贴母座的密排信号脚位于舌片根部，开口在其反方向。用信号脚排质心
+   * 相对元件中心的偏移反推开口朝向，再旋转 0/90/180/270 使其指向最近板边外侧，
+   * 并平移贴边（留 margin + 外壳余量）。仅处理可判定的 USB/TYPE-C 连接器，其余返回 null。
+   *
+   * c = { id, designator, x, y, rotation, footprint, connector, padPins:[{x,y,hole,padType}] }
+   * 返回 { id, designator, rotation, x, y, edge, delta } 或 null
+   */
+  function planEdgeConnector(c, bbox, gap) {
+    if (!c || !c.connector || !bbox || !(bbox.x1 > bbox.x0) || !(bbox.y1 > bbox.y0)) return null;
+    var fp = String(c.footprint || "");
+    var des = String(c.designator || "");
+    if (!/TYPE-C|TYPEC|USB/i.test(fp) && !/^(USB|J)\d*$/i.test(des)) return null;
+    var pins = c.padPins || [];
+    // 信号脚：无插件孔、且为密排矩形小焊盘（排除 4 个大 SLOT 固定脚）
+    var sig = pins.filter(function (q) { return q && !q.hole && /RECT/i.test(String(q.padType || "")); });
+    if (sig.length < 2) return null;
+    var sx = 0, sy = 0;
+    for (var i = 0; i < sig.length; i++) { sx += sig[i].x; sy += sig[i].y; }
+    // 当前开口方向 = 元件中心 - 信号脚排质心（信号脚在舌片根部，开口在对侧）
+    var openX = c.x - sx / sig.length, openY = c.y - sy / sig.length;
+    if (Math.hypot(openX, openY) < 1) return null;
+    var m = bbox.margin == null ? 15 : Number(bbox.margin) || 15;
+    // 选最近板边作为开口目标外法线
+    var edges = [
+      { edge: "top", d: c.y - bbox.y0, nx: 0, ny: -1 },
+      { edge: "bottom", d: bbox.y1 - c.y, nx: 0, ny: 1 },
+      { edge: "left", d: c.x - bbox.x0, nx: -1, ny: 0 },
+      { edge: "right", d: bbox.x1 - c.x, nx: 1, ny: 0 }
+    ].sort(function (a, b) { return a.d - b.d; });
+    var target = edges[0];
+    var curAng = Math.atan2(openY, openX);
+    var tgtAng = Math.atan2(target.ny, target.nx);
+    var delta = plNormRot((tgtAng - curAng) * 180 / Math.PI);
+    var rot = plNormRot((c.rotation || 0) + delta);
+    // 按 delta 旋转所有焊盘与包围盒，找开口侧外沿，贴到目标板边
+    var rad = delta * Math.PI / 180, cs = Math.cos(rad), sn = Math.sin(rad);
+    function rotPt(px, py) {
+      var dx = px - c.x, dy = py - c.y;
+      return { x: c.x + dx * cs - dy * sn, y: c.y + dx * sn + dy * cs };
+    }
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (i = 0; i < pins.length; i++) {
+      var q = rotPt(pins[i].x, pins[i].y);
+      var hw = Number(pins[i].hw) || 0, hh = Number(pins[i].hh) || 0;
+      if (q.x - hw < minX) minX = q.x - hw;
+      if (q.x + hw > maxX) maxX = q.x + hw;
+      if (q.y - hh < minY) minY = q.y - hh;
+      if (q.y + hh > maxY) maxY = q.y + hh;
+    }
+    if (!isFinite(minX)) return null;
+    var bodyExtra = Math.max(4, Math.min(20, Number(gap) || 10) / 2);
+    var shiftX = 0, shiftY = 0;
+    if (target.edge === "top") shiftY = (bbox.y0 + m + bodyExtra) - minY;
+    else if (target.edge === "bottom") shiftY = (bbox.y1 - m - bodyExtra) - maxY;
+    else if (target.edge === "left") shiftX = (bbox.x0 + m + bodyExtra) - minX;
+    else shiftX = (bbox.x1 - m - bodyExtra) - maxX;
+    return {
+      id: c.id, designator: des, edge: target.edge,
+      rotation: rot, delta: delta,
+      x: Math.round((c.x + shiftX) * 10) / 10,
+      y: Math.round((c.y + shiftY) * 10) / 10
+    };
+  }
+
   /** 芯片禁布：非芯片元件不得进入芯片占地（加 gap + chipExtra），芯片之间只按 gap 避让 */
   function chipKeepoutIssues(comps, gap, chipExtra) {
     var g = Number(gap) >= 0 ? Number(gap) : 20;
@@ -1459,6 +1533,8 @@
 
     function isFixed(c) {
       if (!c) return true;
+      // 连接器（尤其 USB/TYPE-C）装配位由 planEdgeConnector 定，永远不可被全局排布挪动
+      if (c.connector) return true;
       if (lockedIds) return !!lockedIds[c.designator] || !!c.fixed;
       return !!(c.locked || c.connector);
     }
@@ -1514,6 +1590,7 @@
       }
     }
 
+    var weldGap = Math.max(12, Math.round(gap * 1.2));
     function conflicts(cand, x, y, list, selfId) {
       var box = plBoxAt(cand, x, y);
       var candChip = isChipComponent(cand);
@@ -1521,6 +1598,8 @@
         var p = list[k];
         if (selfId != null && p.id === selfId) continue;
         var add = (candChip || isChipComponent(p)) ? (candChip && isChipComponent(p) ? 0 : chipExtra) : 0;
+        // 连接器（尤其 USB）留出焊接/插拔操作空间，其他元件不得紧贴其本体
+        if (p.connector) add = Math.max(add, weldGap);
         if (plHit(box, plBox(p), gap + add)) return true;
       }
       for (k = 0; k < obsBoxes.length; k++) if (plHit(box, obsBoxes[k], obsGap)) return true;
@@ -5875,6 +5954,9 @@
     var layers = (rules.layers && rules.layers.length >= 2) ? rules.layers.slice(0, 2) : [1, 2];
     var L = layers.length;
     var viaCost = Number(rules.viaCost) > 0 ? Number(rules.viaCost) : 12;
+    // 实测 EDA 孔距规则 1.1811mm≈46.5mil（Other Spacing: Hole vs Hole）。
+    // 同网过孔也不能靠得比这更近，否则即使电气同网也会触发 DRC 孔距违规。
+    var minViaPitch = Number(rules.minViaPitch) > 0 ? Number(rules.minViaPitch) : 46.5;
     var maxPins = Number(rules.maxPinsPerNet) > 0 ? Number(rules.maxPinsPerNet) : 48;
     var netLayerMap = rules.netLayers || {};
     var layerBias = Number(rules.layerBias) > 0 ? Number(rules.layerBias) : 2.4;
@@ -6128,7 +6210,9 @@
           var ns2 = cell * L + lj;
           // 同网已有过孔格可直接复用换层（不新增过孔），避免同网过孔间距不足
           var reuseVia = ownViaCells && ownViaCells.has(cell);
-          if (!reuseVia && (viaLocal[cell] || masksLocal[lj][cell])) continue;
+          // 距本网已有过孔 < minViaPitch 的格禁止新打孔（否则 Hole vs Hole 违规），
+          // 只能复用已有过孔格换层；ownViaPitch 在每打一个新孔后按孔距半径扩张。
+          if (!reuseVia && (viaLocal[cell] || (ownViaPitch && ownViaPitch[cell]) || masksLocal[lj][cell])) continue;
           var ng2 = gScore[s] + (reuseVia ? 0.5 : viaCost);
           if (ng2 < gScore[ns2]) { gScore[ns2] = ng2; cameFrom[ns2] = base; push(ng2 + h(cell, lj), ns2); }
         }
@@ -6136,7 +6220,7 @@
       return -1;
     }
 
-    var masksLocal = null, viaLocal = null, ownViaCells = null;
+    var masksLocal = null, viaLocal = null, ownViaCells = null, ownViaPitch = null;
 
     var routes = [], allSegs = [], allVias = [];
     var nets = (o.nets || []).filter(function (n) { return n && n.net != null && (n.points || []).length >= 2; });
@@ -6217,6 +6301,17 @@
         masksLocal.push(lm);
       }
       ownViaCells = new Set();
+      ownViaPitch = new Uint8Array(N);
+      // 承接上游已布过孔（如分档救援时主布阶段的孔）：同网孔可复用换层，
+      // 且周边 minViaPitch 内禁止再打孔，消除跨阶段同网过孔重叠（Hole vs Hole）。
+      var preVias = o.existingVias || [];
+      for (var pv = 0; pv < preVias.length; pv++) {
+        var ev = preVias[pv];
+        if (!ev || ev.net == null || String(ev.net) !== String(netObj.net)) continue;
+        if (!isFinite(ev.x) || !isFinite(ev.y)) continue;
+        ownViaCells.add(cellOf(ev.x, ev.y));
+        markRect(ownViaPitch, { x0: ev.x, x1: ev.x, y0: ev.y, y1: ev.y }, minViaPitch);
+      }
       viaLocal = new Uint8Array(N);
       viaLocal.set(allViaMask);
       for (mk = 0; mk < N; mk++) if (usedViaMask[mk] || usedTrackViaMask[mk]) viaLocal[mk] = 1;
@@ -6255,7 +6350,10 @@
             if (er.kind === 'comp') continue;
             if (er.net != null && String(er.net) === String(netObj.net)) continue;
             if (er.layer != null && Number(er.layer) !== Number(layers[el])) continue;
-            markRect(eMask, er, inflatePad); // 实体，不加 24mil 加严
+            // 密集封装的小信号脚按实体放宽以保逃线；但大安装孔/插件固定脚（长边 > 52mil）
+            // 必须按网络类留距，否则逃线会贴着 GND 大固定脚走，触发 Safe Spacing 违规。
+            var bigSpan = Math.max(er.x1 - er.x0, er.y1 - er.y0) > 52;
+            markRect(eMask, er, bigSpan ? padClr(netObj.net, er) : inflatePad);
           }
           for (var eown = 0; eown < own.length; eown++) {
             if (own[eown].layer == null || Number(own[eown].layer) === Number(layers[el])) clearRect(eMask, own[eown], null);
@@ -6350,6 +6448,47 @@
         segs.push({ layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, net: netObj.net, escape: !!isEscape });
       }
 
+      /**
+       * 45° 倒角（chamfer / mitering，借鉴 KiCadRoutingTools / FreeRouting 的 45° 走线整理）：
+       * 网格 A* 的 90° 直角拐角对高速信号不利（阻抗突变、反射、EMI）。把每个同层直角拐角
+       * 削成一段 45° 斜线，沿斜线密集采样确认不越出异网障碍/已布走线的膨胀掩码后才采用；
+       * 不安全则保留原直角，绝不牺牲布通率或引入 DRC 违规。
+       */
+      function chamferPath(full) {
+        if (rules.chamfer45 === false || full.length < 3) return full;
+        var out = [full[0]];
+        for (var ci = 1; ci < full.length - 1; ci++) {
+          var p0 = out[out.length - 1], p1 = full[ci], p2 = full[ci + 1];
+          if (p0.layer !== p1.layer || p1.layer !== p2.layer) { out.push(p1); continue; }
+          var d1x = p1.x - p0.x, d1y = p1.y - p0.y, L1 = Math.hypot(d1x, d1y);
+          var d2x = p2.x - p1.x, d2y = p2.y - p1.y, L2 = Math.hypot(d2x, d2y);
+          // 仅直角拐角（点积≈0）倒角；共线或折返保持原样
+          if (L1 < 1 || L2 < 1 || Math.abs(d1x * d2x + d1y * d2y) > 1e-6) { out.push(p1); continue; }
+          var cli = layerOf(layers, p1.layer);
+          if (cli < 0 || !masksLocal[cli]) { out.push(p1); continue; }
+          var maxChamfer = Number(rules.chamferLen) > 0 ? Number(rules.chamferLen) : grid * 2;
+          var t = Math.min(L1, L2, maxChamfer);
+          var ax = p1.x - (d1x / L1) * t, ay = p1.y - (d1y / L1) * t;
+          var bx = p1.x + (d2x / L2) * t, by = p1.y + (d2y / L2) * t;
+          var mask = masksLocal[cli];
+          var steps = Math.max(4, Math.ceil(Math.hypot(bx - ax, by - ay) / (grid / 3)));
+          var safe = true;
+          for (var s = 0; s <= steps; s++) {
+            var f = s / steps, px = ax + (bx - ax) * f, py = ay + (by - ay) * f;
+            if (mask[cellOf(px, py)]) { safe = false; break; }
+            // 斜线两侧各留半线宽，避免擦过障碍角
+            var nx = -(by - ay), ny = (bx - ax), nlen = Math.hypot(nx, ny) || 1;
+            var ox = (nx / nlen) * (width / 2), oy = (ny / nlen) * (width / 2);
+            if (mask[cellOf(px + ox, py + oy)] || mask[cellOf(px - ox, py - oy)]) { safe = false; break; }
+          }
+          if (!safe) { out.push(p1); continue; }
+          out.push({ x: ax, y: ay, layer: p1.layer });
+          out.push({ x: bx, y: by, layer: p1.layer });
+        }
+        out.push(full[full.length - 1]);
+        return out;
+      }
+
       // 先把所有 escape 引线写入 route.segments（从焊盘中心到逃逸锚点）
       for (var esi = 0; esi < escapes.length; esi++) {
         var esc = escapes[esi];
@@ -6410,6 +6549,7 @@
           // 无 escape 的端点才补“焊盘中心→接入格”短引线；有 escape 的已由 escape 段连到焊盘
           if (!(escA && escA.path.length)) full.unshift({ x: A.x, y: A.y, layer: firstNode.layer });
           if (!(escB && escB.path.length)) full.push({ x: B.x, y: B.y, layer: lastNode.layer });
+          full = chamferPath(full);
           for (i = 1; i < full.length; i++) {
             if (full[i].layer !== full[i - 1].layer) continue;
             addSegment(route.segments, full[i].layer, full[i - 1].x, full[i - 1].y, full[i].x, full[i].y);
@@ -6422,6 +6562,8 @@
           var viaKeep = Math.max(clearance, holeClearance);
           var vr0 = { x0: vv0.x - viaDia / 2, x1: vv0.x + viaDia / 2, y0: vv0.y - viaDia / 2, y1: vv0.y + viaDia / 2 };
           markRect(viaLocal, vr0, viaKeep);
+          // 同网孔距禁区：以孔中心为基准，半径 minViaPitch 内不得再打新孔
+          markRect(ownViaPitch, { x0: vv0.x, x1: vv0.x, y0: vv0.y, y1: vv0.y }, minViaPitch);
         }
       }
 
@@ -6924,7 +7066,7 @@
       for (var gi = 0; gi < grids.length; gi++) {
         for (var ri = 0; ri < orderList.length; ri++) {
           rRules.order = orderList[ri]; rRules.grid = grids[gi];
-          var rr = routeBoard({ bbox: bbox, nets: rescueNets, obstacles: obs2, rules: rRules });
+          var rr = routeBoard({ bbox: bbox, nets: rescueNets, obstacles: obs2, existingVias: rMain.vias || [], rules: rRules });
           var rrk = rankOf(rr);
           if (rrk < bestRRank) { bestRRank = rrk; bestR = rr; }
           if (rr.verify && rr.verify.ok && rr.failed && rr.failed.length === 0) break;
@@ -8360,6 +8502,7 @@
       try { pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id)) || []; } catch (e1) {}
 
       var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      var padPins = [];
       for (var k = 0; k < pins.length; k++) {
         var px = pins[k].getState_X(), py = pins[k].getState_Y();
         var shape = pins[k].getState_Pad ? pins[k].getState_Pad() : null;
@@ -8368,6 +8511,7 @@
         try { pHole = pins[k].getState_Hole ? pins[k].getState_Hole() : null; } catch (eHole) {}
         var ext = padExtent(shape, rot, pHole);
         var hw = ext.hw, hh = ext.hh;
+        padPins.push({ x: px, y: py, hw: hw, hh: hh, hole: !!pHole, padType: shape && shape[0] ? String(shape[0]) : "" });
         if (px - hw < minX) minX = px - hw;
         if (px + hw > maxX) maxX = px + hw;
         if (py - hh < minY) minY = py - hh;
@@ -8378,6 +8522,9 @@
         if (!netMap[net]) netMap[net] = { net: net, pins: [] };
         if (netMap[net].pins.indexOf(id) < 0) netMap[net].pins.push(id);
       }
+      var footprint = "", rotation = 0;
+      try { footprint = c.getState_Footprint && c.getState_Footprint() ? (c.getState_Footprint().name || "") : ""; } catch (eFp) {}
+      try { rotation = Number(c.getState_Rotation && c.getState_Rotation()) || 0; } catch (eRot) {}
 
       var cx = c.getState_X(), cy = c.getState_Y();
       // 焊盘四向半宽：丝印只在一侧时机身不能对称撑大
@@ -8398,7 +8545,7 @@
         connector: conn,
         chip: /^(U|IC|MCU|SOC|CPU|FPGA|DSP)\d*/i.test(des) || pins.length >= 5,
         anchorX: cx, anchorY: cy, anchorR: conn ? 60 : null,
-        padCount: pins.length
+        padCount: pins.length, footprint: footprint, rotation: rotation, padPins: padPins
       });
     }
     // 丝印（位号）也要占地，否则只按焊盘算间距必然压字
@@ -8926,6 +9073,49 @@
       if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
       throw e;
     }
+  }
+
+  /**
+   * 板边连接器（USB / TYPE-C）朝向规整：开口朝最近板边、贴边、前方留出插拔/焊接空间。
+   * 旋转会改变焊盘坐标，因此只在全局排布之前调用一次，并立即重读板况；
+   * 无法判定开口方向的连接器保持原样，绝不盲目旋转。
+   * 返回发生变更的连接器位号数组。
+   */
+  async function orientEdgeConnectors() {
+    var plans = [];
+    for (var i = 0; i < (ctx.comps || []).length; i++) {
+      var c = ctx.comps[i];
+      if (!c || !c.connector) continue;
+      var p = planEdgeConnector(c, ctx.bbox, gapNow());
+      if (!p) continue;
+      var rotNow = plNormRot(c.rotation);
+      if (Math.abs(rotNow - p.rotation) < 1 && Math.abs(c.x - p.x) < 1 && Math.abs(c.y - p.y) < 1) continue;
+      plans.push({ id: c.id, des: c.designator, x: p.x, y: p.y, rotation: p.rotation, edge: p.edge });
+    }
+    if (!plans.length) return [];
+    var groupId = null;
+    try {
+      var g = await eda.pcb_Document.beginCommandGroup("AI布局-USB朝外");
+      groupId = g && g.groupId;
+      for (var k = 0; k < plans.length; k++) {
+        var q = plans[k];
+        await eda.pcb_PrimitiveComponent.modify(q.id, { x: q.x, y: q.y, rotation: q.rotation });
+      }
+      if (groupId) await eda.pcb_Document.commitCommandGroup(groupId);
+      groupId = null;
+      await eda.pcb_Document.save();
+      var r = await readComponents();
+      ctx.comps = r.list; ctx.nets = r.nets; ctx.obstacles = r.obstacles || [];
+      var bb = await readBBox();
+      if (bb) ctx.bbox = bb;
+      return plans.map(function (z) { return z.des + "(朝" + z.edge + ")"; });
+    } catch (e) {
+      if (groupId) { try { await eda.pcb_Document.rollbackCommandGroup(groupId); } catch (e2) {} }
+      return [];
+    }
+  }
+  function gapNow() {
+    try { return layoutGap(); } catch (e) { return 20; }
   }
 
   async function runGroundSetup(gndNets, quiet) {
@@ -9682,8 +9872,11 @@
             if (c.designator === keys[lb]) cbx = c;
           });
           if (ca && cbx && overlaps(ca, cbx, gap)) {
-            delete lockedIds[keys[lb]];
-            logLine("  固定件 " + keys[la] + " 与 " + keys[lb] + " 间距不足，临时放开 " + keys[lb] + " 参与避让");
+            // USB/TYPE-C 板边连接器不可放开，宁可放开对方，保证接口朝外且不被挪到板内
+            var drop = cbx && cbx.connector ? keys[la] : keys[lb];
+            if (ca && ca.connector && cbx && cbx.connector) continue;
+            delete lockedIds[drop];
+            logLine("  固定件 " + keys[la] + " 与 " + keys[lb] + " 间距不足，临时放开 " + drop + " 参与避让");
           }
         }
       }
@@ -9700,6 +9893,13 @@
     // 所有写回都在 try 内；旧走线不在开始处预清，只有“新布线方案通过校验并准备落盘”时
     // 才在事务组内全量清空旧线，校验失败不会抹掉已有进度，也不会自动复位布局。
     try {
+      // 板边连接器（USB/TYPE-C）先规整朝向：开口朝外、贴边、前方留插拔/焊接空间；
+      // 旋转会改变焊盘坐标，必须在全局排布前完成并重读板况。
+      var oriented = await orientEdgeConnectors();
+      if (oriented.length) {
+        applyLockPrefs(ctx.comps);
+        logLine("  板边连接器朝向规整：" + oriented.join("、") + "（开口朝板外，贴边放置）");
+      }
       var local = null, route = null, desStat = { moved: 0, failed: 0, hidden: 0 }, attemptUsed = 0;
 
       for (var attempt = 0; attempt < attempts; attempt++) {
