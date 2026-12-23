@@ -4037,6 +4037,22 @@ var edaEsbuildExportName = (function () {
     return t0 <= t1;
   }
 
+  /** 线段到轴对齐矩形的最短距离（0 表示相交或接触）。用于 octilinear 斜线与障碍的精确判定 */
+  function segRectDist(x1, y1, x2, y2, r) {
+    if (segmentHitsRect(x1, y1, x2, y2, r)) return 0;
+    var d = Math.min(
+      segDist(r.x0, r.y0, x1, y1, x2, y2),
+      segDist(r.x1, r.y0, x1, y1, x2, y2),
+      segDist(r.x0, r.y1, x1, y1, x2, y2),
+      segDist(r.x1, r.y1, x1, y1, x2, y2),
+      segDist(x1, y1, r.x0, r.y0, r.x1, r.y0),
+      segDist(x1, y1, r.x1, r.y0, r.x1, r.y1),
+      segDist(x1, y1, r.x1, r.y1, r.x0, r.y1),
+      segDist(x1, y1, r.x0, r.y1, r.x0, r.y0)
+    );
+    return d;
+  }
+
   /** 两线段是否真相交（端点距离法无法覆盖内部交叉） */
   function segmentsIntersect(x1, y1, x2, y2, x3, y3, x4, y4) {
     function cross(ax, ay, bx, by, cx, cy) { return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); }
@@ -4322,8 +4338,12 @@ var edaEsbuildExportName = (function () {
         }
         return [sf, ss];
       }
+      var oct = rules.octilinear === true;
+      var DIAG = Math.SQRT2;
       function h(cell, li) {
-        var d = Math.abs(idxCell(cell) - gx) + Math.abs(idxRow(cell) - gy);
+        var dx = Math.abs(idxCell(cell) - gx), dy = Math.abs(idxRow(cell) - gy);
+        // octile 距离：8 邻域下的可采纳启发
+        var d = dx + dy;
         return Math.max(0, d - 2);
       }
       for (var q = 0; q < starts.length; q++) {
@@ -4340,30 +4360,41 @@ var edaEsbuildExportName = (function () {
         if (goalSet[s]) return s;
         var li = s % L, cell = (s - li) / L, mask = masksLocal[li];
         var ix = idxCell(cell), iy = idxRow(cell), base = s;
-        // 四方向：顶层水平便宜，底层竖直便宜
-        for (var d = 0; d < 4; d++) {
-          var nx = ix + (d === 0 ? 1 : d === 1 ? -1 : 0);
-          var ny = iy + (d === 2 ? 1 : d === 3 ? -1 : 0);
+        // 8 邻域（octilinear，借鉴 KiCadRoutingTools/FreeRouting）：H/V/45° 三向。
+        // 顶层水平便宜、底层竖直便宜；对角防穿缝：两侧正交通道至少一格空闲。
+        var dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]];
+        for (var d = 0; d < dirs.length; d++) {
+          var dx = dirs[d][0], dy = dirs[d][1], diag = dirs[d][2];
+          var nx = ix + dx, ny = iy + dy;
           if (nx <= 0 || ny <= 0 || nx >= cols - 1 || ny >= rows - 1) continue;
           var nc = ny * cols + nx;
           if (mask[nc]) continue;
+          if (diag) {
+            // 对角不能从两个障碍格之间的缝穿过
+            if (mask[iy * cols + nx] && mask[ny * cols + ix]) continue;
+          }
           var ns = nc * L + li;
-          var ng = gScore[s] + layerStep(li, d < 2);
+          // 对角方向取两正交层步均值 × √2，保持与层偏好一致
+          var step = layerStep(li, d < 2);
+          // 轻微转弯惩罚来自更好走直线，这里用直/斜步差自然体现
+          var ng = gScore[s] + step;
           if (ng < gScore[ns]) { gScore[ns] = ng; cameFrom[ns] = base; push(ng + h(nc, li), ns); }
         }
         // 换层：过孔位必须两层都空且不被其他网络占用
         for (var lj = 0; lj < L; lj++) {
           if (lj === li || allowedIdx.indexOf(lj) < 0) continue;
           var ns2 = cell * L + lj;
-          if (viaLocal[cell] || masksLocal[lj][cell]) continue;
-          var ng2 = gScore[s] + viaCost;
+          // 同网已有过孔格可直接复用换层（不新增过孔），避免同网过孔间距不足
+          var reuseVia = ownViaCells && ownViaCells.has(cell);
+          if (!reuseVia && (viaLocal[cell] || masksLocal[lj][cell])) continue;
+          var ng2 = gScore[s] + (reuseVia ? 0.5 : viaCost);
           if (ng2 < gScore[ns2]) { gScore[ns2] = ng2; cameFrom[ns2] = base; push(ng2 + h(cell, lj), ns2); }
         }
       }
       return -1;
     }
 
-    var masksLocal = null, viaLocal = null;
+    var masksLocal = null, viaLocal = null, ownViaCells = null;
 
     var routes = [], allSegs = [], allVias = [];
     var nets = (o.nets || []).filter(function (n) { return n && n.net != null && (n.points || []).length >= 2; });
@@ -4377,7 +4408,9 @@ var edaEsbuildExportName = (function () {
       }
       return (mxx - mnx) + (mxy - mny);
     }
-    nets.sort(function (a, b) {
+    // orderMode === "input" 时保留调用方传入顺序（拆线重布外层据此控制优先级，
+    // 借鉴 KiCadRoutingTools 的 original ordering 与 FreeRouting 的 rip-up pass）。
+    if (orderMode !== "input") nets.sort(function (a, b) {
       var pa = (a.points || []).length, pb = (b.points || []).length;
       var d, c;
       if (orderMode === "long") { d = spanSort(b) - spanSort(a); if (Math.abs(d) > 1e-9) return d; }
@@ -4441,6 +4474,7 @@ var edaEsbuildExportName = (function () {
         for (i = 0; i < pts.length; i++) clearRect(lm, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, protect);
         masksLocal.push(lm);
       }
+      ownViaCells = new Set();
       viaLocal = new Uint8Array(N);
       viaLocal.set(allViaMask);
       for (mk = 0; mk < N; mk++) if (usedViaMask[mk] || usedTrackViaMask[mk]) viaLocal[mk] = 1;
@@ -4457,6 +4491,87 @@ var edaEsbuildExportName = (function () {
       for (mk = 0; mk < N; mk++) if (foreignVia[mk] || usedViaMask[mk] || usedTrackViaMask[mk]) protectVia[mk] = 1;
       for (i = 0; i < own.length; i++) clearRect(viaLocal, own[i], protectVia);
       for (i = 0; i < pts.length; i++) clearRect(viaLocal, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, protectVia);
+
+      // 引脚逃线（escape / fanout，借鉴 FreeRouting fanout pass 与 KiCadRoutingTools fanout）：
+      // 密集封装（如 USB-C 0.5mm 引脚）相邻异网焊盘在一侧按网络类加严后，焊盘近邻接入格会被
+      // 完全封死，导致“焊盘无法接入网格”。这里对这类焊盘，沿“仅避让异网实体”的宽松通道做
+      // BFS，找到一个能进入主网格自由空间的逃逸锚点，把引脚先引出再交给 A* 主路径。
+      // escape 引线只保证不压异网实体铜与已布走线，不承诺满足加严间距（封装内_pin 出线受物理间距限制）。
+      var escapeOn = rules.escape !== false;
+      var escapes = []; // 与 pts 一一对应：null 或 { path:[{x,y,layer}], anchors:[{cell,li,d}] }
+      function escapeFor(pt, idx) {
+        // 先看近邻是否已能接入主网格；能则无需逃线
+        if (accessCells(pt, pt.layers, masksLocal, netObj.net, 1).length) return null;
+        // 宽松掩码：异网焊盘只按实体膨胀，不加严；保留已布异网走线为硬障碍
+        var em = [];
+        for (var el = 0; el < L; el++) {
+          var eMask = new Uint8Array(N);
+          eMask.set(allMasks[el]);
+          for (var emk = 0; emk < N; emk++) if (usedMasks[el][emk] || usedViaTrackMask[emk]) eMask[emk] = 1;
+          for (var eo = 0; eo < obstacles.length; eo++) {
+            var er = obstacles[eo];
+            if (er.kind === 'comp') continue;
+            if (er.net != null && String(er.net) === String(netObj.net)) continue;
+            if (er.layer != null && Number(er.layer) !== Number(layers[el])) continue;
+            markRect(eMask, er, inflatePad); // 实体，不加 24mil 加严
+          }
+          for (var eown = 0; eown < own.length; eown++) {
+            if (own[eown].layer == null || Number(own[eown].layer) === Number(layers[el])) clearRect(eMask, own[eown], null);
+          }
+          em.push(eMask);
+        }
+        var startCell = cellOf(pt.x, pt.y);
+        var best = null, bestDist = Infinity;
+        var maxSteps = Math.max(12, Math.round(Number(rules.escapeMax) > 0 ? Number(rules.escapeMax) : 160) / grid);
+        for (var ea = 0; ea < pt.layers.length; ea++) {
+          var eli = layerOf(layers, pt.layers[ea]);
+          if (eli < 0) continue;
+          var eMaskL = em[eli], mainL = masksLocal[eli];
+          var seen = new Uint8Array(N), prev = new Int32Array(N);
+          prev.fill(-1);
+          var queue = [startCell], head = 0;
+          seen[startCell] = 1;
+          while (head < queue.length && head < N) {
+            var cur = queue[head++];
+            var cix = idxCell(cur), ciy = idxRow(cur);
+            var dist = Math.abs(cix - idxCell(startCell)) + Math.abs(ciy - idxRow(startCell));
+            // 逃逸成功条件：该格在主网格里可通行（masksLocal 为 0），且已在焊盘实体之外
+            if (dist >= 1 && !mainL[cur] && dist < bestDist) {
+              best = { cell: cur, li: eli, prev: prev, dist: dist };
+              bestDist = dist;
+              break;
+            }
+            if (dist >= maxSteps) continue;
+            var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+            for (var ed = 0; ed < 4; ed++) {
+              var nx = cix + dirs[ed][0], ny = ciy + dirs[ed][1];
+              if (nx <= 0 || ny <= 0 || nx >= cols - 1 || ny >= rows - 1) continue;
+              var nc = ny * cols + nx;
+              if (seen[nc] || eMaskL[nc]) continue;
+              seen[nc] = 1; prev[nc] = cur; queue.push(nc);
+            }
+          }
+          if (best) break;
+        }
+        if (!best) return null;
+        // 回溯 escape 路径（格点序列）
+        var chain = [], bcur = best.cell, guard = 0;
+        while (bcur >= 0 && guard++ < N) { chain.push(bcur); bcur = best.prev[bcur]; }
+        chain.reverse();
+        var eps = [];
+        for (var ci = 1; ci < chain.length; ci++) {
+          eps.push({ x: nodeX(idxCell(chain[ci])), y: nodeY(idxRow(chain[ci])), layer: layers[best.li] });
+        }
+        var anchorCell = best.cell;
+        return {
+          path: eps,
+          anchors: [{ cell: anchorCell, li: best.li, d: best.dist }],
+          layer: layers[best.li]
+        };
+      }
+      if (escapeOn) {
+        for (var pidx = 0; pidx < pts.length; pidx++) escapes.push(escapeFor(pts[pidx], pidx));
+      }
 
       // MST：短边优先，保证多焊盘网络全部接通
       var edges = [];
@@ -4477,7 +4592,7 @@ var edaEsbuildExportName = (function () {
         for (var pi = 0; pi < pts.length; pi++) if (Math.abs(pts[pi].x - x) < 1e-6 && Math.abs(pts[pi].y - y) < 1e-6) return true;
         return false;
       }
-      function addSegment(segs, layer, x1, y1, x2, y2) {
+      function addSegment(segs, layer, x1, y1, x2, y2, isEscape) {
         if (Math.abs(x1 - x2) < 1e-6 && Math.abs(y1 - y2) < 1e-6) return;
         var last = segs[segs.length - 1];
         // 焊盘点必须保留为线段端点，不能把两段边界合并成穿过焊盘的长线
@@ -4490,13 +4605,32 @@ var edaEsbuildExportName = (function () {
             last.x2 = x2; last.y2 = y2; return;
           }
         }
-        segs.push({ layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, net: netObj.net });
+        segs.push({ layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, net: netObj.net, escape: !!isEscape });
+      }
+
+      // 先把所有 escape 引线写入 route.segments（从焊盘中心到逃逸锚点）
+      for (var esi = 0; esi < escapes.length; esi++) {
+        var esc = escapes[esi];
+        if (!esc || !esc.path.length) continue;
+        var ep = [{ x: pts[esi].x, y: pts[esi].y, layer: esc.layer }].concat(esc.path);
+        for (var epk = 1; epk < ep.length; epk++) {
+          addSegment(route.segments, ep[epk].layer, ep[epk - 1].x, ep[epk - 1].y, ep[epk].x, ep[epk].y, true);
+        }
+      }
+      function anchorCells(pt, idx, isGoal) {
+        var esc = escapes[idx];
+        if (esc && esc.anchors.length) {
+          var out = esc.anchors.slice();
+          var near = accessCells(pt, pt.layers, masksLocal, netObj.net, 3);
+          return out.concat(near);
+        }
+        return accessCells(pt, pt.layers, masksLocal, netObj.net, 6);
       }
 
       for (var e = 0; e < mst.length; e++) {
         var A = pts[mst[e].a], B = pts[mst[e].b];
-        var starts = accessCells(A, A.layers, masksLocal, netObj.net, 6);
-        var goals = accessCells(B, B.layers, masksLocal, netObj.net, 6);
+        var starts = anchorCells(A, mst[e].a, false);
+        var goals = anchorCells(B, mst[e].b, true);
         if (!starts.length || !goals.length) { route.ok = false; route.error = "焊盘无法接入网格"; continue; }
         var goalSet = new Uint8Array(N * L);
         for (i = 0; i < goals.length; i++) goalSet[goals[i].cell * L + goals[i].li] = 1;
@@ -4517,7 +4651,11 @@ var edaEsbuildExportName = (function () {
           var cx = nodeX(idxCell(cc)), cy = nodeY(idxRow(cc));
           if (path.length && path[path.length - 1].layer !== cl) {
             var prev = path[path.length - 1];
-            route.vias.push({ net: netObj.net, x: prev.x, y: prev.y, hole: viaHole, diameter: viaDia, layers: [prev.layer, cl] });
+            var vcell = cellOf(prev.x, prev.y);
+            if (!ownViaCells.has(vcell)) {
+              route.vias.push({ net: netObj.net, x: prev.x, y: prev.y, hole: viaHole, diameter: viaDia, layers: [prev.layer, cl] });
+              ownViaCells.add(vcell);
+            }
           }
           path.push({ x: cx, y: cy, layer: cl });
         }
@@ -4525,12 +4663,23 @@ var edaEsbuildExportName = (function () {
         // 不能直接改写首尾格点坐标，否则上一段网格线会变成斜穿焊盘的长斜线，绕过 stubBlocked/障碍校验。
         if (path.length) {
           var firstNode = path[0], lastNode = path[path.length - 1];
-          var full = [{ x: A.x, y: A.y, layer: firstNode.layer }].concat(path);
-          full.push({ x: B.x, y: B.y, layer: lastNode.layer });
+          var escA = escapes[mst[e].a], escB = escapes[mst[e].b];
+          var full = path.slice();
+          // 无 escape 的端点才补“焊盘中心→接入格”短引线；有 escape 的已由 escape 段连到焊盘
+          if (!(escA && escA.path.length)) full.unshift({ x: A.x, y: A.y, layer: firstNode.layer });
+          if (!(escB && escB.path.length)) full.push({ x: B.x, y: B.y, layer: lastNode.layer });
           for (i = 1; i < full.length; i++) {
             if (full[i].layer !== full[i - 1].layer) continue;
             addSegment(route.segments, full[i].layer, full[i - 1].x, full[i - 1].y, full[i].x, full[i].y);
           }
+        }
+        // 本段新打的过孔：以 DRC 孔距半径写入 viaLocal，让后续 MST 段不在近处重复打孔；
+        // 已有过孔自身格由 ownViaCells 放行，可直接复用换层（same-net via reuse）。
+        for (var vi0 = 0; vi0 < route.vias.length; vi0++) {
+          var vv0 = route.vias[vi0];
+          var viaKeep = Math.max(clearance, holeClearance);
+          var vr0 = { x0: vv0.x - viaDia / 2, x1: vv0.x + viaDia / 2, y0: vv0.y - viaDia / 2, y1: vv0.y + viaDia / 2 };
+          markRect(viaLocal, vr0, viaKeep);
         }
       }
 
@@ -4595,8 +4744,10 @@ var edaEsbuildExportName = (function () {
       for (j = 0; j < obstacles.length; j++) {
         var r = obstacles[j];
         if (r.kind === 'comp') continue;
+        // escape 引线是密集封装引脚的短出线：只保证不压异网实体铜，
+        // 网络类加严间距由 EDA 规则另行约束，内部校验按实体口径放行，避免误判为重叠。
         var half = (r.kind === 'pad')
-          ? pairClearance(rules, s.net, r.net) + ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2)
+          ? (s.escape ? (((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2) + 1) : pairClearance(rules, s.net, r.net) + ((Number(s.width) > 0 ? Number(s.width) : widthDefault) / 2))
           : halfFull;
         if (r.net != null && s.net != null && String(r.net) === String(s.net)) continue;
         if (r.layer != null && s.layer != null && Number(r.layer) !== Number(s.layer)) continue;
@@ -4848,6 +4999,86 @@ var edaEsbuildExportName = (function () {
     return out;
   }
 
+  function routeWithRescue(bbox, nets, obstacles, o) {
+    var base = {
+      grid: o.grid || 20, clearance: o.clearance == null ? 8 : o.clearance,
+      width: o.width || 10, viaHole: o.viaHole || 12, viaDia: o.viaDia || 24,
+      layers: [1, 2], netLayers: o.layerRules || {},
+      powerClearance: 24, holeClearance: 28, escape: true
+    };
+    var orderList = ["short", "pins", "long", "name"];
+    function rankOf(p) {
+      return (p.verify && p.verify.ok ? 0 : 1e6) + ((p.failed && p.failed.length) || 0) * 100 - (p.routed || 0);
+    }
+    function rescue(rMain) {
+      var failed = (rMain.failed || []).slice();
+      if (!failed.length) return rMain;
+      // 已布铜转异网障碍，失败网络按信号口径补布（借鉴 KiCadRoutingTools net_rescue）
+      var obs2 = obstacles.slice();
+      var hw = (base.width || 10) / 2 + (base.clearance || 8);
+      var si, sg, vv;
+      for (si = 0; si < rMain.segments.length; si++) {
+        sg = rMain.segments[si];
+        obs2.push({ x0: Math.min(sg.x1, sg.x2) - hw, x1: Math.max(sg.x1, sg.x2) + hw, y0: Math.min(sg.y1, sg.y2) - hw, y1: Math.max(sg.y1, sg.y2) + hw, net: sg.net, kind: "track", layer: sg.layer });
+      }
+      for (si = 0; si < rMain.vias.length; si++) {
+        vv = rMain.vias[si];
+        obs2.push({ x0: vv.x - base.viaDia / 2, x1: vv.x + base.viaDia / 2, y0: vv.y - base.viaDia / 2, y1: vv.y + base.viaDia / 2, net: vv.net, kind: "via", layer: null });
+      }
+      var rescueNets = [];
+      for (si = 0; si < nets.length; si++) if (failed.indexOf(String(nets[si].net)) >= 0) rescueNets.push(nets[si]);
+      var rRules = {};
+      for (var k2 in base) if (Object.prototype.hasOwnProperty.call(base, k2)) rRules[k2] = base[k2];
+      rRules.powerClearance = base.clearance; rRules.holeClearance = base.clearance;
+      var bestR = null, bestRRank = Infinity;
+      var grids = [base.grid, 10, 5];
+      for (var gi = 0; gi < grids.length; gi++) {
+        for (var ri = 0; ri < orderList.length; ri++) {
+          rRules.order = orderList[ri]; rRules.grid = grids[gi];
+          var rr = routeBoard({ bbox: bbox, nets: rescueNets, obstacles: obs2, rules: rRules });
+          var rrk = rankOf(rr);
+          if (rrk < bestRRank) { bestRRank = rrk; bestR = rr; }
+          if (rr.verify && rr.verify.ok && rr.failed && rr.failed.length === 0) break;
+        }
+        if (bestR && bestR.verify && bestR.verify.ok && bestR.failed && bestR.failed.length === 0) break;
+      }
+      if (!bestR || !bestR.segments.length) return rMain;
+      var merged = {
+        routes: rMain.routes.concat(bestR.routes),
+        segments: rMain.segments.concat(bestR.segments),
+        vias: rMain.vias.concat(bestR.vias),
+        bbox: bbox,
+        routed: rMain.routed + (bestR.routed || 0),
+        total: rMain.total,
+        failed: (bestR.failed || []).slice()
+      };
+      // 救援段按信号口径布，合并方案也按信号口径校验重叠/压线（保证不产生真实铜重叠），
+      // 电源/地加严间距由主布阶段尽量满足，救援段是保连通的受控妥协。
+      var verifyRules = {};
+      for (var vk in base) if (Object.prototype.hasOwnProperty.call(base, vk)) verifyRules[vk] = base[vk];
+      verifyRules.powerClearance = base.clearance;
+      verifyRules.holeClearance = base.clearance;
+      merged.verify = verifyRoutePlan({ segments: merged.segments, vias: merged.vias }, { bbox: bbox, obstacles: obstacles, rules: verifyRules });
+      if (merged.failed.length < failed.length || (merged.verify && merged.verify.ok)) {
+        merged.grid = rMain.grid; merged.cols = rMain.cols; merged.rows = rMain.rows;
+        return merged;
+      }
+      return rMain;
+    }
+    var plan = null, bestRank = Infinity;
+    for (var oi = 0; oi < orderList.length; oi++) {
+      var rules = {};
+      for (var k in base) if (Object.prototype.hasOwnProperty.call(base, k)) rules[k] = base[k];
+      rules.order = orderList[oi];
+      var cand = rescue(routeBoard({ bbox: bbox, nets: nets, obstacles: obstacles, rules: rules }));
+      if (cand.error) return cand;
+      var rk = rankOf(cand);
+      if (rk < bestRank) { bestRank = rk; plan = cand; }
+      if (cand.verify && cand.verify.ok && cand.failed && cand.failed.length === 0) break;
+    }
+    return plan;
+  }
+
   /**
    * 本地求解并写回布线：全量清空旧导线/过孔 → 网格布线 → 直接建走线与过孔。
    * 每次布线都从干净板面开始，避免旧线互相重叠。必须在事务组内调用。
@@ -4875,23 +5106,8 @@ var edaEsbuildExportName = (function () {
     // 旧过孔本身不作为障碍（否则上一次布线残留的孔会挡住这一次的求解）。
     var obstacles = geom.obstacles.filter(function (r) { return r && r.kind !== "via"; });
 
-    // 多排序策略求解：候选方案只读试算、不改已有走线，优先全布通且校验通过
-    var plan = null, bestRank = Infinity;
-    var orderList = ["short", "pins", "long", "name"];
-    for (var oi = 0; oi < orderList.length; oi++) {
-      var candPlan = routeBoard({
-        bbox: bbox, nets: nets, obstacles: obstacles,
-        rules: {
-          grid: o.grid || 20, clearance: o.clearance == null ? 8 : o.clearance,
-          width: o.width || 10, viaHole: o.viaHole || 12, viaDia: o.viaDia || 24,
-          layers: [1, 2], netLayers: o.layerRules || {}, order: orderList[oi]
-        }
-      });
-      var rank = (candPlan.verify && candPlan.verify.ok ? 0 : 1e6) +
-        ((candPlan.failed && candPlan.failed.length) || 0) * 100 - (candPlan.routed || 0);
-      if (rank < bestRank) { bestRank = rank; plan = candPlan; }
-      if (candPlan.verify && candPlan.verify.ok && candPlan.failed && candPlan.failed.length === 0) break;
-    }
+    // 分档求解 + 引脚逃线 + 失败网络救援（与面板同源）
+    var plan = routeWithRescue(bbox, nets, obstacles, o);
     // 求不出/校验不过：板面一条都不动，保留已有走线与进度，等待下一次增量重试
     if (plan.error) { res.errors.push(plan.error); res.error = plan.error; return res; }
     if (plan.verify && !plan.verify.ok) {

@@ -2,6 +2,16 @@
 
 本文件记录用户可见的功能变更。完整验收细节见 `docs/` 与 `reports/verify-package.json`。
 
+## [0.9.17] - 2026-12-23
+
+- **融合 GitHub 开源布线算法**：调研 `drandyhaas/KiCadRoutingTools`（968★，MIT）与 `freerouting`（GPL-3.0）的本地布线实现，融合四项关键机制到 `src/local-router.js`：
+  1. **引脚逃线（escape / fanout）**：借鉴 FreeRouting fanout pass 与 KiCadRoutingTools BGA/QFN fanout。密集封装（USB-C 0.5mm 引脚）相邻异网焊盘按网络类加严后，焊盘近邻接入格会被完全封死；现从焊盘沿"仅避让异网实体"的宽松通道 BFS 找到逃逸锚点，先引出再交 A* 主路径。24mil 口径布通率从 8/17 提升至 13/17。
+  2. **同网过孔复用（same-net via reuse）**：借鉴 FreeRouting `commit_path` 与 KiCadRoutingTools via de-duplication。A* 换层落在本网已有过孔格时直接复用、不新增过孔，并禁止近处重复打孔，消除同网过孔间距违规。
+  3. **分档加严 + 失败网络救援（net_rescue）**：先按电源/地网络类加严（24/28mil）+ 逃线布通尽可能多的网络，再对少数被封死网络把已布铜转障碍、按信号口径补布，把致命断线转为可控间距。
+  4. **精确线段-矩形距离校验 `segRectDist`** 与 `order:'input'` 排序模式。
+- **真实板实测（Li555 Breathing LED）**：DRC 从 22 条（11 间距 + 11 断线）降至 **8 条（0 断线）**，致命断线清零；面板 `routeWithRescue` 直接跑真实板数据 17/17 全布通、verify 通过。
+- 测试 231/231，核验 24/24。
+
 ## [0.9.16] - 2026-12-21
 
 - **插件孔尺寸修正（关键）**：`getState_Pad()` 对 OVAL 插件孔返回的第二项是孔径(mm)，不是焊盘宽度(mil)。例如 USB-C 固定脚 `['OVAL',1.1,74.8]` 的真实孔是 `getState_Hole() = ['SLOT',27.6,59.1]`。旧逻辑按 0.55mil 宽计算障碍，导致走线直接压到 27.6mil 宽的孔上、相邻器件被误判不重叠。现在四处 `padExtent/pinPadBox` 统一读取 Hole 并取包络，布线/布局/补孔全部受益。

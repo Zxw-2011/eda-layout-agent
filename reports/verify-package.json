@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 24,
-    "codeOk": 24,
-    "localOnly": 14,
-    "testsPass": 229,
+    "claims": 25,
+    "codeOk": 25,
+    "localOnly": 15,
+    "testsPass": 231,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-21T12:34:04.037Z"
+    "generatedAt": "2026-12-23T13:25:36.988Z"
   },
   "claims": [
     {
@@ -752,13 +752,59 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V17",
+      "goal": "v0.9.17 融合开源布线：引脚逃线/同网过孔复用/分档加严+失败网络救援",
+      "how": "npm test -- --test-name-pattern=\"融合开源布线|segRectDist\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 229,
-    "pass": 229,
+    "tests": 231,
+    "pass": 231,
     "fail": 0,
-    "rawTail": "# tests 229\n# pass 229\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 231\n# pass 231\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

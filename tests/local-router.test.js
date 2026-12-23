@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { routeBoard, verifyRoutePlan, segmentHitsRect, isPowerNetName, pairClearance } from '../src/local-router.js';
+import { routeBoard, verifyRoutePlan, segmentHitsRect, isPowerNetName, pairClearance, segRectDist } from '../src/local-router.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bbox = { x0: 0, y0: 0, x1: 800, y1: 600, margin: 15 };
@@ -392,4 +392,21 @@ test('v0.9.16：电源/地网分类间距只在显式传入时加严，默认保
   assert.equal(pairClearance({ clearance: 8 }, 'CC1', 'CC2'), 8);
   assert.equal(pairClearance({ clearance: 8, powerClearance: 24 }, 'CC2', 'VBUS'), 24);
   assert.equal(pairClearance({ clearance: 8, powerClearance: 24 }, 'CC1', 'CC2'), 8);
+});
+
+test('v0.9.17：融合开源布线算法——逃线/过孔复用/分档救援四处同源', () => {
+  const files = ['extension/js/index.js', 'extension/iframe/index.html', 'extension/dev/preview.html', 'site/index.html'];
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(root, f), 'utf8');
+    assert.ok(/function escapeFor\(/.test(src), f + ' 缺引脚逃线 escapeFor');
+    assert.ok(/ownViaCells = new Set\(\)/.test(src), f + ' 缺同网过孔复用');
+    assert.ok(/function routeWithRescue\(/.test(src), f + ' 缺分档求解与失败网络救援');
+    assert.ok(/powerClearance: 24, holeClearance: 28, escape: true/.test(src), f + ' 未启用分档加严与逃线');
+    assert.ok(/orderMode !== "input"/.test(src), f + ' 缺输入顺序模式');
+  }
+});
+
+test('v0.9.17：segRectDist 精确判定斜线与障碍距离', () => {
+  assert.equal(segRectDist(0, 0, 10, 10, { x0: 20, x1: 30, y0: 0, y1: 10 }), 10);
+  assert.equal(segRectDist(0, 0, 30, 30, { x0: 10, x1: 20, y0: 10, y1: 20 }), 0);
 });

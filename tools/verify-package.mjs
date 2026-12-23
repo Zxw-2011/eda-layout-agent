@@ -292,6 +292,16 @@ const CLAIMS = [
       { file: 'src/local-router.js', contains: ['export function isPowerNetName', 'export function pairClearance', 'padClr'] },
       { file: 'CHANGELOG.md', contains: ['0.9.16', '插件孔', 'via-in-pad'] }
     ], how: 'npm test -- --test-name-pattern="插件孔|分类间距|padExtent"', localOnly: true
+  },
+  {
+    id: 'V17', goal: 'v0.9.17 融合开源布线：引脚逃线/同网过孔复用/分档加严+失败网络救援', evidence: [
+      { file: 'tests/local-router.test.js', contains: ['融合开源布线算法', 'segRectDist 精确判定'] },
+      { file: 'src/local-router.js', contains: ['function escapeFor', 'ownViaCells = new Set()', 'same-net via reuse'] },
+      { file: 'extension/iframe/index.html', contains: ['function routeWithRescue', 'escapeFor', 'powerClearance: 24, holeClearance: 28, escape: true'] },
+      { file: 'extension/js/index.js', contains: ['function routeWithRescue', 'ownViaCells = new Set()'] },
+      { file: 'extension/dev/preview.html', contains: ['function routeWithRescue', 'escapeFor'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.17', 'KiCadRoutingTools', '逃线'] }
+    ], how: 'npm test -- --test-name-pattern="融合开源布线|segRectDist"', localOnly: true
   }
 ];
 
