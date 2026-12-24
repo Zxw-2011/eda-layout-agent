@@ -811,9 +811,9 @@ test('v0.9.20：GND 先清空旧过孔 + 旁路补孔 + 面板快捷栏同源', 
 test('v0.9.21：GND 焊盘禁止打过孔 + 孤立焊盘导线共地 + 面板按频率排序', () => {
   const core = fs.readFileSync(new URL('../src/local-router.js', import.meta.url), 'utf8');
   assert.ok(/function simplifyPath\(/.test(core), 'local-router 应有视线拉直 simplifyPath');
-  assert.ok(/function runAstar\(starts, goalSet, gx, gy, noHeuristic\)/.test(core), 'A* 应支持多目标 Dijkstra');
-  assert.ok(/connectOrder/.test(core), '应有树干-分支生长顺序 connectOrder');
-  assert.ok(/treeGoal/.test(core), '应有主干格点集合 treeGoal');
+  assert.ok(/function runAstar\(starts, goalSet, gx, gy, noHeuristic\)/.test(core), 'A* 应支持可选无启发模式');
+  assert.ok(/var mst = \[\];/.test(core), '应保留稳健的 MST 拓扑保证布通率');
+  assert.ok(/Math\.max\(adx, ady\) < 4\) return \[\]/.test(core), '首尾短引阈值须为 4mil，避免吞掉焊盘中心连接');
   for (const f of ['extension/iframe/index.html', 'extension/js/index.js']) {
     const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.ok(src.includes('planGndTieTraces'), f + ' 缺孤立 GND 焊盘共地导线函数');

@@ -6,7 +6,7 @@
     "testsPass": 255,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-24T15:04:31.319Z"
+    "generatedAt": "2026-12-24T15:45:14.604Z"
   },
   "claims": [
     {
@@ -981,7 +981,7 @@
     },
     {
       "id": "V21",
-      "goal": "v0.9.21 树干-分支复用+视线拉直、GND 焊盘禁打孔+导线共地、面板按频率排序",
+      "goal": "v0.9.21 视线拉直+MST稳健拓扑、GND 焊盘禁打孔+导线共地、面板按频率排序",
       "how": "npm test -- --test-name-pattern=\"v0.9.21\"",
       "localOnly": true,
       "codeEvidence": [

@@ -4597,27 +4597,19 @@ var edaEsbuildExportName = (function () {
         for (var pidx = 0; pidx < pts.length; pidx++) escapes.push(escapeFor(pts[pidx], pidx));
       }
 
-      // 主干生长顺序（Prim 式，借鉴 Steiner 树近似）：
-      // 从基准焊盘出发，每次挑“离已布主干最近”的未接入焊盘，把它就近 T 接到主干任意格点。
-      // 相比 MST 两两直连（多条并行线各自怼到同一焊盘），同一网络呈现「主干 + 分支」，
-      // 后续分支直接并入已有走线，显著省铜与空间。
-      var connectOrder = [];
-      var connected = new Uint8Array(pts.length);
-      var curAnchor = 0;
-      for (var co = 0; co < pts.length; co++) {
-        var bestIdx = -1, bestD = Infinity;
-        for (var cj = 0; cj < pts.length; cj++) {
-          if (connected[cj]) continue;
-          // 首轮选最靠近板心的焊盘作主干种子，之后按到上一个接入点的邻近度延伸
-          var d = co === 0
-            ? Math.abs(pts[cj].x - (bbox.x0 + bbox.x1) / 2) + Math.abs(pts[cj].y - (bbox.y0 + bbox.y1) / 2)
-            : Math.abs(pts[cj].x - pts[curAnchor].x) + Math.abs(pts[cj].y - pts[curAnchor].y);
-          if (d < bestD) { bestD = d; bestIdx = cj; }
-        }
-        if (bestIdx < 0) break;
-        connected[bestIdx] = 1;
-        curAnchor = bestIdx;
-        connectOrder.push(bestIdx);
+      // MST：短边优先，保证多焊盘网络全部接通（每边起止均为明确焊盘接入格，绝不误判连通）。
+      var edges = [];
+      for (i = 0; i < pts.length; i++) for (j = i + 1; j < pts.length; j++) {
+        edges.push({ a: i, b: j, d: Math.abs(pts[i].x - pts[j].x) + Math.abs(pts[i].y - pts[j].y) });
+      }
+      edges.sort(function (u, v) { return u.d - v.d; });
+      var parent = [];
+      for (i = 0; i < pts.length; i++) parent[i] = i;
+      function find(a) { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
+      var mst = [];
+      for (i = 0; i < edges.length && mst.length < pts.length - 1; i++) {
+        var ra = find(edges[i].a), rb = find(edges[i].b);
+        if (ra !== rb) { parent[ra] = rb; mst.push(edges[i]); }
       }
 
       function isPadPoint(x, y) {
@@ -4735,8 +4727,9 @@ var edaEsbuildExportName = (function () {
         var dx = b.x - a.x, dy = b.y - a.y;
         var adx = Math.abs(dx), ady = Math.abs(dy);
         if (adx < 1e-6 && ady < 1e-6) return [];
-        // 焊盘中心与接入格几乎重合（<6mil）：接入格已在焊盘内，省略引线，避免 1~4mil 碎刺段
-        if (Math.max(adx, ady) < 6) return [];
+        // 焊盘中心与接入格几乎重合（<4mil）：接入格已在焊盘内，省略引线，避免亚 mil 碎刺段
+        // 阈值不可过大（如 6mil），否则会把小焊盘的中心→接入格短引线吞掉，导致导线只沾焊盘边
+        if (Math.max(adx, ady) < 4) return [];
         if (adx < 1e-6 || ady < 1e-6 || Math.abs(adx - ady) < 1e-6) return [b];
         var d = Math.min(adx, ady);
         var mx = a.x + (dx > 0 ? d : -d), my = a.y + (dy > 0 ? d : -d);
@@ -4754,7 +4747,7 @@ var edaEsbuildExportName = (function () {
           }
           // 首/尾焊盘中心与接入格几乎重合（<4mil）：直接把起点吸附到接入格，
           // 否则焊盘中心会被连到下一个格点，产生亚 mil 噪点段。
-          if (res.length === 1 && Math.hypot(b.x - prevPt.x, b.y - prevPt.y) < 6) {
+          if (res.length === 1 && Math.hypot(b.x - prevPt.x, b.y - prevPt.y) < 4) {
             res[0] = b;
             continue;
           }
@@ -4763,7 +4756,7 @@ var edaEsbuildExportName = (function () {
         }
         // 尾端焊盘中心与接入格几乎重合（<4mil）：去掉尾点，避免亚 mil 噪点段
         if (res.length >= 2 && res[res.length - 1].layer === res[res.length - 2].layer &&
-            Math.hypot(res[res.length - 1].x - res[res.length - 2].x, res[res.length - 1].y - res[res.length - 2].y) < 6) {
+            Math.hypot(res[res.length - 1].x - res[res.length - 2].x, res[res.length - 1].y - res[res.length - 2].y) < 4) {
           res.pop();
         }
         return res;
@@ -4812,32 +4805,17 @@ var edaEsbuildExportName = (function () {
         }
       }
 
-      for (var e = 0; e < connectOrder.length; e++) {
-        var idxNow = connectOrder[e];
-        var P = pts[idxNow], escP = escapes[idxNow];
-        var starts = anchorCells(P, idxNow, false);
-        if (!starts.length) { route.ok = false; route.error = "焊盘无法接入网格"; continue; }
+      for (var e = 0; e < mst.length; e++) {
+        var A = pts[mst[e].a], B = pts[mst[e].b];
+        var escA = escapes[mst[e].a], escB = escapes[mst[e].b];
+        var starts = anchorCells(A, mst[e].a, false);
+        var goals = anchorCells(B, mst[e].b, true);
+        if (!starts.length || !goals.length) { route.ok = false; route.error = "焊盘无法接入网格"; continue; }
+        var goalSet = new Uint8Array(N * L), goalCell = goals[0].cell;
+        for (i = 0; i < goals.length; i++) goalSet[goals[i].cell * L + goals[i].li] = 1;
+        var goalState = runAstar(starts, goalSet, idxCell(goalCell), idxRow(goalCell));
 
-        var goalState;
-        if (e === 0) {
-          // 主干种子焊盘：只把焊盘中心引出到接入格（escape 已写入则用 escape 锚点）
-          if (!(escP && escP.path.length)) {
-            emitPath([{ x: P.x, y: P.y, layer: starts[0].layer === 0 ? layers[0] : layers[starts[0].li] },
-                      { x: nodeX(idxCell(starts[0].cell)), y: nodeY(idxRow(starts[0].cell)), layer: layers[starts[0].li] }]);
-          }
-          for (i = 0; i < starts.length; i++) addTreeGoal(starts[i].cell, starts[i].li);
-          if (escP && escP.anchors.length) {
-            for (i = 0; i < escP.anchors.length; i++) addTreeGoal(escP.anchors[i].cell, escP.anchors[i].li);
-          }
-          continue;
-        }
-
-        // 目标 = 已布主干任意格（Dijkstra 多目标，保证就近 T 接）
-        goalState = runAstar(starts, treeGoal, 0, 0, true);
-        if (goalState < 0) {
-          route.ok = false; route.error = "有 " + (connectOrder.length - e) + " 段未布通";
-          continue;
-        }
+        if (goalState < 0) { route.ok = false; route.error = "有 " + (e + 1) + " 段未布通"; continue; }
 
         var chain = [], cur = goalState, guard = 0;
         while (cur >= 0 && guard++ < N * L + 10) {
@@ -4860,18 +4838,19 @@ var edaEsbuildExportName = (function () {
           }
           path.push({ x: cx, y: cy, layer: cl });
         }
-        // 仅起点（当前焊盘）补“焊盘中心→接入格”短引线；终点是主干格点，不补焊盘引线。
+        // 首尾精确接到焊盘：保留接入格点，额外加“焊盘中心→接入格”短引线
         if (path.length) {
           var full = path.slice();
-          if (!(escP && escP.path.length)) full.unshift({ x: P.x, y: P.y, layer: path[0].layer });
+          if (!(escA && escA.path.length)) full.unshift({ x: A.x, y: A.y, layer: path[0].layer });
+          if (!(escB && escB.path.length)) full.push({ x: B.x, y: B.y, layer: path[path.length - 1].layer });
           emitPath(full);
         }
-        // 把这段路径与起点接入格纳入主干，供后续焊盘就近分支接入
-        for (i = 0; i < starts.length; i++) addTreeGoal(starts[i].cell, starts[i].li);
+        // 把本段路径纳入主干，供后续 MST 边就近 T 接
         for (i = 0; i < chain.length; i++) addTreeGoal(chain[i].cell, chain[i].li);
-        if (escP && escP.anchors.length) {
-          for (i = 0; i < escP.anchors.length; i++) addTreeGoal(escP.anchors[i].cell, escP.anchors[i].li);
-        }
+        for (i = 0; i < starts.length; i++) addTreeGoal(starts[i].cell, starts[i].li);
+        if (escA && escA.anchors.length) for (i = 0; i < escA.anchors.length; i++) addTreeGoal(escA.anchors[i].cell, escA.anchors[i].li);
+        if (escB && escB.anchors.length) for (i = 0; i < escB.anchors.length; i++) addTreeGoal(escB.anchors[i].cell, escB.anchors[i].li);
+        for (i = 0; i < goals.length; i++) addTreeGoal(goals[i].cell, goals[i].li);
         refreshViaBlocks();
       }
 
