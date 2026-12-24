@@ -309,7 +309,9 @@ export function routeBoard(opts) {
   }
 
   var lastCame = null, lastMasks = null, lastVia = null, allowedIdx = null;
-  function runAstar(starts, goalSet, gx, gy) {
+  // noHeuristic=true 时退化为 Dijkstra，用于「目标是已布主干任意格」的多目标 Steiner 接入，
+  // 保证可采纳（不会因单一 gx/gy 高估而错失最近的主干 T 接点）。
+  function runAstar(starts, goalSet, gx, gy, noHeuristic) {
     var gScore = new Float32Array(N * L);
     var cameFrom = new Int32Array(N * L);
     lastCame = cameFrom;
@@ -346,6 +348,7 @@ export function routeBoard(opts) {
     var oct = rules.octilinear === true;
     var DIAG = Math.SQRT2;
     function h(cell, li) {
+      if (noHeuristic) return 0;
       var dx = Math.abs(idxCell(cell) - gx), dy = Math.abs(idxRow(cell) - gy);
       // octile 距离：8 邻域下的可采纳启发
       var d = dx + dy;
@@ -593,19 +596,27 @@ export function routeBoard(opts) {
       for (var pidx = 0; pidx < pts.length; pidx++) escapes.push(escapeFor(pts[pidx], pidx));
     }
 
-    // MST：短边优先，保证多焊盘网络全部接通
-    var edges = [];
-    for (i = 0; i < pts.length; i++) for (j = i + 1; j < pts.length; j++) {
-      edges.push({ a: i, b: j, d: Math.abs(pts[i].x - pts[j].x) + Math.abs(pts[i].y - pts[j].y) });
-    }
-    edges.sort(function (u, v) { return u.d - v.d; });
-    var parent = [];
-    for (i = 0; i < pts.length; i++) parent[i] = i;
-    function find(a) { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; }
-    var mst = [];
-    for (i = 0; i < edges.length && mst.length < pts.length - 1; i++) {
-      var ra = find(edges[i].a), rb = find(edges[i].b);
-      if (ra !== rb) { parent[ra] = rb; mst.push(edges[i]); }
+    // 主干生长顺序（Prim 式，借鉴 Steiner 树近似）：
+    // 从基准焊盘出发，每次挑“离已布主干最近”的未接入焊盘，把它就近 T 接到主干任意格点。
+    // 相比 MST 两两直连（多条并行线各自怼到同一焊盘），同一网络呈现「主干 + 分支」，
+    // 后续分支直接并入已有走线，显著省铜与空间。
+    var connectOrder = [];
+    var connected = new Uint8Array(pts.length);
+    var curAnchor = 0;
+    for (var co = 0; co < pts.length; co++) {
+      var bestIdx = -1, bestD = Infinity;
+      for (var cj = 0; cj < pts.length; cj++) {
+        if (connected[cj]) continue;
+        // 首轮选最靠近板心的焊盘作主干种子，之后按到上一个接入点的邻近度延伸
+        var d = co === 0
+          ? Math.abs(pts[cj].x - (bbox.x0 + bbox.x1) / 2) + Math.abs(pts[cj].y - (bbox.y0 + bbox.y1) / 2)
+          : Math.abs(pts[cj].x - pts[curAnchor].x) + Math.abs(pts[cj].y - pts[curAnchor].y);
+        if (d < bestD) { bestD = d; bestIdx = cj; }
+      }
+      if (bestIdx < 0) break;
+      connected[bestIdx] = 1;
+      curAnchor = bestIdx;
+      connectOrder.push(bestIdx);
     }
 
     function isPadPoint(x, y) {
@@ -627,6 +638,51 @@ export function routeBoard(opts) {
         }
       }
       segs.push({ layer: layer, x1: x1, y1: y1, x2: x2, y2: y2, net: netObj.net, escape: !!isEscape });
+    }
+
+    /**
+     * 视线拉直（line-of-sight simplification / string pulling）：
+     * 网格 A* 输出的是逐格阶梯折线，直接落盘会产生大量碎短段（如 THRES 那种十几段短线）。
+     * 这里在同一铜层内，从当前点向后找最远的、方向为 0/45/90° 且沿途不越障碍的格点直连，
+     * 把锯齿阶梯压缩成少数几条长直线；换层点（同坐标不同层）原样保留。
+     */
+    function lineClear(a, b, layer) {
+      var dx = b.x - a.x, dy = b.y - a.y, adx = Math.abs(dx), ady = Math.abs(dy);
+      if (!(adx < 1e-6 || ady < 1e-6 || Math.abs(adx - ady) < 1e-6)) return false;
+      var li = layerOf(layers, layer);
+      if (li < 0 || !masksLocal[li]) return false;
+      var mask = masksLocal[li], d = Math.hypot(dx, dy);
+      var steps = Math.max(2, Math.ceil(d / (grid / 3)));
+      var nx = -dy, ny = dx, nl = Math.hypot(nx, ny) || 1;
+      var ox = (nx / nl) * (width / 2), oy = (ny / nl) * (width / 2);
+      for (var s = 0; s <= steps; s++) {
+        var f = s / steps, px = a.x + dx * f, py = a.y + dy * f;
+        if (mask[cellOf(px, py)] || mask[cellOf(px + ox, py + oy)] || mask[cellOf(px - ox, py - oy)]) return false;
+      }
+      return true;
+    }
+    function simplifyPath(full) {
+      if (full.length < 3) return full;
+      var out = [full[0]], i = 0;
+      while (i < full.length - 1) {
+        // 换层点（同坐标不同层）原样保留，不参与同层拉直
+        if (Math.hypot(full[i + 1].x - full[i].x, full[i + 1].y - full[i].y) < 1e-6 &&
+            full[i + 1].layer !== full[i].layer) {
+          out.push(full[i + 1]); i++; continue;
+        }
+        var best = i + 1;
+        for (var j = full.length - 1; j > i + 1; j--) {
+          if (full[j].layer !== full[i].layer) continue;
+          // j 之前不能跨越换层点（否则会把换层段抹掉）
+          var crossLayer = false;
+          for (var k = i + 1; k < j; k++) if (full[k].layer !== full[i].layer) { crossLayer = true; break; }
+          if (crossLayer) continue;
+          if (lineClear(full[i], full[j], full[i].layer)) { best = j; break; }
+        }
+        out.push(full[best]);
+        i = best;
+      }
+      return out;
     }
 
     /**
@@ -678,8 +734,8 @@ export function routeBoard(opts) {
       var dx = b.x - a.x, dy = b.y - a.y;
       var adx = Math.abs(dx), ady = Math.abs(dy);
       if (adx < 1e-6 && ady < 1e-6) return [];
-      // 焊盘中心与接入格几乎重合（<4mil）：接入格已在焊盘内，省略引线，避免亚 mil 噪点段
-      if (Math.max(adx, ady) < 4) return [];
+      // 焊盘中心与接入格几乎重合（<6mil）：接入格已在焊盘内，省略引线，避免 1~4mil 碎刺段
+      if (Math.max(adx, ady) < 6) return [];
       if (adx < 1e-6 || ady < 1e-6 || Math.abs(adx - ady) < 1e-6) return [b];
       var d = Math.min(adx, ady);
       var mx = a.x + (dx > 0 ? d : -d), my = a.y + (dy > 0 ? d : -d);
@@ -697,7 +753,7 @@ export function routeBoard(opts) {
         }
         // 首/尾焊盘中心与接入格几乎重合（<4mil）：直接把起点吸附到接入格，
         // 否则焊盘中心会被连到下一个格点，产生亚 mil 噪点段。
-        if (res.length === 1 && Math.hypot(b.x - prevPt.x, b.y - prevPt.y) < 4) {
+        if (res.length === 1 && Math.hypot(b.x - prevPt.x, b.y - prevPt.y) < 6) {
           res[0] = b;
           continue;
         }
@@ -706,7 +762,7 @@ export function routeBoard(opts) {
       }
       // 尾端焊盘中心与接入格几乎重合（<4mil）：去掉尾点，避免亚 mil 噪点段
       if (res.length >= 2 && res[res.length - 1].layer === res[res.length - 2].layer &&
-          Math.hypot(res[res.length - 1].x - res[res.length - 2].x, res[res.length - 1].y - res[res.length - 2].y) < 4) {
+          Math.hypot(res[res.length - 1].x - res[res.length - 2].x, res[res.length - 1].y - res[res.length - 2].y) < 6) {
         res.pop();
       }
       return res;
@@ -731,16 +787,56 @@ export function routeBoard(opts) {
       return accessCells(pt, pt.layers, masksLocal, netObj.net, 6);
     }
 
-    for (var e = 0; e < mst.length; e++) {
-      var A = pts[mst[e].a], B = pts[mst[e].b];
-      var starts = anchorCells(A, mst[e].a, false);
-      var goals = anchorCells(B, mst[e].b, true);
-      if (!starts.length || !goals.length) { route.ok = false; route.error = "焊盘无法接入网格"; continue; }
-      var goalSet = new Uint8Array(N * L);
-      for (i = 0; i < goals.length; i++) goalSet[goals[i].cell * L + goals[i].li] = 1;
-      var goalCell = goals[0].cell;
-      var goalState = runAstar(starts, goalSet, idxCell(goalCell), idxRow(goalCell));
-      if (goalState < 0) { route.ok = false; route.error = "有 " + (e + 1) + " 段未布通"; continue; }
+    // treeGoal：已布主干上所有可 T 接的格点状态（cell*L+li）。
+    // 每个新焊盘只从自身接入格出发，就近接入主干任意格，而非 MST 两两直连怼同一焊盘。
+    var treeGoal = new Uint8Array(N * L);
+    function addTreeGoal(cell, li) { treeGoal[cell * L + li] = 1; }
+    function emitPath(full) {
+      // 先视线拉直把阶梯压成长直线，再对必要直角做 45° 倒角
+      full = chamferPath(simplifyPath(normalizeStubPath(full)));
+      for (var fi = 1; fi < full.length; fi++) {
+        if (full[fi].layer !== full[fi - 1].layer) continue;
+        addSegment(route.segments, full[fi].layer, full[fi - 1].x, full[fi - 1].y, full[fi].x, full[fi].y);
+      }
+    }
+    // 把本段新打的过孔写入 DRC 孔距禁区，避免后续分支在近处重复打孔；
+    // 已有过孔自身格由 ownViaCells 放行，可直接复用换层（same-net via reuse）。
+    function refreshViaBlocks() {
+      for (var vi0 = 0; vi0 < route.vias.length; vi0++) {
+        var vv0 = route.vias[vi0];
+        var viaKeep = Math.max(clearance, holeClearance);
+        var vr0 = { x0: vv0.x - viaDia / 2, x1: vv0.x + viaDia / 2, y0: vv0.y - viaDia / 2, y1: vv0.y + viaDia / 2 };
+        markRect(viaLocal, vr0, viaKeep);
+        markRect(ownViaPitch, { x0: vv0.x, x1: vv0.x, y0: vv0.y, y1: vv0.y }, minViaPitch);
+      }
+    }
+
+    for (var e = 0; e < connectOrder.length; e++) {
+      var idxNow = connectOrder[e];
+      var P = pts[idxNow], escP = escapes[idxNow];
+      var starts = anchorCells(P, idxNow, false);
+      if (!starts.length) { route.ok = false; route.error = "焊盘无法接入网格"; continue; }
+
+      var goalState;
+      if (e === 0) {
+        // 主干种子焊盘：只把焊盘中心引出到接入格（escape 已写入则用 escape 锚点）
+        if (!(escP && escP.path.length)) {
+          emitPath([{ x: P.x, y: P.y, layer: starts[0].layer === 0 ? layers[0] : layers[starts[0].li] },
+                    { x: nodeX(idxCell(starts[0].cell)), y: nodeY(idxRow(starts[0].cell)), layer: layers[starts[0].li] }]);
+        }
+        for (i = 0; i < starts.length; i++) addTreeGoal(starts[i].cell, starts[i].li);
+        if (escP && escP.anchors.length) {
+          for (i = 0; i < escP.anchors.length; i++) addTreeGoal(escP.anchors[i].cell, escP.anchors[i].li);
+        }
+        continue;
+      }
+
+      // 目标 = 已布主干任意格（Dijkstra 多目标，保证就近 T 接）
+      goalState = runAstar(starts, treeGoal, 0, 0, true);
+      if (goalState < 0) {
+        route.ok = false; route.error = "有 " + (connectOrder.length - e) + " 段未布通";
+        continue;
+      }
 
       var chain = [], cur = goalState, guard = 0;
       while (cur >= 0 && guard++ < N * L + 10) {
@@ -763,31 +859,19 @@ export function routeBoard(opts) {
         }
         path.push({ x: cx, y: cy, layer: cl });
       }
-      // 首尾精确接到焊盘：保留接入格点，额外加“焊盘→接入格”短引线。
-      // 不能直接改写首尾格点坐标，否则上一段网格线会变成斜穿焊盘的长斜线，绕过 stubBlocked/障碍校验。
+      // 仅起点（当前焊盘）补“焊盘中心→接入格”短引线；终点是主干格点，不补焊盘引线。
       if (path.length) {
-        var firstNode = path[0], lastNode = path[path.length - 1];
-        var escA = escapes[mst[e].a], escB = escapes[mst[e].b];
         var full = path.slice();
-        // 无 escape 的端点才补“焊盘中心→接入格”短引线；有 escape 的已由 escape 段连到焊盘
-        if (!(escA && escA.path.length)) full.unshift({ x: A.x, y: A.y, layer: firstNode.layer });
-        if (!(escB && escB.path.length)) full.push({ x: B.x, y: B.y, layer: lastNode.layer });
-        full = chamferPath(normalizeStubPath(full));
-        for (i = 1; i < full.length; i++) {
-          if (full[i].layer !== full[i - 1].layer) continue;
-          addSegment(route.segments, full[i].layer, full[i - 1].x, full[i - 1].y, full[i].x, full[i].y);
-        }
+        if (!(escP && escP.path.length)) full.unshift({ x: P.x, y: P.y, layer: path[0].layer });
+        emitPath(full);
       }
-      // 本段新打的过孔：以 DRC 孔距半径写入 viaLocal，让后续 MST 段不在近处重复打孔；
-      // 已有过孔自身格由 ownViaCells 放行，可直接复用换层（same-net via reuse）。
-      for (var vi0 = 0; vi0 < route.vias.length; vi0++) {
-        var vv0 = route.vias[vi0];
-        var viaKeep = Math.max(clearance, holeClearance);
-        var vr0 = { x0: vv0.x - viaDia / 2, x1: vv0.x + viaDia / 2, y0: vv0.y - viaDia / 2, y1: vv0.y + viaDia / 2 };
-        markRect(viaLocal, vr0, viaKeep);
-        // 同网孔距禁区：以孔中心为基准，半径 minViaPitch 内不得再打新孔
-        markRect(ownViaPitch, { x0: vv0.x, x1: vv0.x, y0: vv0.y, y1: vv0.y }, minViaPitch);
+      // 把这段路径与起点接入格纳入主干，供后续焊盘就近分支接入
+      for (i = 0; i < starts.length; i++) addTreeGoal(starts[i].cell, starts[i].li);
+      for (i = 0; i < chain.length; i++) addTreeGoal(chain[i].cell, chain[i].li);
+      if (escP && escP.anchors.length) {
+        for (i = 0; i < escP.anchors.length; i++) addTreeGoal(escP.anchors[i].cell, escP.anchors[i].li);
       }
+      refreshViaBlocks();
     }
 
     // 合并到全局占用：异网后续网络必须绕开

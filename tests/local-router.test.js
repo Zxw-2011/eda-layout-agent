@@ -480,3 +480,28 @@ test('v0.9.20：所有线段为 0/45/90°、无亚 mil 毛刺段、无锐角尖�
     assert.ok(x < 1 || Math.abs(x - 45) < 1 || Math.abs(x - 90) < 1, '线段角度须为 0/45/90°，实测 ' + x);
   }
 });
+
+test('v0.9.21：树干-分支复用 + 视线拉直，多焊盘不并行怼同一焊盘且少碎段', () => {
+  const bbox = { x0: 0, y0: 0, x1: 600, y1: 600, margin: 15 };
+  // 星形：中心焊盘周围 5 个焊盘，若 MST 两两直连会出现多线并行怼中心
+  const pts = [{ x: 300, y: 300 }, { x: 120, y: 120 }, { x: 480, y: 120 },
+    { x: 120, y: 480 }, { x: 480, y: 480 }, { x: 300, y: 90 }];
+  const r = routeBoard({ bbox, nets: [{ net: 'BUS', points: pts }], obstacles: [],
+    rules: { grid: 20, clearance: 8, width: 10 } });
+  assert.equal(r.routed, 1);
+  assert.equal(r.verify.ok, true);
+  // 每个焊盘中心都应接入
+  for (const p of pts) {
+    const hit = r.segments.some(s => (Math.hypot(s.x1 - p.x, s.y1 - p.y) < 1.5) || (Math.hypot(s.x2 - p.x, s.y2 - p.y) < 1.5));
+    assert.ok(hit, `焊盘 ${p.x},${p.y} 未接入`);
+  }
+  // 线段角度均为 0/45/90，无亚 mil 毛刺
+  for (const s of r.segments) {
+    assert.ok(Math.hypot(s.x2 - s.x1, s.y2 - s.y1) >= 1);
+    const a = Math.abs(Math.atan2(s.y2 - s.y1, s.x2 - s.x1) * 180 / Math.PI);
+    const x = a > 90 ? 180 - a : a;
+    assert.ok(x < 1 || Math.abs(x - 45) < 1 || Math.abs(x - 90) < 1, '线段角度须为 0/45/90°，实测 ' + x);
+  }
+  // 长直线：视线拉直应产生明显的长段（>60mil），不是全由 20mil 格段拼成
+  assert.ok(r.segments.some(s => Math.hypot(s.x2 - s.x1, s.y2 - s.y1) > 60), '应有拉直后的长直线段');
+});

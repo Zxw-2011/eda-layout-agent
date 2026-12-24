@@ -807,3 +807,23 @@ test('v0.9.20：GND 先清空旧过孔 + 旁路补孔 + 面板快捷栏同源', 
   assert.ok(core.includes('padViaKeep'), '过孔-焊盘安全距参数');
   assert.ok(core.includes('normalizeStubPath'), '首尾引线 0/45/90 规范化');
 });
+
+test('v0.9.21：GND 焊盘禁止打过孔 + 孤立焊盘导线共地 + 面板按频率排序', () => {
+  const core = fs.readFileSync(new URL('../src/local-router.js', import.meta.url), 'utf8');
+  assert.ok(/function simplifyPath\(/.test(core), 'local-router 应有视线拉直 simplifyPath');
+  assert.ok(/function runAstar\(starts, goalSet, gx, gy, noHeuristic\)/.test(core), 'A* 应支持多目标 Dijkstra');
+  assert.ok(/connectOrder/.test(core), '应有树干-分支生长顺序 connectOrder');
+  assert.ok(/treeGoal/.test(core), '应有主干格点集合 treeGoal');
+  for (const f of ['extension/iframe/index.html', 'extension/js/index.js']) {
+    const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+    assert.ok(src.includes('planGndTieTraces'), f + ' 缺孤立 GND 焊盘共地导线函数');
+    assert.ok(src.includes('opt.orphans.push'), f + ' 缺孤岛焊盘记录');
+    assert.ok(!src.includes('bypass: false'), f + ' 不应再有 via-in-pad（bypass:false）兜底');
+    assert.ok(src.includes('GND 焊盘不打过孔'), f + ' 应明确 GND 焊盘禁打孔');
+  }
+  const panel = fs.readFileSync(new URL('../extension/iframe/index.html', import.meta.url), 'utf8');
+  for (const id of ['aiCard', 'boardCard', 'drcCard', 'gndCard', 'routeCard']) {
+    assert.ok(panel.includes('#' + id + ' { order:'), '面板应按频率设置 #' + id + ' 的 order');
+  }
+  assert.ok(panel.indexOf('#aiCard { order: 1;') < panel.indexOf('#highLayerCard { order: 11;'), '主操作应排在低频功能前');
+});

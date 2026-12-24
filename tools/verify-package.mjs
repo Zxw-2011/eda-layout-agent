@@ -339,6 +339,18 @@ const CLAIMS = [
       { file: 'site/index.html', contains: ['id="quickbar"', 'normalizeStubPath'] },
       { file: 'CHANGELOG.md', contains: ['0.9.20', 'padViaKeep', 'normalizeStubPath'] }
     ], how: 'npm test -- --test-name-pattern="v0.9.20"', localOnly: true
+  },
+  {
+    id: 'V21', goal: 'v0.9.21 树干-分支复用+视线拉直、GND 焊盘禁打孔+导线共地、面板按频率排序', evidence: [
+      { file: 'tests/local-router.test.js', contains: ['v0.9.21：树干-分支复用'] },
+      { file: 'tests/extension.test.js', contains: ['v0.9.21：GND 焊盘禁止打过孔'] },
+      { file: 'src/local-router.js', contains: ['function simplifyPath', 'connectOrder', 'treeGoal', 'noHeuristic'] },
+      { file: 'extension/iframe/index.html', contains: ['planGndTieTraces', 'GND 焊盘不打过孔', '#aiCard { order: 1;', '#highLayerCard { order: 11;'] },
+      { file: 'extension/js/index.js', contains: ['planGndTieTraces', 'GND 焊盘不打过孔', 'opt.orphans.push'] },
+      { file: 'extension/dev/preview.html', contains: ['planGndTieTraces', '#aiCard { order: 1;'] },
+      { file: 'site/index.html', contains: ['planGndTieTraces', '#aiCard { order: 1;'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.21', 'planGndTieTraces', 'simplifyPath'] }
+    ], how: 'npm test -- --test-name-pattern="v0.9.21"', localOnly: true
   }
 ];
 
