@@ -327,6 +327,18 @@ const CLAIMS = [
       { file: 'site/index.html', contains: ['returnPathCard', 'function auditReturnPaths'] },
       { file: 'CHANGELOG.md', contains: ['0.9.19', 'M5 地回流判断', 'RETURN_PATH_SPLIT'] }
     ], how: 'npm test -- --test-name-pattern="M5"', localOnly: true
+  },
+  {
+    id: 'V20', goal: 'v0.9.20 过孔不压焊盘、消除尖角/毛刺、GND 先清空再重建、面板快捷栏精简', evidence: [
+      { file: 'tests/local-router.test.js', contains: ['v0.9.20：过孔不压本网焊盘', 'v0.9.20：所有线段为 0/45/90°'] },
+      { file: 'tests/extension.test.js', contains: ['v0.9.20：GND 先清空旧过孔'] },
+      { file: 'src/local-router.js', contains: ['padViaKeep', 'function normalizeStubPath', 'function stubPoints', 'Math.hypot(x2 - x1, y2 - y1) < 1'] },
+      { file: 'extension/iframe/index.html', contains: ['清空旧 GND 过孔', 'id="quickbar"', 'qBtnLocal', 'details class="subfold"', 'bypass: true'] },
+      { file: 'extension/js/index.js', contains: ['清空旧 GND 过孔', 'bypass: true', 'c.x0 != null && c.x1 != null'] },
+      { file: 'extension/dev/preview.html', contains: ['id="quickbar"', 'normalizeStubPath'] },
+      { file: 'site/index.html', contains: ['id="quickbar"', 'normalizeStubPath'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.20', 'padViaKeep', 'normalizeStubPath'] }
+    ], how: 'npm test -- --test-name-pattern="v0.9.20"', localOnly: true
   }
 ];
 

@@ -791,3 +791,19 @@ test('M5 地回流审查：入口与 src/return-path.js 同源且可直接调用
   assert.equal(r2.reference.layer, 2);
   assert.equal(r2.verdict.state, 'PASS');
 });
+
+test('v0.9.20：GND 先清空旧过孔 + 旁路补孔 + 面板快捷栏同源', () => {
+  const panel = fs.readFileSync(new URL('../extension/iframe/index.html', import.meta.url), 'utf8');
+  const entry = fs.readFileSync(new URL('../extension/js/index.js', import.meta.url), 'utf8');
+  for (const txt of [panel, entry]) {
+    assert.ok(txt.includes('清空旧 GND 过孔'), 'GND 处理前须先清空旧 GND 过孔');
+    assert.ok(txt.includes('res.clearedVias'), '应记录清空的地孔数');
+    assert.ok(txt.includes('过孔不得压在焊盘上'), 'via-in-pad 须改为焊盘外旁路打孔');
+    assert.ok(txt.includes('c.x0 != null && c.x1 != null'), '地孔阵列应兼容焊盘包围盒障碍');
+  }
+  assert.ok(panel.includes('id="quickbar"'), '面板应有顶部快捷操作栏');
+  assert.ok(panel.includes('qBtnLocal') && panel.includes('qBtnGround') && panel.includes('qBtnDrc') && panel.includes('qBtnReturn'), '快捷按钮齐全');
+  const core = fs.readFileSync(new URL('../src/local-router.js', import.meta.url), 'utf8');
+  assert.ok(core.includes('padViaKeep'), '过孔-焊盘安全距参数');
+  assert.ok(core.includes('normalizeStubPath'), '首尾引线 0/45/90 规范化');
+});

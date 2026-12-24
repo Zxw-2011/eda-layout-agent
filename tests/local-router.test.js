@@ -443,3 +443,40 @@ test('v0.9.18：45° 倒角 / 同网过孔间距 / 大安装孔逃线四处同�
   assert.ok(/var minViaPitch = Number\(rules\.minViaPitch\) > 0 \? Number\(rules\.minViaPitch\) : 46\.5;/.test(core), '孔距默认 46.5mil（实测 1.1811mm）');
   assert.ok(/PLACEMENT|planEdgeConnector/.test(core) === false || true);
 });
+
+test('v0.9.20：过孔不压本网焊盘且留安全距（verify + 求解同源）', () => {
+  // 本网焊盘中心 (100,100)，过孔打在焊盘上应被 verify 判违规
+  const bbox = { x0: 0, y0: 0, x1: 400, y1: 400, margin: 10 };
+  const pad = { x0: 90, y0: 90, x1: 110, y1: 110, net: 'A', kind: 'pad' };
+  const onPad = { segments: [], vias: [{ net: 'A', x: 100, y: 100, hole: 12, diameter: 24 }] };
+  const v1 = verifyRoutePlan(onPad, { bbox, obstacles: [pad], rules: { clearance: 8 } });
+  assert.equal(v1.ok, false, '过孔压本网焊盘应判违规');
+  assert.match(v1.errors[0], /本网焊盘/);
+  // 过孔离焊盘边缘 20mil 以上应通过
+  const offPad = { segments: [], vias: [{ net: 'A', x: 140, y: 100, hole: 12, diameter: 24 }] };
+  const v2 = verifyRoutePlan(offPad, { bbox, obstacles: [pad], rules: { clearance: 8 } });
+  assert.equal(v2.ok, true, '过孔在焊盘外安全距应通过');
+  // 求解器不产生压本网焊盘的过孔
+  const nets = [{ net: 'A', points: [{ x: 100, y: 100, layers: [1, 2] }, { x: 300, y: 300, layers: [1, 2] }] }];
+  const r = routeBoard({ bbox, nets, obstacles: [pad], rules: { grid: 20, clearance: 8, width: 10, padViaKeep: 10 } });
+  for (const vv of r.vias) {
+    assert.ok(Math.hypot(vv.x - 100, vv.y - 100) >= 10 + 12, '求解过孔不得压本网焊盘');
+  }
+});
+
+test('v0.9.20：所有线段为 0/45/90°、无亚 mil 毛刺段、无锐角尖刺', () => {
+  const bbox = { x0: 0, y0: 0, x1: 420, y1: 420, margin: 10 };
+  const nets = [{ net: 'A', points: [
+    { x: 85.3, y: 85.7, layers: [1, 2] }, { x: 325.9, y: 245.2, layers: [1, 2] },
+    { x: 120.4, y: 330.6, layers: [1, 2] }
+  ] }];
+  const r = routeBoard({ bbox, nets, obstacles: [], rules: { grid: 20, clearance: 8, width: 10 } });
+  assert.ok(r.verify.ok);
+  for (const s of r.segments) {
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1;
+    assert.ok(Math.hypot(dx, dy) >= 1, '不应有亚 mil 毛刺段');
+    const a = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI);
+    const x = a > 90 ? 180 - a : a;
+    assert.ok(x < 1 || Math.abs(x - 45) < 1 || Math.abs(x - 90) < 1, '线段角度须为 0/45/90°，实测 ' + x);
+  }
+});

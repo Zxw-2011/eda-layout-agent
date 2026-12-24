@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 27,
-    "codeOk": 27,
-    "localOnly": 17,
-    "testsPass": 250,
+    "claims": 28,
+    "codeOk": 28,
+    "localOnly": 18,
+    "testsPass": 253,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-24T11:48:55.144Z"
+    "generatedAt": "2026-12-24T14:17:32.234Z"
   },
   "claims": [
     {
@@ -920,13 +920,71 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V20",
+      "goal": "v0.9.20 过孔不压焊盘、消除尖角/毛刺、GND 先清空再重建、面板快捷栏精简",
+      "how": "npm test -- --test-name-pattern=\"v0.9.20\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "tests/local-router.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/extension.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/local-router.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "site/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 250,
-    "pass": 250,
+    "tests": 253,
+    "pass": 253,
     "fail": 0,
-    "rawTail": "# tests 250\n# pass 250\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 253\n# pass 253\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

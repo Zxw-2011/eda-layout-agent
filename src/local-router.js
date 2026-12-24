@@ -171,7 +171,10 @@ export function routeBoard(opts) {
   var inflateV = clearance + viaDia / 2 + 1;
   // 焊盘/插件孔本身是实体，走线只要不压上去即可；间距规则用于线-线、线-过孔。
   var inflatePad = width / 2 + 1;
-  var inflateViaPad = viaDia / 2 + 1;
+  // 过孔不得落到焊盘上（含本网焊盘），与任意焊盘边缘保持 padViaKeep 安全距，
+  // 换层过孔只能在焊盘外的自由格点打（dogbone 风格），避免 via-in-pad 与贴焊盘过孔。
+  var padViaKeep = Number(rules.padViaKeep) > 0 ? Number(rules.padViaKeep) : Math.max(clearance, 10);
+  var inflateViaPad = viaDia / 2 + padViaKeep;
 
   function markRect(mask, r, inf) {
     var ix0 = Math.max(0, Math.ceil((r.x0 - inf - x0) / grid));
@@ -502,10 +505,9 @@ export function routeBoard(opts) {
       markRect(foreignVia, ov, vinf);
       markRect(viaLocal, ov, vinf);
     }
-    var protectVia = new Uint8Array(N);
-    for (mk = 0; mk < N; mk++) if (foreignVia[mk] || usedViaMask[mk] || usedTrackViaMask[mk]) protectVia[mk] = 1;
-    for (i = 0; i < own.length; i++) clearRect(viaLocal, own[i], protectVia);
-    for (i = 0; i < pts.length; i++) clearRect(viaLocal, { x0: pts[i].x - grid * 0.5, x1: pts[i].x + grid * 0.5, y0: pts[i].y - grid * 0.5, y1: pts[i].y + grid * 0.5 }, protectVia);
+    // 关键：本网焊盘也不能打过孔（via-in-pad / 贴焊盘过孔会造成焊接与装配问题）。
+    // allViaMask 已按 inflateViaPad 把所有焊盘（含本网）标为过孔禁区；此处不再 clearRect 放行，
+    // 换层过孔只能在焊盘外自由格点打（dogbone），已有合法过孔格仍由 ownViaCells 复用。
 
     // 引脚逃线（escape / fanout，借鉴 FreeRouting fanout pass 与 KiCadRoutingTools fanout）：
     // 密集封装（如 USB-C 0.5mm 引脚）相邻异网焊盘在一侧按网络类加严后，焊盘近邻接入格会被
@@ -611,7 +613,8 @@ export function routeBoard(opts) {
       return false;
     }
     function addSegment(segs, layer, x1, y1, x2, y2, isEscape) {
-      if (Math.abs(x1 - x2) < 1e-6 && Math.abs(y1 - y2) < 1e-6) return;
+      // 亚 mil 毛刺段（焊盘中心与接入格的微小偏差）不落盘，肉眼不可见且不影响连通
+      if (Math.hypot(x2 - x1, y2 - y1) < 1) return;
       var last = segs[segs.length - 1];
       // 焊盘点必须保留为线段端点，不能把两段边界合并成穿过焊盘的长线
       if (last && last.layer === layer && !isPadPoint(last.x2, last.y2)) {
@@ -640,12 +643,15 @@ export function routeBoard(opts) {
         if (p0.layer !== p1.layer || p1.layer !== p2.layer) { out.push(p1); continue; }
         var d1x = p1.x - p0.x, d1y = p1.y - p0.y, L1 = Math.hypot(d1x, d1y);
         var d2x = p2.x - p1.x, d2y = p2.y - p1.y, L2 = Math.hypot(d2x, d2y);
-        // 仅直角拐角（点积≈0）倒角；共线或折返保持原样
-        if (L1 < 1 || L2 < 1 || Math.abs(d1x * d2x + d1y * d2y) > 1e-6) { out.push(p1); continue; }
+        // 仅直角拐角（点积≈0）且两条邻边都足够长才倒角；
+        // 短边/首尾引线参与倒角会产生尖角与亚 mil 毛刺段（如焊盘中心的极短斜引线）。
+        var minLeg = Math.max(8, grid * 0.5);
+        if (L1 < minLeg || L2 < minLeg || Math.abs(d1x * d2x + d1y * d2y) > 1e-6) { out.push(p1); continue; }
         var cli = layerOf(layers, p1.layer);
         if (cli < 0 || !masksLocal[cli]) { out.push(p1); continue; }
-        var maxChamfer = Number(rules.chamferLen) > 0 ? Number(rules.chamferLen) : grid * 2;
-        var t = Math.min(L1, L2, maxChamfer);
+        var maxChamfer = Number(rules.chamferLen) > 0 ? Number(rules.chamferLen) : grid * 3;
+        // 切距不超过邻边一半，保证 ax/bx 不越过相邻拐角，杜绝自交、反向与尖角。
+        var t = Math.min(L1, L2, maxChamfer) / 2;
         var ax = p1.x - (d1x / L1) * t, ay = p1.y - (d1y / L1) * t;
         var bx = p1.x + (d2x / L2) * t, by = p1.y + (d2y / L2) * t;
         var mask = masksLocal[cli];
@@ -667,11 +673,50 @@ export function routeBoard(opts) {
       return out;
     }
 
+    /** 把任意角度的首尾短引线规范成 0/45/90° 折线（最多两段），杜绝锐角尖刺 */
+    function stubPoints(a, b) {
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var adx = Math.abs(dx), ady = Math.abs(dy);
+      if (adx < 1e-6 && ady < 1e-6) return [];
+      // 焊盘中心与接入格几乎重合（<4mil）：接入格已在焊盘内，省略引线，避免亚 mil 噪点段
+      if (Math.max(adx, ady) < 4) return [];
+      if (adx < 1e-6 || ady < 1e-6 || Math.abs(adx - ady) < 1e-6) return [b];
+      var d = Math.min(adx, ady);
+      var mx = a.x + (dx > 0 ? d : -d), my = a.y + (dy > 0 ? d : -d);
+      return [{ x: mx, y: my, layer: b.layer }, b];
+    }
+    /** 把一段可能含任意角度短引线的路径展开为 0/45/90° 点列（保留换层点） */
+    function normalizeStubPath(ptsList) {
+      if (ptsList.length < 2) return ptsList;
+      var res = [ptsList[0]];
+      for (var ni = 1; ni < ptsList.length; ni++) {
+        var prevPt = res[res.length - 1], b = ptsList[ni];
+        if (Math.abs(prevPt.x - b.x) < 1e-6 && Math.abs(prevPt.y - b.y) < 1e-6) {
+          if (prevPt.layer !== b.layer) res.push(b); // 换层点原样保留
+          continue;
+        }
+        // 首/尾焊盘中心与接入格几乎重合（<4mil）：直接把起点吸附到接入格，
+        // 否则焊盘中心会被连到下一个格点，产生亚 mil 噪点段。
+        if (res.length === 1 && Math.hypot(b.x - prevPt.x, b.y - prevPt.y) < 4) {
+          res[0] = b;
+          continue;
+        }
+        var mid = stubPoints(prevPt, b);
+        for (var mj = 0; mj < mid.length; mj++) res.push(mid[mj]);
+      }
+      // 尾端焊盘中心与接入格几乎重合（<4mil）：去掉尾点，避免亚 mil 噪点段
+      if (res.length >= 2 && res[res.length - 1].layer === res[res.length - 2].layer &&
+          Math.hypot(res[res.length - 1].x - res[res.length - 2].x, res[res.length - 1].y - res[res.length - 2].y) < 4) {
+        res.pop();
+      }
+      return res;
+    }
+
     // 先把所有 escape 引线写入 route.segments（从焊盘中心到逃逸锚点）
     for (var esi = 0; esi < escapes.length; esi++) {
       var esc = escapes[esi];
       if (!esc || !esc.path.length) continue;
-      var ep = [{ x: pts[esi].x, y: pts[esi].y, layer: esc.layer }].concat(esc.path);
+      var ep = normalizeStubPath([{ x: pts[esi].x, y: pts[esi].y, layer: esc.layer }].concat(esc.path));
       for (var epk = 1; epk < ep.length; epk++) {
         addSegment(route.segments, ep[epk].layer, ep[epk - 1].x, ep[epk - 1].y, ep[epk].x, ep[epk].y, true);
       }
@@ -727,7 +772,7 @@ export function routeBoard(opts) {
         // 无 escape 的端点才补“焊盘中心→接入格”短引线；有 escape 的已由 escape 段连到焊盘
         if (!(escA && escA.path.length)) full.unshift({ x: A.x, y: A.y, layer: firstNode.layer });
         if (!(escB && escB.path.length)) full.push({ x: B.x, y: B.y, layer: lastNode.layer });
-        full = chamferPath(full);
+        full = chamferPath(normalizeStubPath(full));
         for (i = 1; i < full.length; i++) {
           if (full[i].layer !== full[i - 1].layer) continue;
           addSegment(route.segments, full[i].layer, full[i - 1].x, full[i - 1].y, full[i].x, full[i].y);
@@ -787,6 +832,7 @@ export function routeBoard(opts) {
 export function verifyRoutePlan(plan, opts) {
   var o = opts || {}, rules = o.rules || {};
   var bbox = o.bbox, clearance = Number(rules.clearance) >= 0 ? Number(rules.clearance) : 8;
+  var padViaKeepVer = Number(rules.padViaKeep) > 0 ? Number(rules.padViaKeep) : Math.max(clearance, 10);
   var widthDefault = Number(rules.width) > 0 ? Number(rules.width) : 10;
   var edge = bbox ? (bbox.margin == null ? 15 : Number(bbox.margin) || 0) : 0;
   var errors = [];
@@ -851,12 +897,18 @@ export function verifyRoutePlan(plan, opts) {
       // 元件占地是"软障碍"：只用于求解时避免过孔落在元件封装内，不是铜箔 DRC 对象。
       // 校验语义是 DRC 安全，必须和走线校验一样跳过 comp，否则会把合法过孔误判为违规。
       if (r2.kind === 'comp') continue;
+      var sameNet = r2.net != null && v.net != null && String(r2.net) === String(v.net);
+      var vDia = Number(v.diameter) > 0 ? Number(v.diameter) : 24;
       var vr = (r2.kind === 'pad')
-        ? Math.max(pairClearance(rules, v.net, r2.net), vHole) + ((Number(v.diameter) > 0 ? Number(v.diameter) : 24) / 2)
+        ? (sameNet
+            ? (vDia / 2 + padViaKeepVer)
+            : Math.max(pairClearance(rules, v.net, r2.net), vHole) + vDia / 2)
         : vrFull;
-      if (r2.net != null && v.net != null && String(r2.net) === String(v.net)) continue;
+      // 同网焊盘也不允许过孔落到焊盘上（含 via-in-pad / 贴焊盘过孔）；
+      // 仅非焊盘的同网障碍（元件软障碍已在上面跳过）可忽略。
+      if (sameNet && r2.kind !== 'pad') continue;
       if (v.x >= r2.x0 - vr && v.x <= r2.x1 + vr && v.y >= r2.y0 - vr && v.y <= r2.y1 + vr) {
-        errors.push("过孔压到其他网络/障碍：" + (v.net || ""));
+        errors.push(sameNet ? "过孔压到本网焊盘：" + (v.net || "") : "过孔压到其他网络/障碍：" + (v.net || ""));
         break;
       }
     }
