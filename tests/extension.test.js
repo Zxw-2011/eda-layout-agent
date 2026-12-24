@@ -746,3 +746,48 @@ test('位号模板：corners=false 不产生四角候选', () => {
   assert.equal(typeof withCorners.pairsAfter, 'number');
   assert.equal(typeof noCorners.pairsAfter, 'number');
 });
+
+test('M5 地回流审查：入口与 src/return-path.js 同源且可直接调用', () => {
+  for (const fn of ['chooseReference', 'pointInPolygon', 'pointInGroundCopper', 'segmentCopperRuns',
+    'checkReturnCorridors', 'returnRiskVerdict', 'checkCoverageAndSplits', 'auditReturnPaths',
+    'isGroundNetM5', 'groundDomainOf']) {
+    assert.equal(typeof I[fn], 'function', `_internal.${fn} 应与 src 同源`);
+  }
+  const srcText = fs.readFileSync(new URL('../src/return-path.js', import.meta.url), 'utf8');
+  const entryText = fs.readFileSync(new URL('../extension/js/index.js', import.meta.url), 'utf8');
+  const panelText = fs.readFileSync(new URL('../extension/iframe/index.html', import.meta.url), 'utf8');
+  const previewText = fs.readFileSync(new URL('../extension/dev/preview.html', import.meta.url), 'utf8');
+  const siteText = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const markers = ['function chooseReference', 'function auditReturnPaths', 'RETURN_PATH_BROKEN', 'RETURN_PATH_SPLIT'];
+  for (const tag of [entryText, panelText, previewText, siteText]) {
+    for (const m of markers) assert.ok(tag.includes(m), '四处同源缺 ' + m);
+  }
+  // 入口纯函数与 src 行为一致
+  const st = I.stackContext ? null : null;
+  const stack = { layers: [
+    { layerId: 1, kind: 'copper', layerType: 'TOP', zIndex: 1000 },
+    { layerId: 361, kind: 'dielectric', layerType: 'SUBSTRATE', thickness: 20, zIndex: 1001 },
+    { layerId: 2, kind: 'copper', layerType: 'GROUND_PLANE', zIndex: 1002 },
+    { layerId: 362, kind: 'dielectric', layerType: 'SUBSTRATE', thickness: 8, zIndex: 1003 },
+    { layerId: 15, kind: 'copper', layerType: 'TOP', zIndex: 1004 },
+    { layerId: 363, kind: 'dielectric', layerType: 'SUBSTRATE', thickness: 8, zIndex: 1005 },
+    { layerId: 16, kind: 'copper', layerType: 'GROUND_PLANE', zIndex: 1006 }
+  ] };
+  const r = I.chooseReference({ signalLayer: 15, stackup: stack,
+    groundCopper: [{ layer: 2, net: 'GND' }, { layer: 16, net: 'GND' }], groundNets: ['GND'] });
+  assert.equal(r.ok, false, '两侧等厚按不猜原则判 UNKNOWN');
+  const r2 = I.auditReturnPaths({ signalLayer: 1, topLayer: 1, stackup: {
+      layers: [
+        { layerId: 1, kind: 'copper', layerType: 'TOP', zIndex: 1000 },
+        { layerId: 361, kind: 'dielectric', thickness: 59.45, zIndex: 1001 },
+        { layerId: 2, kind: 'copper', layerType: 'GROUND_PLANE', zIndex: 9000 }
+      ] },
+    groundNets: ['GND'],
+    groundCopper: [{ layer: 2, net: 'GND', rects: [{ x0: 0, y0: 0, x1: 2000, y1: 2000 }] }],
+    modules: [{ name: 'U1', type: 'DCDC',
+      cinPads: [{ x: 400, y: 400, net: 'GND' }], icPads: [{ x: 600, y: 400, net: 'GND' }],
+      coutPads: [{ x: 800, y: 400, net: 'GND' }] }] });
+  assert.equal(r2.reference.ok, true);
+  assert.equal(r2.reference.layer, 2);
+  assert.equal(r2.verdict.state, 'PASS');
+});

@@ -1,12 +1,12 @@
 {
   "summary": {
-    "claims": 26,
-    "codeOk": 26,
-    "localOnly": 16,
-    "testsPass": 235,
+    "claims": 27,
+    "codeOk": 27,
+    "localOnly": 17,
+    "testsPass": 250,
     "testsFail": 0,
     "testsOk": true,
-    "generatedAt": "2026-12-23T16:46:02.236Z"
+    "generatedAt": "2026-12-24T11:48:55.144Z"
   },
   "claims": [
     {
@@ -862,13 +862,71 @@
       ],
       "codeOk": true,
       "verdict": "需本地验证"
+    },
+    {
+      "id": "V19",
+      "goal": "v0.9.19 融合社区 M5 地回流判断（四层几何走廊采样、A/B/C 风险裁决、面板审查卡片）",
+      "how": "npm test -- --test-name-pattern=\"M5\"",
+      "localOnly": true,
+      "codeEvidence": [
+        {
+          "file": "tests/return-path.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "tests/extension.test.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "src/return-path.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/iframe/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/js/index.js",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "extension/dev/preview.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "site/index.html",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        },
+        {
+          "file": "CHANGELOG.md",
+          "ok": true,
+          "missing": [],
+          "reason": "齐全"
+        }
+      ],
+      "codeOk": true,
+      "verdict": "需本地验证"
     }
   ],
   "testEvidence": {
     "skipped": false,
-    "tests": 235,
-    "pass": 235,
+    "tests": 250,
+    "pass": 250,
     "fail": 0,
-    "rawTail": "# tests 235\n# pass 235\n# fail 0\n# cancelled 0\n# skipped 0"
+    "rawTail": "# tests 250\n# pass 250\n# fail 0\n# cancelled 0\n# skipped 0"
   }
 }

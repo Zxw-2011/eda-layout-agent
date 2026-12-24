@@ -2,6 +2,16 @@
 
 本文件记录用户可见的功能变更。完整验收细节见 `docs/` 与 `reports/verify-package.json`。
 
+## [0.9.19] - 2026-12-24
+
+- **融合社区 M5 地回流判断（几何走廊采样，非电磁仿真）**：新增纯函数审查器 `src/return-path.js`，按社区分享的 `M5地回流判断实现说明` 实现四层判断，与插件既有 GND 铺铜/地孔能力互补：
+  1. **定参考层 `chooseReference`**：按叠层物理顺序只看走线层相邻层，须有目标地网实铺铜且层角色为地平面类；两侧都有地铜时按介质厚度选薄的一侧，等厚或厚度未知则不猜、判 `UNKNOWN`。
+  2. **电源模块回流走廊（主判断）**：输入半（Cin 地→IC 地）与输出半（IC 地→Cout 地）各取最近一对地焊盘；电容地网与芯片地网不一致 → `RETURN_PATH_BROKEN`（ERROR）；沿连线在参考层地铜上以 5mil 步长采样，出现 ≥1.2mm 无地铜空缺且表层同位置也没铜补上 → `RETURN_PATH_SPLIT`（DCDC ERROR / LDO WARN，报缺口长度与中点）；没断但焊盘间距 DCDC>12mm / LDO>15mm → `LONG_GND_RETURN_LOOP`（WARN）。
+  3. **覆盖率与跨分割**：IC / 电感下方参考层地铜覆盖率 <85% WARN、<50% ERROR；信号线跨参考层槽 `REF_PLANE_SLOT_CROSSING`、开关节点跨分割 `SW_NODE_SPLIT_CROSSING`、跨地域 `CROSS_GROUND_DOMAIN`；多地系统另查 AGND/DGND/PGND 分类与桥接元件，不自动判不同地名是错。
+  4. **A/B/C 风险裁决**：A=数据能确定（完整或断裂，A 不等于好）、B=潜在风险、C=数据缺失；任一半确定断裂则整体 A，一半无法判则整体 C，其余 B；映射四态 FAIL/WARN/PASS/UNKNOWN/REVIEW，REVIEW/UNKNOWN 不算确认问题。报告附 `LIMITATIONS` 明确局限（不测阻抗/环路电感/频率相关回流、直线采样、经验阈值）。
+- **面板集成**：新增「地回流审查（M5 几何走廊）」卡片与按钮；`collectReturnAuditInput` 从 EDA 读原始叠层、GND 铺铜层、异网走线/过孔/插件孔割裂、电源模块与覆盖率区，闭环末尾自动执行并展示结论（增强提示，不影响硬达标判定）。四处同源（`src/return-path.js` → 入口/面板/预览/站点）由契约测试锁定。
+- **真实板试算（Li555 Breathing LED）**：参考层选底层（59.45mil），10 个半回路中 9 个连续、1 个 Q1 输出半 13.69mm>12mm 报 `LONG_GND_RETURN_LOOP`，整体 B/WARN（潜在风险、0 确定断裂）；DRC 仍为 0（passed）。测试 250/250、核验 27/27。
+
 ## [0.9.18] - 2026-12-24
 
 - **45° 走线规范（融自开源布线器的 45° mitering）**：`src/local-router.js` 新增 `chamferPath`，把网格 A* 的 90° 直角拐角削成 45° 斜线；沿斜线密集采样（含两侧半线宽）确认不越出异网障碍/已布走线膨胀掩码才采用，不安全则保留原直角，绝不牺牲布通率或引入 DRC 违规。真实板直角拐角 74→18、45° 斜线段占比 0.3%→20%+。可用 `rules.chamfer45 === false` 关闭。

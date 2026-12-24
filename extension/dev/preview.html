@@ -974,6 +974,22 @@
     <div class="note hidden" id="gndNote"></div>
   </details>
 
+  <!-- M5 地回流完整性审查（几何走廊采样，非电磁仿真） -->
+  <details class="card" id="returnPathCard">
+    <summary>地回流审查（M5 几何走廊） <span class="hint" id="returnPathSummary">未审查</span></summary>
+    <div class="row">
+      <button id="btnReturnAudit" class="small">运行地回流审查</button>
+      <span class="hint">参考层 → 电源模块回流走廊 → 覆盖率/跨分割 → A/B/C 裁决</span>
+    </div>
+    <div id="returnPathResult" class="hidden" style="margin-top:8px">
+      <table>
+        <thead><tr><th>模块 / 半边</th><th>结论</th><th>说明</th></tr></thead>
+        <tbody id="returnPathBody"></tbody>
+      </table>
+      <div class="note hidden" id="returnPathNote"></div>
+    </div>
+  </details>
+
   <!-- 叠层 -->
   <details class="card" id="stackCard">
     <summary>叠层与阻抗 <span class="hint" id="stackSource"></span></summary>
@@ -1762,6 +1778,506 @@
     };
   }
   // <<PLACEMENT_END>>
+
+  // <<RETURN_PATH_START>>
+  /**
+   * M5 地回流完整性审查器（纯几何走廊采样，非电磁仿真）
+   *
+   * 依据社区分享的实现说明整理，融合进本插件的 GND 铺铜 / 地孔能力：
+   *   1. 定参考层：按叠层物理顺序只看走线层相邻层；相邻层须有目标地网络实铺铜，
+   *      且层角色为地平面类（GROUND_PLANE / GND / INTERNAL_PLANE 等）。两侧都有地铜时
+   *      按介质厚度选薄的一侧；等厚或厚度未知则不选、判无法判定——不猜。
+   *   2. 电源模块回流走廊（主判断）：分输入半（Cin 地→IC 地）与输出半（IC 地→Cout 地），
+   *      各取最近一对地焊盘：电容地网≠芯片地网→RETURN_PATH_BROKEN；沿两焊盘连线在参考层
+   *      地铜上按 5mil 步长采样，出现 ≥1.2mm 无地铜空缺且表层同位置也没地铜补上→
+   *      RETURN_PATH_SPLIT（DCDC ERROR / LDO WARN）；没断但焊盘间距 DCDC>12mm / LDO>15mm→
+   *      LONG_GND_RETURN_LOOP（WARN）。
+   *   3. 覆盖率与跨分割：IC / 电感 / 走线下方参考层地铜覆盖率 <85% WARN、<50% ERROR；
+   *      信号线跨参考层槽 REF_PLANE_SLOT_CROSSING、开关节点跨分割 SW_NODE_SPLIT_CROSSING、
+   *      跨地域 CROSS_GROUND_DOMAIN；多地系统另查 AGND/DGND/PGND 分类与桥接元件，
+   *      不自动判不同地名是错。
+
+   *   4. A/B/C 回流风险裁决：A=数据能确定（完整或确定断裂，A 不等于好）、B=潜在风险、
+   *      C=数据缺失无法判。任一半确定断裂则整体 A（断），一半无法判则整体 C，其余 B；
+   *      再映射四态 PASS/REVIEW/WARN/FAIL，REVIEW/UNKNOWN 不算确认问题。
+   *
+   * 明确局限（与说明一致）：只测几何连续性和距离，不测阻抗、环路电感、实际电流路径和
+   * 频率相关回流；走廊是直线采样，真实回流绕行路径没建模；1.2mm/12mm/15mm 是经验阈值，
+   * 不是器件手册值。能确定的是「地铜断没断、远不远」，不能确定「回流质量好不好」。
+   *
+   * 本模块不依赖 EDA API，纯函数输出结构化结论；面板采集 EDA 数据后调用，测试可直接构造输入。
+   */
+
+  const MM_TO_MIL = 39.3701;
+
+  /** 默认经验阈值（与 M5 说明一致，单位 mm；内部按 mil 比较） */
+  const DEFAULT_THRESHOLDS = {
+    stepMil: 5,            // 走廊采样步长
+    splitGapMm: 1.2,       // 参考层无地铜空缺判断裂的阈值
+    dcdcMaxMm: 12,         // DCDC 输入/输出半回路地焊盘间距 WARN 阈值
+    ldoMaxMm: 15,          // LDO 间距 WARN 阈值
+    coverageWarnPct: 85,   // 覆盖率 WARN 阈值（低于此值）
+    coverageErrPct: 50,    // 覆盖率 ERROR 阈值（低于此值）
+    cutMarginMil: 6        // 异网割裂铜/孔对采样点的安全外扩
+  };
+
+  /** 明确的局限说明，随报告一起输出，避免把几何判断当成电磁仿真结论 */
+  const LIMITATIONS = [
+    '只测几何连续性与距离，不测阻抗、环路电感、实际电流路径与频率相关回流',
+    '回流走廊为两焊盘直线采样，真实回流的绕行路径未建模',
+    '1.2mm 空缺 / 12mm(DCDC) / 15mm(LDO) 为经验阈值，非器件手册值',
+    '参考层铺铜以轮廓多边形 + 异网走线/过孔/插件孔割裂近似，实际填充以 EDA 铺铜重建结果为准',
+    'A 仅表示数据足以确定（完整或断裂），不代表回流质量好；REVIEW/UNKNOWN 不算确认问题'
+  ];
+
+  const GROUND_PLANE_ROLE = /^(GROUND_PLANE|GND|INTERNAL_PLANE|INNER_GND|POWER_GROUND|PLANE)$/i;
+
+  /** 判断是否为地网络（与面板 isGroundNet 口径保持同源一致） */
+  function isGroundNetM5(net) {
+    const s = String(net == null ? '' : net).trim().toLowerCase();
+    if (!s) return false;
+    if (/^(gnd|agnd|dgnd|pgnd|sgnd|fgnd|gnda|gndd|earth|pe|chassis|vss|vssa|vssd|vssio|地)$/.test(s)) return true;
+    return /(^|[^a-z0-9])(gnd|vss|earth|地)([^a-z0-9]|$)/.test(s) ||
+      /^(agnd|dgnd|pgnd|sgnd|fgnd)[0-9_-]/.test(s);
+  }
+
+  /** 地网分类（多地系统统计用，不自动判不同地名是错） */
+  function groundDomainOf(net) {
+    const s = String(net == null ? '' : net).trim().toLowerCase();
+    if (/^agnd/.test(s)) return 'AGND';
+    if (/^dgnd/.test(s)) return 'DGND';
+    if (/^pgnd/.test(s)) return 'PGND';
+    if (/^(gnd|vss|地|earth|pe|chassis)/.test(s) || isGroundNetM5(s)) return 'GND';
+    return '';
+  }
+
+  function num(v, d = 0) {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : d;
+  }
+
+  /** 贡献值合并，避免 NaN 传播 */
+  function toMil(mm, fallback) {
+    const n = Number(mm);
+    return Number.isFinite(n) && n > 0 ? n * MM_TO_MIL : fallback;
+  }
+
+  /**
+   * 第 1 层：定参考层。
+   * 只看走线层在叠层物理顺序中的相邻层；相邻层须有目标地网络实铺铜且层角色为地平面类。
+   * 两侧都有地铜时按介质厚度选薄的一侧；等厚或厚度未知则不选，判无法判定——不猜。
+   *
+   * @param {object} o
+   * @param {number} o.signalLayer  走线所在铜层 layerId（如 1/2/15）
+   * @param {object} o.stackup      含 layers:[{layerId,kind,layerType,thickness,zIndex,...}]，
+   *                                dielectric 层的 thickness 视为与相邻铜层的介质厚度
+   * @param {Array}  o.groundCopper [{layer, net}] 有实铺铜的层与目标地网
+   * @param {Array}  [o.groundNets] 目标地网络名；默认取 groundCopper 中所有地网
+   * @returns {{status:'OK'|'UNKNOWN', ok:boolean, layer:number|null, hMil:number|null,
+   *             net:string|null, reason:string, candidates:Array}}
+   */
+  function chooseReference(o) {
+    const opt = o || {};
+    const layers = (opt.stackup && opt.stackup.layers || []).slice()
+      .sort((a, b) => (Number(a.zIndex) || 0) - (Number(b.zIndex) || 0));
+    const copperIdx = layers.map((L, i) => ({ L, i })).filter(x => x.L && x.L.kind === 'copper');
+    const pos = copperIdx.findIndex(x => Number(x.L.layerId) === Number(opt.signalLayer));
+    const empty = { status: 'UNKNOWN', ok: false, layer: null, hMil: null, net: null, reason: '', candidates: [] };
+    if (pos < 0) { empty.reason = '走线层不在叠层铜层中'; return empty; }
+
+    const targetNets = (opt.groundNets && opt.groundNets.length ? opt.groundNets : [])
+      .filter(isGroundNetM5);
+    const copperOn = new Map();
+    for (const g of (opt.groundCopper || [])) {
+      if (!isGroundNetM5(g.net)) continue;
+      if (!targetNets.length || targetNets.indexOf(g.net) >= 0) {
+        const key = String(g.layer);
+        if (!copperOn.has(key)) copperOn.set(key, g.net);
+      }
+    }
+    // 槽厚：铜层与相邻铜层之间的介质总厚度（取中间 dielectric 层 thickness 之和）
+    function dielectricBetween(iA, iB) {
+      let h = 0, known = true, count = 0;
+      for (let i = Math.min(iA, iB) + 1; i < Math.max(iA, iB); i++) {
+        const L = layers[i];
+        if (L && L.kind === 'dielectric') {
+          const th = Number(L.thickness);
+          if (Number.isFinite(th) && th > 0) h += th; else known = false;
+          count++;
+        }
+      }
+      return count > 0 && known ? h : null;
+    }
+    function isPlaneRole(L) {
+      const role = String(L && (L.layerType || L.role || '')).trim();
+      return GROUND_PLANE_ROLE.test(role) || /GND|GROUND|PLANE/i.test(String(L && L.layerName || ''));
+    }
+
+    // 相邻铜层（物理顺序上的前一/后一铜层）
+    const neighbors = [];
+    for (const delta of [-1, 1]) {
+      const j = pos + delta;
+      if (j < 0 || j >= copperIdx.length) continue;
+      const nL = copperIdx[j].L, nIdx = copperIdx[j].i;
+      const net = copperOn.get(String(nL.layerId)) || null;
+      if (!net) continue;                    // 相邻层没有目标地网实铺铜
+      if (!isPlaneRole(nL)) continue;        // 层角色非地平面类
+      const hMil = dielectricBetween(copperIdx[pos].i, nIdx);
+      neighbors.push({ layer: Number(nL.layerId), net, hMil, side: delta < 0 ? 'top' : 'bottom' });
+    }
+    const out = { ...empty, candidates: neighbors };
+    if (!neighbors.length) { out.reason = '相邻层无目标地网实铺铜或层角色非地平面类'; return out; }
+    const known = neighbors.filter(n => n.hMil != null);
+    if (!known.length) { out.reason = '相邻地平面层介质厚度未知，无法判定'; return out; }
+
+    // 两侧都有地铜：按介质厚度选薄的一侧；等厚则不选
+    let pick = null;
+    if (known.length === 1) {
+      pick = known[0];
+    } else {
+      known.sort((a, b) => a.hMil - b.hMil);
+      if (Math.abs(known[0].hMil - known[1].hMil) < 1e-6) {
+        out.reason = '两侧地平面介质等厚，按不猜原则无法选定参考层';
+        return out;
+      }
+      pick = known[0];
+    }
+    return {
+      status: 'OK', ok: true, layer: pick.layer, hMil: num(pick.hMil, 2),
+      net: pick.net, reason: pick.hMil != null ? '相邻层地铜，按较薄介质选定' : '唯一相邻地铜层',
+      candidates: neighbors
+    };
+  }
+
+  /**
+   * 采样点是否落在某层地铜内，且未被异网割裂铜/孔覆盖。
+   * 地铜形状支持 rects:[{x0,y0,x1,y1}] 或 polygon:[x0,y0,x1,y1,...]。
+   * cuts 为异网走线/过孔/插件孔：{layer, x0,y0,x1,y1, net, width?}，仅同层异网才割裂。
+   */
+  function pointInGroundCopper(x, y, layer, groundCopper, cuts, cutMarginMil) {
+    const margin = cutMarginMil != null ? Number(cutMarginMil) : DEFAULT_THRESHOLDS.cutMarginMil;
+    const shapes = (groundCopper || []).filter(g => Number(g.layer) === Number(layer));
+    let covered = false;
+    for (const g of shapes) {
+      if (g.rects && g.rects.length) {
+        for (const r of g.rects) {
+          if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) { covered = true; break; }
+        }
+      } else if (g.polygon && g.polygon.length >= 6) {
+        if (pointInPolygon(x, y, g.polygon)) { covered = true; break; }
+      }
+      if (covered) break;
+    }
+    if (!covered) return false;
+    for (const c of (cuts || [])) {
+      if (Number(c.layer) !== Number(layer)) continue;
+      if (isGroundNetM5(c.net)) continue;    // 同网铜不割裂
+      const m = margin + (Number(c.width) || 0) / 2;
+      if (x >= c.x0 - m && x <= c.x1 + m && y >= c.y0 - m && y <= c.y1 + m) return false;
+    }
+    return true;
+  }
+
+  /** 射线法：点是否在多边形内（polygon 为扁平 [x0,y0,x1,y1,...]） */
+  function pointInPolygon(x, y, poly) {
+    let inside = false;
+    const n = Math.floor(poly.length / 2);
+    for (let i = 0, j = n - 1; i < n; j = i++) {
+      const xi = Number(poly[i * 2]), yi = Number(poly[i * 2 + 1]);
+      const xj = Number(poly[j * 2]), yj = Number(poly[j * 2 + 1]);
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  /**
+   * 第 2 层走廊采样原语：沿 p0→p1 以 stepMil 步长采样某层地铜，
+   * 返回连续覆盖段与无地铜空缺段（含长度 mil 与中点坐标）。
+   */
+  function segmentCopperRuns(p0, p1, layer, groundCopper, cuts, opts) {
+    const o = opts || {};
+    const step = Math.max(1, Number(o.stepMil) || DEFAULT_THRESHOLDS.stepMil);
+    const margin = o.cutMarginMil != null ? Number(o.cutMarginMil) : DEFAULT_THRESHOLDS.cutMarginMil;
+    const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const steps = Math.max(1, Math.ceil(dist / step));
+    const samples = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = p0.x + (p1.x - p0.x) * t, y = p0.y + (p1.y - p0.y) * t;
+      samples.push({
+        d: dist * t, x, y,
+        covered: pointInGroundCopper(x, y, layer, groundCopper, cuts, margin)
+      });
+    }
+    // 按连续相同覆盖状态的采样分组；段边界落在相邻两采样点中点，降低离散误差
+    const runs = [], gaps = [];
+    function record(startD, endD, covered) {
+      const t = ((startD + endD) / 2) / (dist || 1);
+      const rec = { covered, start: startD, end: endD, length: endD - startD,
+        mid: { x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t } };
+      (covered ? runs : gaps).push(rec);
+    }
+    let gStart = 0, gCov = samples[0].covered;
+    for (let i = 1; i < samples.length; i++) {
+      if (samples[i].covered === gCov) continue;
+      const boundary = (samples[i - 1].d + samples[i].d) / 2;
+      record(gStart, boundary, gCov);
+      gStart = boundary; gCov = samples[i].covered;
+    }
+    record(gStart, dist, gCov);
+    return { dist, step, samples: samples.length, runs, gaps };
+  }
+
+  /** 从一组焊盘中找与目标地网一致且距离锚点最近的一对地焊盘 */
+  function nearestGroundPair(srcPads, dstPads, allowedNets) {
+    let best = null;
+    for (const a of (srcPads || [])) {
+      if (!isGroundNetM5(a.net)) continue;
+      if (allowedNets && allowedNets.length && allowedNets.indexOf(a.net) < 0) continue;
+      for (const b of (dstPads || [])) {
+        if (!isGroundNetM5(b.net)) continue;
+        if (allowedNets && allowedNets.length && allowedNets.indexOf(b.net) < 0) continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (!best || d < best.dist) best = { a, b, dist: d };
+      }
+    }
+    return best;
+  }
+
+  /**
+   * 第 3 层：电源模块回流走廊（主判断）。
+   * 每个模块分输入半（Cin 地→IC 地）、输出半（IC 地→Cout 地），各取最近一对地焊盘。
+   * @returns {{halves:Array, findings:Array}}
+   */
+  function checkReturnCorridors(o) {
+    const opt = o || {};
+    const th = { ...DEFAULT_THRESHOLDS, ...(opt.thresholds || {}) };
+    const splitGapMil = toMil(th.splitGapMm, DEFAULT_THRESHOLDS.splitGapMm * MM_TO_MIL);
+    const ref = opt.reference || { status: 'UNKNOWN', ok: false };
+    const groundCopper = opt.groundCopper || [];
+    const cuts = opt.cuts || [];
+    const topLayer = opt.topLayer != null ? Number(opt.topLayer) : 1;
+    const findings = [], halves = [];
+
+    for (const m of (opt.modules || [])) {
+      const type = String(m.type || 'DCDC').toUpperCase();
+      const maxMm = type === 'LDO' ? th.ldoMaxMm : th.dcdcMaxMm;
+      const maxMil = maxMm * MM_TO_MIL;
+      const parts = [
+        { key: 'input', label: '输入半', from: m.cinPads || [], to: m.icPads || [] },
+        { key: 'output', label: '输出半', from: m.icPads || [], to: m.coutPads || [] }
+      ];
+      for (const part of parts) {
+        const pair = nearestGroundPair(part.from, part.to, opt.groundNets);
+        const base = { module: m.name || m.id || 'PWR', type, half: part.key, label: part.label };
+        if (!pair) {
+          halves.push({ ...base, certainty: 'C', severity: 'UNKNOWN', issue: 'NO_GND_PAIR',
+            reason: '未找到成对的地焊盘（数据缺失，无法判定）' });
+          findings.push({ ...base, code: 'RETURN_PATH_UNKNOWN', severity: 'UNKNOWN',
+            message: base.module + base.label + '：缺少成对地焊盘，无法判定回流走廊' });
+          continue;
+        }
+        const a = pair.a, b = pair.b;
+        // 电容地网络与芯片地网络不一致
+        if (a.net !== b.net) {
+          halves.push({ ...base, certainty: 'A', severity: 'ERROR', issue: 'RETURN_PATH_BROKEN',
+            a, b, distMil: num(pair.dist, 1), netA: a.net, netB: b.net });
+          findings.push({ ...base, code: 'RETURN_PATH_BROKEN', severity: 'ERROR',
+            a, b, distMil: num(pair.dist, 1), netA: a.net, netB: b.net,
+            message: base.module + base.label + '：电容地网 ' + a.net + ' 与芯片地网 ' + b.net + ' 不一致，回流路径断开' });
+          continue;
+        }
+        if (!ref.ok) {
+          halves.push({ ...base, certainty: 'C', severity: 'UNKNOWN', issue: 'REF_UNKNOWN',
+            a, b, distMil: num(pair.dist, 1), reason: ref.reason || '参考层无法确定' });
+          findings.push({ ...base, code: 'RETURN_PATH_UNKNOWN', severity: 'UNKNOWN',
+            message: base.module + base.label + '：参考层无法确定（' + (ref.reason || '数据不足') + '），按不猜原则不作结论' });
+          continue;
+        }
+        const runs = segmentCopperRuns(a, b, ref.layer, groundCopper, cuts, {
+          stepMil: th.stepMil, cutMarginMil: th.cutMarginMil
+        });
+        // 参考层出现 ≥1.2mm 无地铜空缺，且表层同位置也没地铜补上
+        let split = null;
+        for (const g of runs.gaps) {
+          if (g.length < splitGapMil) continue;
+          const topCovered = pointInGroundCopper(g.mid.x, g.mid.y, topLayer, groundCopper, cuts, th.cutMarginMil);
+          if (!topCovered) { split = { ...g, topPatched: false }; break; }
+        }
+        if (split) {
+          const sev = type === 'LDO' ? 'WARN' : 'ERROR';
+          halves.push({ ...base, certainty: 'A', severity: sev, issue: 'RETURN_PATH_SPLIT',
+            a, b, distMil: num(pair.dist, 1), gapMm: num(split.length / MM_TO_MIL, 2),
+            gapMid: { x: num(split.mid.x, 1), y: num(split.mid.y, 1) } });
+          findings.push({ ...base, code: 'RETURN_PATH_SPLIT', severity: sev,
+            gapMm: num(split.length / MM_TO_MIL, 2), gapMid: { x: num(split.mid.x, 1), y: num(split.mid.y, 1) },
+            message: base.module + base.label + '：参考层地铜存在 ' + num(split.length / MM_TO_MIL, 2) +
+              'mm 无铜空缺且表层未补（中点 ' + num(split.mid.x, 0) + ',' + num(split.mid.y, 0) + '）' });
+          continue;
+        }
+        if (pair.dist > maxMil) {
+          halves.push({ ...base, certainty: 'B', severity: 'WARN', issue: 'LONG_GND_RETURN_LOOP',
+            a, b, distMil: num(pair.dist, 1), distMm: num(pair.dist / MM_TO_MIL, 2), limitMm: maxMm });
+          findings.push({ ...base, code: 'LONG_GND_RETURN_LOOP', severity: 'WARN',
+            distMm: num(pair.dist / MM_TO_MIL, 2), limitMm: maxMm,
+            message: base.module + base.label + '：地焊盘间距 ' + num(pair.dist / MM_TO_MIL, 2) +
+              'mm 超过 ' + (type === 'LDO' ? 'LDO 15mm' : 'DCDC 12mm') + ' 经验阈值' });
+          continue;
+        }
+        // 没断、不超长：确定完整（A 仅表示数据能确定，不等于回流质量好）
+        const largestGap = runs.gaps.reduce((mx, g) => Math.max(mx, g.length), 0);
+        halves.push({ ...base, certainty: 'A', severity: 'OK', issue: 'CONTINUOUS',
+          a, b, distMil: num(pair.dist, 1), maxGapMm: num(largestGap / MM_TO_MIL, 2) });
+      }
+    }
+    return { halves, findings };
+  }
+
+  /**
+   * 第 4 层 A/B/C 风险裁决：
+   *   任一半确定断裂（ERROR）→ 整体 A（断）；一半无法判（C）→ 整体 C；其余 B。
+   *   再映射四态 PASS/REVIEW/WARN/FAIL；REVIEW/UNKNOWN 不算确认问题。
+   */
+  function returnRiskVerdict(halves) {
+    const list = halves || [];
+    if (!list.length) return { risk: 'C', state: 'UNKNOWN', confirmedIssue: false,
+      summary: '无电源模块回流走廊数据，无法判定' };
+    const broken = list.some(h => h.severity === 'ERROR');
+    const unknown = list.some(h => h.certainty === 'C');
+    const warn = list.some(h => h.severity === 'WARN');
+    let risk, state;
+    if (broken) { risk = 'A'; state = 'FAIL'; }
+    else if (unknown) { risk = 'C'; state = 'UNKNOWN'; }
+    else if (warn) { risk = 'B'; state = 'WARN'; }
+    else { risk = 'B'; state = 'PASS'; }
+    const summary = state === 'FAIL' ? '存在确定断裂的回流走廊' :
+      state === 'UNKNOWN' ? '数据缺失或部分无法确定，需人工复核' :
+      state === 'WARN' ? '回流走廊连续但存在潜在风险' : '回流走廊几何连续（不代表阻抗/电感达标）';
+    return { risk, state, confirmedIssue: state === 'FAIL', summary,
+      counts: { total: list.length, ok: list.filter(h => h.severity === 'OK').length,
+        warn: list.filter(h => h.severity === 'WARN').length,
+        error: list.filter(h => h.severity === 'ERROR').length,
+        unknown: list.filter(h => h.severity === 'UNKNOWN').length } };
+  }
+
+  /**
+   * 覆盖率与跨分割检查（第 3 层补充）：
+   *   IC / 电感 / 走线下方参考层地铜覆盖率低于阈值；信号线跨参考层槽、
+   *   开关节点跨分割、跨地域；多地系统查分类与桥接元件，不自动判不同地名是错。
+   */
+  function checkCoverageAndSplits(o) {
+    const opt = o || {};
+    const th = { ...DEFAULT_THRESHOLDS, ...(opt.thresholds || {}) };
+    const ref = opt.reference || { status: 'UNKNOWN', ok: false };
+    const groundCopper = opt.groundCopper || [], cuts = opt.cuts || [];
+    const findings = [];
+    const coverage = [];
+    const margin = th.cutMarginMil;
+
+    function coverageOf(box, layer) {
+      const step = Math.max(8, th.stepMil * 2);
+      let total = 0, hit = 0;
+      for (let x = box.x0 + step / 2; x <= box.x1; x += step) {
+        for (let y = box.y0 + step / 2; y <= box.y1; y += step) {
+          total++;
+          if (pointInGroundCopper(x, y, layer, groundCopper, cuts, margin)) hit++;
+        }
+      }
+      return total ? (hit / total) * 100 : 0;
+    }
+
+    if (ref.ok) {
+      for (const item of (opt.coverageBoxes || [])) {
+        const pct = coverageOf(item.box, ref.layer);
+        let severity = 'OK';
+        if (pct < th.coverageErrPct) severity = 'ERROR';
+        else if (pct < th.coverageWarnPct) severity = 'WARN';
+        coverage.push({ name: item.name || '区域', pct: num(pct, 1), severity });
+        if (severity !== 'OK') findings.push({
+          code: 'REF_COVERAGE_LOW', severity,
+          message: (item.name || '区域') + '：参考层(第 ' + ref.layer + ' 层)地铜覆盖率 ' +
+            num(pct, 1) + '%（阈值 ' + th.coverageWarnPct + '% WARN / ' + th.coverageErrPct + '% ERROR）'
+        });
+      }
+    }
+
+    // 信号线 / 开关节点跨参考层槽：沿线采样参考层，若出现 ≥1.2mm 无地铜空缺
+    const splitGapMil = toMil(th.splitGapMm, DEFAULT_THRESHOLDS.splitGapMm * MM_TO_MIL);
+    for (const tr of (opt.traces || [])) {
+      if (!ref.ok || Number(tr.layer) !== Number(opt.signalLayer)) continue;
+      if (isGroundNetM5(tr.net)) continue;
+      const a = { x: tr.x1, y: tr.y1 }, b = { x: tr.x2, y: tr.y2 };
+      const runs = segmentCopperRuns(a, b, ref.layer, groundCopper, cuts, {
+        stepMil: th.stepMil, cutMarginMil: th.cutMarginMil
+      });
+      const big = runs.gaps.filter(g => g.length >= splitGapMil);
+      if (!big.length) continue;
+      const isSw = !!tr.swNet || /^(SW|LX|PH|BOOST|SWITCH)/i.test(String(tr.net || ''));
+      const code = isSw ? 'SW_NODE_SPLIT_CROSSING' : 'REF_PLANE_SLOT_CROSSING';
+      findings.push({ code, severity: isSw ? 'ERROR' : 'WARN', net: tr.net,
+        gapMm: num(Math.max(...big.map(g => g.length)) / MM_TO_MIL, 2),
+        message: (isSw ? '开关节点 ' : '信号线 ') + tr.net + ' 跨参考层地铜槽，最大空缺 ' +
+          num(Math.max(...big.map(g => g.length)) / MM_TO_MIL, 2) + 'mm' });
+    }
+
+    // 多地系统分类与桥接元件：只统计提示，不自动判不同地名是错
+    const domains = {};
+    for (const n of (opt.groundNets || [])) {
+      const d = groundDomainOf(n);
+      if (d) (domains[d] = domains[d] || []).push(n);
+    }
+    const domainNames = Object.keys(domains);
+    if (domainNames.length > 1) {
+      findings.push({ code: 'MULTI_GROUND_DOMAIN', severity: 'REVIEW',
+        domains: domainNames, bridges: (opt.bridges || []).slice(),
+        message: '多地系统 ' + domainNames.join('/') + '（桥接元件 ' + (opt.bridges || []).join('、') +
+          ' 或隔离意图需人工确认，不自动判不同地名为错）' });
+      if (!(opt.bridges || []).length) {
+        findings.push({ code: 'CROSS_GROUND_DOMAIN', severity: 'REVIEW',
+          message: '存在 ' + domainNames.join('/') + ' 多地网络，未发现桥接元件，需核对跨地域回流' });
+      }
+    }
+    return { coverage, findings };
+  }
+
+  /**
+   * 顶层入口：串起四层判断，输出结构化结论（含明确局限）。
+   * 输入坐标统一为 mil；阈值以 mm 给出（见 DEFAULT_THRESHOLDS）。
+   */
+  function auditReturnPaths(input) {
+    const inp = input || {};
+    const th = { ...DEFAULT_THRESHOLDS, ...(inp.thresholds || {}) };
+    const groundNets = (inp.groundNets || []).filter(isGroundNetM5);
+    const ref = chooseReference({
+      signalLayer: inp.signalLayer != null ? inp.signalLayer : 1,
+      stackup: inp.stackup, groundCopper: inp.groundCopper, groundNets
+    });
+    const corridors = checkReturnCorridors({
+      modules: inp.modules, reference: ref, groundCopper: inp.groundCopper,
+      cuts: inp.cuts, groundNets, topLayer: inp.topLayer != null ? inp.topLayer : 1, thresholds: th
+    });
+    const cs = checkCoverageAndSplits({
+      reference: ref, groundCopper: inp.groundCopper, cuts: inp.cuts,
+      coverageBoxes: inp.coverageBoxes, traces: inp.traces,
+      signalLayer: inp.signalLayer != null ? inp.signalLayer : 1,
+      groundNets, bridges: inp.bridges, thresholds: th
+    });
+    const verdict = returnRiskVerdict(corridors.halves);
+    const findings = corridors.findings.concat(cs.findings);
+    const severityRank = { ERROR: 3, WARN: 2, REVIEW: 1, UNKNOWN: 0, OK: 0 };
+    const worst = findings.reduce((m, f) => Math.max(m, severityRank[f.severity] || 0), 0);
+    const state = verdict.state === 'FAIL' || worst >= 3 ? 'FAIL' :
+      verdict.state === 'UNKNOWN' ? 'UNKNOWN' :
+      verdict.state === 'WARN' || worst >= 2 ? 'WARN' :
+      verdict.state === 'PASS' ? 'PASS' : 'REVIEW';
+    return {
+      reference: ref, corridors, coverage: cs.coverage, findings,
+      verdict: { ...verdict, state, confirmedIssue: state === 'FAIL' },
+      limitations: LIMITATIONS.slice(),
+      thresholds: th
+    };
+  }
+  // <<RETURN_PATH_END>>
 
   /** 四向半宽：丝印只在一侧时不能对称撑大，否则另一侧会虚假冲突 */
   function boxOf(c) {
@@ -9138,6 +9654,188 @@
     return info;
   }
 
+  // ---------------------------------------------------------------- M5 地回流审查采集
+  /** 从 EDA 采集地铜/割裂铜/电源模块焊盘，交给同源 auditReturnPaths 纯函数审查 */
+  async function collectReturnAuditInput() {
+    var out = {
+      signalLayer: 1, topLayer: 1, stackup: null, groundNets: [],
+      groundCopper: [], cuts: [], traces: [], modules: [], coverageBoxes: [], bridges: []
+    };
+    // 直接读 EDA 原始叠层（保留 layerId/kind/layerType/thickness/zIndex，供参考层物理排序）
+    var stack = null;
+    try { if (eda.pcb_Layer && eda.pcb_Layer.getStackup) stack = await eda.pcb_Layer.getStackup(); } catch (eS) {}
+    if (!stack || !stack.layers) stack = ctx.boardStack || await readBoardStack();
+    var split = splitNetsByGround(ctx.nets || []);
+    out.groundNets = split.ground;
+    var gnd0 = split.ground[0] || "GND";
+    var inset = Number($("gndPourInset") && $("gndPourInset").value);
+    if (!isFinite(inset) || inset < 0) inset = 22;
+    var rectObj = ctx.bbox ? {
+      x0: Number(ctx.bbox.x0) + inset, y0: Number(ctx.bbox.y0) + inset,
+      x1: Number(ctx.bbox.x1) - inset, y1: Number(ctx.bbox.y1) - inset
+    } : null;
+    var copperLayers = [];
+    (stack.layers || []).forEach(function (L) { if (L && L.kind === "copper") copperLayers.push(Number(L.layerId)); });
+
+    // 有目标地网实铺铜的层 → 地铜矩形 + 标注地平面角色（2 层板底层整层铜即充当参考地平面）
+    var pourLayers = [];
+    for (var ci = 0; ci < copperLayers.length; ci++) {
+      var ly = copperLayers[ci], ps = [];
+      try { if (eda.pcb_PrimitivePour && eda.pcb_PrimitivePour.getAll) ps = (await eda.pcb_PrimitivePour.getAll(gnd0, ly)) || []; } catch (e) {}
+      if (ps.length && rectObj) {
+        pourLayers.push(ly);
+        out.groundCopper.push({ layer: ly, net: gnd0, rects: [rectObj] });
+      }
+    }
+    out.stackup = Object.assign({}, stack, { layers: (stack.layers || []).map(function (L) {
+      if (L && L.kind === "copper" && pourLayers.indexOf(Number(L.layerId)) >= 0) {
+        return Object.assign({}, L, { layerType: "GROUND_PLANE" });
+      }
+      return L;
+    }) });
+
+    // 异网走线：既作参考层割裂铜，也作跨槽检查对象
+    var trackList = [];
+    try {
+      if (eda.pcb_PrimitiveLine && eda.pcb_PrimitiveLine.getAll) trackList = (await eda.pcb_PrimitiveLine.getAll()) || [];
+    } catch (eT) {}
+    for (var ti = 0; ti < trackList.length; ti++) {
+      var t = trackList[ti], tn = "", tl = 1, tw = 10;
+      try { tn = String(t.getState_Net && t.getState_Net() || ""); } catch (e0) {}
+      try { tl = Number(t.getState_Layer()) || 1; } catch (e1) {}
+      try { tw = Number(t.getState_LineWidth()) || 10; } catch (e2) {}
+      var x1 = Number(t.getState_StartX()), y1 = Number(t.getState_StartY());
+      var x2 = Number(t.getState_EndX()), y2 = Number(t.getState_EndY());
+      out.traces.push({ net: tn, layer: tl, x1: x1, y1: y1, x2: x2, y2: y2, width: tw });
+      if (!isGroundNet(tn)) out.cuts.push({
+        layer: tl, x0: Math.min(x1, x2), x1: Math.max(x1, x2),
+        y0: Math.min(y1, y2), y1: Math.max(y1, y2), net: tn, width: tw
+      });
+    }
+    // 过孔贯穿所有铜层，异网过孔割裂参考层地铜
+    var viaList = [];
+    try { if (eda.pcb_PrimitiveVia && eda.pcb_PrimitiveVia.getAll) viaList = (await eda.pcb_PrimitiveVia.getAll()) || []; } catch (eV) {}
+    for (var vi = 0; vi < viaList.length; vi++) {
+      var v = viaList[vi], vn = "";
+      try { vn = String(v.getState_Net && v.getState_Net() || ""); } catch (e3) {}
+      if (isGroundNet(vn)) continue;
+      var vx = Number(v.getState_X()), vy = Number(v.getState_Y());
+      var vd = Number(v.getState_Diameter()) || 24;
+      for (var pl = 0; pl < pourLayers.length; pl++) out.cuts.push({
+        layer: pourLayers[pl], x0: vx, x1: vx, y0: vy, y1: vy, net: vn, width: vd
+      });
+    }
+
+    // 元件焊盘（含网络），用于识别电源模块 Cin/IC/Cout 地焊盘与覆盖区域
+    var padByComp = [], compList = [];
+    try { compList = (await eda.pcb_PrimitiveComponent.getAll()) || []; } catch (eC) {}
+    for (var ki = 0; ki < compList.length; ki++) {
+      var c = compList[ki], des = String(c.getState_Designator && c.getState_Designator() || "");
+      if (!des) continue;
+      var id = c.getState_PrimitiveId(), pins = [];
+      try { pins = (await eda.pcb_PrimitiveComponent.getAllPinsByPrimitiveId(id)) || []; } catch (eP) {}
+      var pads = [];
+      for (var pi = 0; pi < pins.length; pi++) {
+        var p = pins[pi], pn = "";
+        try { pn = String(p.getState_Net && p.getState_Net() || ""); } catch (e4) {}
+        var pHole = null;
+        try { pHole = p.getState_Hole ? p.getState_Hole() : null; } catch (e5) {}
+        pads.push({ x: Number(p.getState_X()), y: Number(p.getState_Y()), net: pn, hole: !!pHole });
+        if (pHole && !isGroundNet(pn)) {
+          var hd = Number(pHole[1]) || 30;
+          for (var pl2 = 0; pl2 < pourLayers.length; pl2++) out.cuts.push({
+            layer: pourLayers[pl2], x0: Number(p.getState_X()), x1: Number(p.getState_X()),
+            y0: Number(p.getState_Y()), y1: Number(p.getState_Y()), net: pn, width: hd
+          });
+        }
+      }
+      padByComp.push({ des: des, pads: pads, chip: /^(U|IC|MCU|SOC|CPU|FPGA|DSP)\d*/i.test(des) || pads.length >= 5 });
+    }
+
+    // 电源模块识别：芯片地焊盘作 IC 锚，最近的两个电容地焊盘作 Cin/Cout；芯片/电感包围盒作覆盖率区
+    var chips = padByComp.filter(function (x) { return x.chip; });
+    var caps = padByComp.filter(function (x) { return /^C\d*/i.test(x.des); });
+    chips.forEach(function (ch) {
+      var icGnd = ch.pads.filter(function (p) { return isGroundNet(p.net); });
+      if (!icGnd.length) return;
+      var capGnd = [];
+      caps.forEach(function (cp) {
+        cp.pads.filter(function (p) { return isGroundNet(p.net); }).forEach(function (p) {
+          var best = Infinity, anchor = icGnd[0];
+          icGnd.forEach(function (g) { var d = Math.hypot(g.x - p.x, g.y - p.y); if (d < best) { best = d; anchor = g; } });
+          capGnd.push({ x: p.x, y: p.y, net: p.net, ic: anchor, dist: best, cap: cp.des });
+        });
+      });
+      capGnd.sort(function (a, b) { return a.dist - b.dist; });
+      var pick = capGnd.filter(function (x, i, arr) { return arr.findIndex(function (y) { return y.cap === x.cap; }) === i; }).slice(0, 2);
+      if (pick.length) {
+        out.modules.push({
+          name: ch.des, type: "DCDC",
+          cinPads: [{ x: pick[0].x, y: pick[0].y, net: pick[0].net }],
+          icPads: icGnd.map(function (g) { return { x: g.x, y: g.y, net: g.net }; }),
+          coutPads: pick.length > 1 ? [{ x: pick[1].x, y: pick[1].y, net: pick[1].net }] : []
+        });
+      }
+      var xs = ch.pads.map(function (p) { return p.x; }), ys = ch.pads.map(function (p) { return p.y; });
+      if (xs.length) out.coverageBoxes.push({ name: ch.des + " 芯片下方", box: {
+        x0: Math.min.apply(null, xs) - 10, x1: Math.max.apply(null, xs) + 10,
+        y0: Math.min.apply(null, ys) - 10, y1: Math.max.apply(null, ys) + 10 } });
+    });
+    padByComp.filter(function (x) { return /^L\d*/i.test(x.des); }).forEach(function (ind) {
+      var xs = ind.pads.map(function (p) { return p.x; }), ys = ind.pads.map(function (p) { return p.y; });
+      if (xs.length) out.coverageBoxes.push({ name: ind.des + " 电感下方", box: {
+        x0: Math.min.apply(null, xs) - 10, x1: Math.max.apply(null, xs) + 10,
+        y0: Math.min.apply(null, ys) - 10, y1: Math.max.apply(null, ys) + 10 } });
+    });
+    // 0Ω 电阻 / 磁珠视为地桥接元件
+    padByComp.forEach(function (x) {
+      if (/^(R|FB|L)\d*/i.test(x.des) && x.pads.length >= 2) {
+        var nets = x.pads.map(function (p) { return p.net; });
+        var d0 = groundDomainOf(nets[0]), d1 = groundDomainOf(nets[1] || "");
+        if (d0 && d1 && d0 !== d1) out.bridges.push(x.des + "(" + d0 + "↔" + d1 + ")");
+      }
+    });
+    return out;
+  }
+
+  var RETURN_STATE_TEXT = { PASS: "通过", WARN: "潜在风险", FAIL: "确定断裂", REVIEW: "需人工复核", UNKNOWN: "无法判定" };
+
+  /** 运行地回流审查并渲染到面板卡片 */
+  async function runReturnAudit() {
+    var inp = await collectReturnAuditInput();
+    var r = auditReturnPaths(inp);
+    var body = $("returnPathBody"); body.innerHTML = "";
+    function addRow(cells, cls) {
+      var tr = document.createElement("tr");
+      if (cls) tr.className = cls;
+      cells.forEach(function (t) { var td = document.createElement("td"); td.textContent = String(t); tr.appendChild(td); });
+      body.appendChild(tr);
+    }
+    addRow(["参考层", r.reference.ok ? "第 " + r.reference.layer + " 层（介质 " + num(r.reference.hMil, 1) + " mil）" : "无法判定",
+      r.reference.ok ? r.reference.reason : r.reference.reason]);
+    (r.corridors.halves || []).forEach(function (h) {
+      addRow([h.module + " / " + h.label, h.issue || h.severity,
+        h.distMm != null ? "间距 " + h.distMm + "mm（阈值 " + h.limitMm + "mm）" :
+        h.gapMm != null ? "缺口 " + h.gapMm + "mm @" + h.gapMid.x + "," + h.gapMid.y :
+        h.reason || (h.netA ? "地网不一致 " + h.netA + " ≠ " + h.netB :
+          "确定连续（A 仅表示数据足以确定）")]);
+    });
+    (r.coverage || []).forEach(function (c) {
+      addRow([c.name, c.pct + "%", "覆盖率（" + c.severity + "）"]);
+    });
+    var extra = (r.findings || []).filter(function (f) {
+      return f.code !== "REF_COVERAGE_LOW" && f.code !== "RETURN_PATH_SPLIT" &&
+        f.code !== "RETURN_PATH_BROKEN" && f.code !== "LONG_GND_RETURN_LOOP";
+    });
+    extra.slice(0, 12).forEach(function (f) { addRow([f.code, f.severity, f.message]); });
+    if (extra.length > 12) addRow(["…", "", "其余 " + (extra.length - 12) + " 条同类提示已折叠"]);
+    $("returnPathSummary").textContent = (RETURN_STATE_TEXT[r.verdict.state] || r.verdict.state) +
+      " · " + r.verdict.risk + " 级" + (r.verdict.confirmedIssue ? " · 确认问题" : "");
+    showNote($("returnPathNote"), "A/B/C 裁决：" + r.verdict.risk + "（" + r.verdict.summary + "）。局限：" + r.limitations.join("；"));
+    $("returnPathResult").classList.remove("hidden");
+    return r;
+  }
+
   /** 从 EDA 读当前走线/圆弧/过孔，归一成纯对象后交给 summarizeRouting */
   async function readRoutingSnapshot() {
     if (!edaReady()) return null;
@@ -10114,6 +10812,14 @@
         moves: moves.length, before: beforeCost.total, after: finalCost.total,
         pairs: pairs, unresolved: local.unresolved
       });
+      // M5 地回流审查（几何走廊）：增强提示，不影响闭环硬达标判定
+      var returnAudit = null;
+      try { returnAudit = await runReturnAudit(); }
+      catch (eRa) { logLine("  地回流审查跳过：" + String((eRa && eRa.message) || eRa)); }
+      if (returnAudit) logLine("  地回流审查：" + (RETURN_STATE_TEXT[returnAudit.verdict.state] || returnAudit.verdict.state) +
+        "（" + returnAudit.verdict.risk + " 级，参考层 " +
+        (returnAudit.reference.ok ? "第 " + returnAudit.reference.layer + " 层" : "无法判定") +
+        "，走廊 " + returnAudit.corridors.halves.length + " 半，问题 " + returnAudit.findings.length + " 条）");
       var secs = ((Date.now() - t0) / 1000).toFixed(1);
       var pct = beforeCost.total > 0 ? ((beforeCost.total - finalCost.total) / beforeCost.total * 100).toFixed(1) : "0";
 
@@ -10479,6 +11185,20 @@
   $("btnPreview").addEventListener("click", previewLocal);
   $("btnApply").addEventListener("click", applyLocal);
   $("btnDrc").addEventListener("click", runDrc);
+  if ($("btnReturnAudit")) $("btnReturnAudit").addEventListener("click", async function () {
+    if (!edaReady()) { fail("未连接到 EDA"); return; }
+    var btn = this; btn.disabled = true; busy("M5 地回流审查中…");
+    try {
+      var r = await runReturnAudit();
+      logLine("地回流审查：" + (RETURN_STATE_TEXT[r.verdict.state] || r.verdict.state) +
+        "（" + r.verdict.risk + " 级，参考层 " +
+        (r.reference.ok ? "第 " + r.reference.layer + " 层" : "无法判定") +
+        "，走廊 " + r.corridors.halves.length + " 半，问题 " + r.findings.length + " 条）");
+      done("地回流审查完成");
+    } catch (e) {
+      fail("地回流审查失败：" + String((e && e.message) || e));
+    } finally { btn.disabled = false; }
+  });
 
   async function consumeIntent() {
     var intent = "";

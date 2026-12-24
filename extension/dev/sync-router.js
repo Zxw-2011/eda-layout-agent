@@ -62,12 +62,27 @@ function replaceBlock(file, start, end, nextBlock, doCheck) {
 }
 
 const pBlock = buildPlacementBlock();
+
+// M5 地回流审查器：同样单向同步，保证入口/面板/预览/站点与 src/return-path.js 同源
+const rpSrc = path.join(root, 'src', 'return-path.js');
+const R_START = '  // <<RETURN_PATH_START>>';
+const R_END = '  // <<RETURN_PATH_END>>';
+function buildReturnPathBlock() {
+  const code = fs.readFileSync(rpSrc, 'utf8')
+    .replace(/^export\s+/gm, '')
+    .replace(/\r\n/g, '\n');
+  const indented = code.split('\n').map((line) => (line ? '  ' + line : line)).join('\n');
+  return R_START + '\n' + indented.trimEnd() + '\n' + R_END;
+}
+const rBlock = buildReturnPathBlock();
+
 for (const file of targets) {
   const sameRouter = replaceIn(file, block, check);
   const samePlace = replaceBlock(file, P_START, P_END, pBlock, check);
-  const same = sameRouter && samePlace;
+  const sameReturn = replaceBlock(file, R_START, R_END, rBlock, check);
+  const same = sameRouter && samePlace && sameReturn;
   ok = ok && same;
   console.log((same ? '✓ ' : '✗ ') + path.relative(root, file));
 }
 if (check && !ok) process.exit(1);
-console.log(check ? '本地布线器/全局排布器与 src 一致' : '本地布线器/全局排布器已同步到两端');
+console.log(check ? '本地布线器/全局排布器/地回流审查器与 src 一致' : '本地布线器/全局排布器/地回流审查器已同步到两端');

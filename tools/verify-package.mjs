@@ -315,6 +315,18 @@ const CLAIMS = [
       { file: 'site/index.html', contains: ['orientEdgeConnectors', 'chamferPath'] },
       { file: 'CHANGELOG.md', contains: ['0.9.18', 'chamferPath', 'planEdgeConnector'] }
     ], how: 'npm test -- --test-name-pattern="v0.9.18"', localOnly: true
+  },
+  {
+    id: 'V19', goal: 'v0.9.19 融合社区 M5 地回流判断（四层几何走廊采样、A/B/C 风险裁决、面板审查卡片）', evidence: [
+      { file: 'tests/return-path.test.js', contains: ['M5 第1层', 'M5 走廊 5mil 采样', 'RETURN_PATH_BROKEN', 'RETURN_PATH_SPLIT', 'LONG_GND_RETURN_LOOP', 'A/B/C 风险裁决'] },
+      { file: 'tests/extension.test.js', contains: ['M5 地回流审查：入口与 src/return-path.js 同源且可直接调用'] },
+      { file: 'src/return-path.js', contains: ['export function chooseReference', 'export function segmentCopperRuns', 'export function checkReturnCorridors', 'export function returnRiskVerdict', 'export const LIMITATIONS'] },
+      { file: 'extension/iframe/index.html', contains: ['returnPathCard', 'btnReturnAudit', 'async function collectReturnAuditInput', 'async function runReturnAudit', 'runReturnAudit()'] },
+      { file: 'extension/js/index.js', contains: ['<<RETURN_PATH_START>>', 'auditReturnPaths: auditReturnPaths', 'chooseReference'] },
+      { file: 'extension/dev/preview.html', contains: ['returnPathCard', 'function auditReturnPaths'] },
+      { file: 'site/index.html', contains: ['returnPathCard', 'function auditReturnPaths'] },
+      { file: 'CHANGELOG.md', contains: ['0.9.19', 'M5 地回流判断', 'RETURN_PATH_SPLIT'] }
+    ], how: 'npm test -- --test-name-pattern="M5"', localOnly: true
   }
 ];
 
